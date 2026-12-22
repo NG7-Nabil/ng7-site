@@ -71,6 +71,7 @@
   (GitHub Pages) وقفل شاشة مفعّلًا على هاتفك.
 
 - **أنيميشن دخول سينمائي**: نجوم تنطلق نحوك، شعار NG7 يظهر بلمعة ضوئية وحلقة مدارية، ثم البطاقات والقائمة. اضغط في أي مكان لتسريعه بسلاسة (نفس الأنيميشن كاملًا لكن أسرع، وضغطة ثانية أسرع أكثر — مو تخطي فوري)؛ يشتغل كاملًا في كل دخول (أول مرة وكل ما أغلقت التطبيق ورجعت)، ويتحول لتلاشٍ بسيط مع «تقليل الحركة»، وينطفئ/يُضبط من الإعدادات والـ Admin.
+- **نجوم بأبعاد حقيقية**: خمس طبقات عمق (بعيدة صغيرة بطيئة ← قريبة كبيرة سريعة) + سديم أبعد، كل طبقة تتحرك بسرعة مختلفة عند النزول وتتوقف متأخرة بسلاسة (قصور ذاتي)، كأنها عالم كامل ورا الزجاج. أيقونة التطبيق هي صورة اللوغو كاملة بدون إطار داخلي (قد يحتاج التطبيق المثبت حذفًا وإعادة تثبيت لتحديث الأيقونة على أندرويد).
 
 ---
 
@@ -153,6 +154,7 @@ to edit everything.
   screen lock enrolled on your phone.
 
 - **Cinematic entrance**: star warp, NG7 wordmark reveal with light sweep and orbital ring, then cards and dock cascade in. Tap anywhere to smoothly fast-forward it (same full sequence, just faster; a second tap is faster still — never an instant skip); plays in full on EVERY entry (first visit and every reopen), a simple fade with Reduce motion, toggle/intensity in settings and Admin.
+- **True-depth starfield**: five depth layers (far tiny/slow to near large/fast) plus a farthest nebula; each layer scrolls at a different speed and settles late with inertia, like a whole world behind the glass. The app icon is the logo picture full-bleed with no inset frame (an already-installed PWA may need uninstall + reinstall for Android to refresh its icon).
 
 ## Files
 `index.html` main site · `admin.html` admin · `styles.css` / `admin.css` ·

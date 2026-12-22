@@ -5,7 +5,7 @@
    navigations fall back to the cached page when offline.
    Bump CACHE on every release: the new worker precaches fresh files,
    activates, deletes old caches, and the page shows an update toast. */
-var CACHE = "ng7-v7";
+var CACHE = "ng7-v8";
 var SHELL = [
   "./",
   "./index.html",
@@ -20,6 +20,8 @@ var SHELL = [
   "./assets/favicon.svg", "./assets/favicon.png", "./assets/ng7-logo.png",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
+  "./assets/icon-maskable-512.png",
+  "./assets/apple-touch-icon.png",
   "./assets/ng7-wordmark-640.webp",
   "./assets/ng7-wordmark-1280.webp",
   "./assets/og.png",

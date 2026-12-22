@@ -532,8 +532,25 @@
     var meteorCanvas = document.getElementById("meteors");
     var sctx = starCanvas.getContext("2d");
     var mctx = meteorCanvas.getContext("2d");
-    var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
-    var pointerX = 0, pointerY = 0, parX = 0, parY = 0;
+    var W = 0, H = 0, stars = [], dust = [], meteors = [], raf = 0, running = false, showStars = true;
+    var pointerX = 0, pointerY = 0, parX = 0, parY = 0, parAmt = 1, driftT = 0, staticFrame = false;
+
+    /* True depth: 5 layers, far -> near. Each layer has its own scroll
+       parallax factor (near stars travel much further when you scroll),
+       its own inertia time-constant (far layers trail longer, near layers
+       catch up sooner, so the whole sky glides and settles late like a
+       real world behind the glass), size, alpha and idle drift. */
+    var LAYERS = [
+      { factor: 0.02, tau: 0.60, r: 0.45, a: 0.30, drift: 0.6,  weight: 0.34 },
+      { factor: 0.05, tau: 0.46, r: 0.65, a: 0.45, drift: 1.1,  weight: 0.27 },
+      { factor: 0.10, tau: 0.34, r: 0.95, a: 0.62, drift: 1.9,  weight: 0.19 },
+      { factor: 0.18, tau: 0.23, r: 1.35, a: 0.82, drift: 3.0,  weight: 0.12 },
+      { factor: 0.30, tau: 0.14, r: 1.85, a: 1.00, drift: 4.6,  weight: 0.08 }
+    ];
+    var DUST = { factor: 0.012, tau: 0.85 }; // nebula: farthest, slowest
+    var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
+    var smoothDust = window.scrollY || 0;
+    var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
     var showerUntil = 0, spaceMode = false;
 
     var QUALITY = [
@@ -566,15 +583,31 @@
       var count = Math.max(60, Math.min(spaceMode ? 760 : 420, base));
       stars = [];
       for (var i = 0; i < count; i++) {
-        var layer = i % 3; // 0 far, 1 mid, 2 near
+        var roll = Math.random(), layer = 0, acc = 0;
+        while (layer < LAYERS.length - 1 && roll > (acc += LAYERS[layer].weight)) layer++;
+        var L = LAYERS[layer];
+        var ang = Math.random() * Math.PI * 2;
         stars.push({
           x: Math.random() * W, y: Math.random() * H,
-          r: [0.6, 1.0, 1.6][layer] * (0.6 + Math.random() * 0.8),
+          r: L.r * (0.6 + Math.random() * 0.8),
           layer: layer,
-          a: [0.35, 0.6, 0.95][layer] * (0.5 + Math.random() * 0.5),
+          z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12, // depth 0 far .. 1 near
+          a: L.a * (0.5 + Math.random() * 0.5),
           phase: Math.random() * Math.PI * 2,
-          tw: 0.4 + Math.random() * 1.1,
+          tw: (0.25 + layer * 0.22) * (0.6 + Math.random() * 0.9), // near stars twinkle faster
+          vx: Math.cos(ang) * L.drift * (0.4 + Math.random() * 0.6),
+          vy: Math.sin(ang) * L.drift * 0.55 * (0.4 + Math.random() * 0.6),
           warm: Math.random() < 0.12
+        });
+      }
+      dust = [];
+      var dustCount = quality >= 3 ? 3 : 6;
+      for (var d = 0; d < dustCount; d++) {
+        dust.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: Math.max(W, H) * (0.28 + Math.random() * 0.34),
+          a: 0.028 + Math.random() * 0.035,
+          vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.2
         });
       }
     }
@@ -611,23 +644,56 @@
 
       var light = document.documentElement.getAttribute("data-theme") === "light";
       var bright = (CONFIG.appearance.starBrightness || 1);
-      parX += ((prefs.parallax ? pointerX : 0) - parX) * 0.04;
-      parY += ((prefs.parallax ? pointerY : 0) - parY) * 0.04;
-      var scroll = scrollY || 0;
+      parX += ((prefs.parallax ? pointerX : 0) - parX) * (1 - Math.exp(-dt / 0.18));
+      parY += ((prefs.parallax ? pointerY : 0) - parY) * (1 - Math.exp(-dt / 0.18));
+      parAmt += ((prefs.parallax ? 1 : 0) - parAmt) * (1 - Math.exp(-dt / 0.25));
+      if (!staticFrame) driftT += dt;
 
+      /* Inertia: each layer's smoothed scroll chases the real scrollY with
+         its own time-constant. Scrolling stops -> stars keep gliding and
+         settle late, far layers last. Frame-rate independent. */
+      var target = scrollY || 0, prevNear = smoothScroll[LAYERS.length - 1];
+      for (var li = 0; li < LAYERS.length; li++) {
+        if (staticFrame) smoothScroll[li] = target;
+        else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
+      }
+      if (staticFrame) smoothDust = target;
+      else smoothDust += (target - smoothDust) * (1 - Math.exp(-dt / DUST.tau));
+      var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
+      scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
+
+      function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
+        /* nebula dust: the farthest world, barely moves */
+        if (!light) {
+          for (var di = 0; di < dust.length; di++) {
+            var d = dust[di];
+            var dx = wrap(d.x + driftT * d.vx, W + d.r * 2) - d.r;
+            var dy = wrap(d.y + driftT * d.vy - smoothDust * DUST.factor * parAmt, H + d.r * 2) - d.r;
+            var dg = sctx.createRadialGradient(dx, dy, 0, dx, dy, d.r);
+            dg.addColorStop(0, "rgba(186,196,212," + d.a + ")");
+            dg.addColorStop(1, "rgba(186,196,212,0)");
+            sctx.fillStyle = dg;
+            sctx.beginPath(); sctx.arc(dx, dy, d.r, 0, Math.PI * 2); sctx.fill();
+          }
+        }
         for (var i = 0; i < stars.length; i++) {
-          var s = stars[i];
-          var depth = [0.25, 0.55, 1][s.layer];
-          var x = s.x + parX * 26 * depth;
-          var y = ((s.y - scroll * 0.06 * depth) % (H + 8) + H + 8) % (H + 8) - 4 + parY * 16 * depth;
+          var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
+          var x = wrap(s.x + driftT * s.vx + parX * 34 * depth * parAmt, W + 8) - 4;
+          var y = wrap(s.y + driftT * s.vy - smoothScroll[s.layer] * L.factor * parAmt
+                       + parY * 20 * depth * parAmt, H + 8) - 4;
           var tw = 0.72 + 0.28 * Math.sin(now / 1000 * s.tw + s.phase);
           var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.55 : 1);
           sctx.globalAlpha = alpha;
           sctx.fillStyle = light ? "#3c4152" : (s.warm ? "#f2e3c2" : "#e8ecf4");
-          sctx.beginPath(); sctx.arc(x, y, s.r, 0, Math.PI * 2); sctx.fill();
-          if (s.layer === 2 && s.r > 1.5 && quality < 2) { // sparkle cross on brightest
+          /* subtle velocity stretch on near stars while the sky glides */
+          var stretch = 1 + Math.min(0.55, Math.abs(scrollVel) * L.factor * 0.0016);
+          sctx.beginPath();
+          if (stretch > 1.04 && sctx.ellipse) sctx.ellipse(x, y, s.r, s.r * stretch, 0, 0, Math.PI * 2);
+          else sctx.arc(x, y, s.r, 0, Math.PI * 2);
+          sctx.fill();
+          if (s.layer >= 3 && s.r > 1.35 && quality < 2) { // sparkle cross, near layers only
             sctx.globalAlpha = alpha * 0.35;
             sctx.fillRect(x - s.r * 3, y - 0.5, s.r * 6, 1);
             sctx.fillRect(x - 0.5, y - s.r * 3, 1, s.r * 6);
@@ -667,7 +733,9 @@
     function start() { if (!running) { running = true; frame.last = 0; raf = requestAnimationFrame(frame); } }
     function stop() { running = false; cancelAnimationFrame(raf); }
     function drawStatic() { // one frame for reduce-motion / stars-on-but-still
-      var was = running; running = true; frame(performance.now()); running = was;
+      var was = running; running = true; staticFrame = true;
+      frame(performance.now());
+      staticFrame = false; running = was;
       cancelAnimationFrame(raf);
     }
 
@@ -701,9 +769,21 @@
         if (prefs.reduceMotion) { stop(); drawStatic(); }
         else if (showStars) start();
       },
-      isSpaceMode: function () { return spaceMode; }
+      isSpaceMode: function () { return spaceMode; },
+      /* depth/inertia state, for QA and future tuning */
+      debugState: function () {
+        return {
+          layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
+          dustFactor: DUST.factor,
+          smoothScroll: smoothScroll.slice(),
+          smoothDust: smoothDust,
+          scrollVel: scrollVel,
+          starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
+        };
+      }
     };
   })();
+  window.NG7Sky = Sky;
 
   /* ---------- logo: tap = meteor shower, long-press = space mode ---------- */
   var logoBtn = document.getElementById("logoBtn");
