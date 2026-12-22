@@ -201,3 +201,13 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - Still AMOLED-black sky: stars fixed when untouched, only meteors pass; scroll depth-parallax only.
 - Transparent glass NG7 letters (stars visible through, bright rims); logo tap = ~3s luxury show.
 - Pill clamped inside its frame, no wobble; no down arrow; card detail layer FLIPs from the card, auto-returns in 10s.
+
+## v12
+- تطهير الأداء: إزالة اللاغ بدون خسارة الجمال — blur الزجاج بس في القائمة والشريط العلوي وطبقة البطاقة، البطاقات شفافة بحواف لمّاعة بدون blur.
+- النجوم: طبقات مرسومة مسبقًا، والخلفية تنام تمامًا بدون لمس (لا رسم)، تصحى مع النزول أو لشهاب.
+- إلغاء الأنيميشن اللانهائي والظلال الضخمة والفلاتر الثقيلة.
+
+## v12 (EN)
+- Performance purge: backdrop blur only on dock/topbar/card layer; cards transparent tint + shiny rim, no blur.
+- Pre-rendered star layers (5 drawImage/frame); sky sleeps with zero redraw when untouched, wakes on scroll/meteor.
+- Infinite animations, huge shadows and heavy filters removed. SW ng7-v15.

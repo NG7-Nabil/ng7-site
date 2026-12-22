@@ -482,7 +482,7 @@
     function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
 
     /* ----- finger-tracked specular glow + tilt + ripple ----- */
-    var SEL = ".card,.eco,.about,.topbar-inner,.modal,.btn,.chip,.card-arrow,.eco-row,.dock";
+    var SEL = ".card,.dock"; /* v12: glow only where the finger plays */
     var tracked = new Map(), glowRaf = 0;
     function ensureGlow(el) {
       if (el.classList.contains("dock") || el.classList.contains("modal")) return;
@@ -845,6 +845,7 @@
     var mctx = meteorCanvas.getContext("2d");
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
     var parAmt = 1, staticFrame = false, burstStart = 0; /* v11: still sky */
+    var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0; /* v12 */
 
     /* True depth: 5 layers, far -> near. Each layer has its own scroll
        parallax factor — dramatically different per layer, and the two
@@ -886,11 +887,11 @@
     var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
     var showerUntil = 0, spaceMode = false;
 
-    var QUALITY = [ /* v10 lag fix: DPR capped 1.5, leaner densities */
-      { dpr: 1.5, density: 0.8,  meteorCap: 4 },
-      { dpr: 1.25,density: 0.55, meteorCap: 3 },
-      { dpr: 1,   density: 0.38, meteorCap: 2 },
-      { dpr: 1,   density: 0.24, meteorCap: 1 }
+    var QUALITY = [ /* v12: DPR cap 1.25, leaner still */
+      { dpr: 1.25,density: 0.62, meteorCap: 3 },
+      { dpr: 1.1, density: 0.45, meteorCap: 3 },
+      { dpr: 1,   density: 0.32, meteorCap: 2 },
+      { dpr: 1,   density: 0.2,  meteorCap: 1 }
     ];
     // start lighter on small screens / few cores / low memory
     var quality = 0;
@@ -908,15 +909,16 @@
       [starCanvas, meteorCanvas].forEach(function (c) {
         c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
       });
+      curDpr = dpr;
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgGrad = null; /* pure AMOLED black, no scattered light */
-      seedStars();
+      seedStars(); buildLayers();
     }
     function seedStars() {
       var base = Math.round((W * H) / 7800 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 1.9 : 1));
-      var count = Math.max(50, Math.min(spaceMode ? 460 : 250, base));
+      var count = Math.max(50, Math.min(spaceMode ? 380 : 200, base));
       stars = [];
       /* Realistic distribution: a few loose clusters (like a galactic
          band) with sparse voids between, and a magnitude curve —
@@ -954,6 +956,29 @@
           hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03)
         });
       }
+    }
+    /* v12: pre-render each depth layer ONCE to an offscreen canvas.
+       A frame then costs 5 drawImage calls with a scroll offset instead
+       of hundreds of sprite draws. Rebuilt on resize/quality/theme. */
+    function buildLayers() {
+      layerCanvases = LAYERS.map(function () {
+        var c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(W * curDpr));
+        c.height = Math.max(1, Math.round((H + 8) * curDpr));
+        return c;
+      });
+      var bright = (CONFIG.appearance.starBrightness || 1);
+      stars.forEach(function (s) {
+        var g = layerCanvases[s.layer].getContext("2d");
+        g.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+        var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4;
+        var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4;
+        var size = s.r * (s.hero ? 13 : 7.5);
+        g.globalAlpha = Math.min(1, s.a * bright) * (isLight ? 0.5 : 1);
+        g.drawImage(isLight ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
+                    x - size / 2, y - size / 2, size, size);
+        g.globalAlpha = 1;
+      });
     }
     function spawnMeteor(shower) {
       var fromLeft = Math.random() < 0.5;
@@ -1012,7 +1037,14 @@
           if (bt >= 1) burstStart = 0;
           else burst = Math.sin(Math.PI * Math.min(1, bt)) * 46;
         }
-        for (var i = 0; i < stars.length; i++) {
+        if (!burst && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
+          /* fast path: 5 pre-rendered layers, tiled vertically */
+          for (var li2 = 0; li2 < LAYERS.length; li2++) {
+            var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
+            sctx.drawImage(layerCanvases[li2], 0, off - (H + 8) - 4, W, H + 8);
+            sctx.drawImage(layerCanvases[li2], 0, off - 4, W, H + 8);
+          }
+        } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
           /* STILL when untouched: position depends ONLY on smoothed
              scroll (depth parallax + inertia) and the logo-show burst.
@@ -1063,9 +1095,33 @@
         mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
+
+      /* v12 idle sleep: untouched + settled + no meteors => stop rAF
+         entirely. A timer wakes us for the next meteor; scroll wakes
+         us instantly. Zero redraw cost while he just looks at it. */
+      if (!staticFrame && !showering && !burstStart && meteors.length === 0 &&
+          Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
+          Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
+        running = false; sleeping = true;
+        cancelAnimationFrame(raf);
+        clearTimeout(sleepTimer);
+        sleepTimer = setTimeout(function () {
+          sleeping = false; meteorTimer = 0;
+          if (showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start();
+        }, Math.min(Math.max(meteorTimer, 0.4), 7) * 1000);
+      }
     }
-    function start() { if (!running) { running = true; frame.last = 0; raf = requestAnimationFrame(frame); } }
-    function stop() { running = false; cancelAnimationFrame(raf); }
+    function start() {
+      clearTimeout(sleepTimer); sleeping = false;
+      if (!running) { running = true; frame.last = 0; fpsWindowStart = performance.now();
+        fpsAcc = 0; fpsFrames = 0; raf = requestAnimationFrame(frame); }
+    }
+    function stop() { running = false; sleeping = false; clearTimeout(sleepTimer); cancelAnimationFrame(raf); }
+    function wakeOnScroll() {
+      if (sleeping && showStars && prefs.stars && !prefs.reduceMotion) start();
+    }
+    window.addEventListener("scroll", wakeOnScroll, { passive: true });
+    document.addEventListener("scroll", wakeOnScroll, { passive: true, capture: true });
     function drawStatic() { // one frame for reduce-motion / stars-on-but-still
       if (running) return; /* never cancel the live idle loop (v10 bug fix) */
       running = true; staticFrame = true;
@@ -1074,9 +1130,9 @@
       cancelAnimationFrame(raf);
     }
     /* watchdog: meteors/inertia loop stays alive; stars themselves are still */
-    setInterval(function () {
-      if (!document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running) start();
-    }, 2000);
+    setInterval(function () { /* watchdog only for real stalls, not idle sleep */
+      if (!document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running && !sleeping) start();
+    }, 4000);
 
     addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
     document.addEventListener("visibilitychange", function () {
@@ -1100,11 +1156,11 @@
         for (var i = 0; i < 8; i++) spawnMeteor(true);
       },
       quality: function () { return quality; },
-      setLight: function (v) { isLight = !!v; },
+      setLight: function (v) { if (isLight !== !!v) { isLight = !!v; buildLayers(); if (!running) drawStatic(); } },
       isRunning: function () { return running; },
       setSpaceMode: function (on) {
         spaceMode = !!on;
-        seedStars();
+        seedStars(); buildLayers();
         if (prefs.reduceMotion) { stop(); drawStatic(); }
         else if (showStars) start();
       },
@@ -1115,7 +1171,7 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, burst: !!burstStart,
+          idleStatic: true, burst: !!burstStart, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
           samplePositions: stars.slice(0, 12).map(function (st) {
             return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];
