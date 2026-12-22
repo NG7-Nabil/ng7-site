@@ -1,6 +1,3 @@
-/* NG7 default site configuration.
-   Admin (admin.html) edits a copy of this in localStorage; exporting from
-   admin and replacing the values here makes edits public for everyone. */
 window.NG7_DEFAULTS = {
   site: {
     name: "NG7",
@@ -43,7 +40,7 @@ window.NG7_DEFAULTS = {
       id: "ng7-studio",
       name: "NG7 // STUDIO",
       status: "Beta",
-      ready: true,        /* owner switch in Admin: ready / not ready */
+      ready: true,
       category: { en: "Developer Tools", fr: "Outils de développement", ar: "أدوات المطورين" },
       short: {
         en: "A private design studio for crafting NG7 themes, interfaces and visual identities.",
@@ -75,7 +72,7 @@ window.NG7_DEFAULTS = {
       id: "ng7-mind",
       name: "NG7 // MIND",
       status: "Live",
-      ready: true,        /* owner switch in Admin: ready / not ready */
+      ready: true,
       category: { en: "Games · Education", fr: "Jeux · Éducation", ar: "ألعاب · تعليم" },
       short: {
         en: "Observe. Focus. Remember. A memory-training game that sharpens attention, one round at a time.",
@@ -103,7 +100,7 @@ window.NG7_DEFAULTS = {
       id: "ng7-fitness",
       name: "NG7 // FITNESS",
       status: "Live",
-      ready: true,        /* owner switch in Admin: ready / not ready */
+      ready: true,
       category: { en: "Health · Fitness", fr: "Santé · Fitness", ar: "صحة · لياقة" },
       short: {
         en: "Build your strength. A liquid-glass training companion with smart workout timing and real progress.",
@@ -131,7 +128,7 @@ window.NG7_DEFAULTS = {
       id: "ng7-glass",
       name: "NG7 // GLASS",
       status: "Coming soon",
-      ready: false,        /* owner switch in Admin: ready / not ready */
+      ready: false,
       category: { en: "Design · Theme", fr: "Design · Thème", ar: "تصميم · ثيم" },
       short: {
         en: "A private Liquid Glass theme for the POCO X7 Pro — black chrome, silver light, glass everywhere.",
@@ -161,21 +158,21 @@ window.NG7_DEFAULTS = {
     }
   ],
   appearance: {
-    theme: "dark",          /* dark | light */
+    theme: "dark",
     stars: true,
-    starBrightness: 1,      /* 0.3 – 1.6 */
+    starBrightness: 1,
     parallax: true,
     glow: true,
-    glass: 1,               /* glass intensity 0.4 – 1.6 */
+    glass: 1,
     reduceMotion: false,
     sound: false,
-    screensaver: true,      /* space screensaver after idle */
-    screensaverDelay: 60,   /* seconds of inactivity */
-    intro: true,            /* cinematic entrance animation */
-    introIntensity: 1       /* 0.5 – 1.5 */
+    screensaver: true,
+    screensaverDelay: 60,
+    intro: true,
+    introIntensity: 1
   },
   starfield: {
-    density: 1,             /* 0.3 – 2 */
-    meteorFrequency: 1      /* 0 – 3, 0 = off */
+    density: 1,
+    meteorFrequency: 1
   }
 };

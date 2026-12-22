@@ -1,12 +1,7 @@
-/* NG7 Admin — edit everything, save to this browser, export to publish.
-   Static hosting honesty: edits saved here apply on this device/browser.
-   Export the config JSON and commit it (or send it to Muse) to make the
-   same edits public for every visitor. */
 (function () {
   "use strict";
   var LANGS = ["en", "fr", "ar"];
   var LANG_NAME = { en: "EN", fr: "FR", ar: "عربي" };
-
   var A = {
     en: { adminTitle:"Admin", viewSite:"View site", save:"Save", saved:"Saved ✓ — main site updated on this device",
       note:"Edit everything here. Save applies instantly to the main site on this device/browser. To make edits public for everyone, export the config and publish it (Muse can do that for you).",
@@ -138,7 +133,6 @@
       bioFailed:"فشل الفتح بالبصمة — استخدم رمز PIN.",
       intro:"أنيميشن الدخول", introIntensity:"قوة أنيميشن الدخول" }
   };
-
   function deepMerge(base, over) {
     if (Array.isArray(over)) return over.slice();
     if (over && typeof over === "object") {
@@ -150,15 +144,11 @@
   }
   function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   var cfg = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
-  /* Migrate old configs: infer ready from URL when the field is missing. */
   (cfg.projects || []).forEach(function (p) {
     if (typeof p.ready !== "boolean") p.ready = !!(p.url && p.url !== "https://");
   });
-
   var lang = localStorage.getItem("ng7-lang");
   if (!A[lang]) { var nav = (navigator.language || "en").slice(0, 2); lang = A[nav] ? nav : "en"; }
-
-  /* ---------- smooth language transitions ---------- */
   var langAnimTimer = null;
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill").forEach(function (pill) {
@@ -193,7 +183,6 @@
       targets.forEach(function (el) { el.classList.remove("lang-in"); });
     }, reduced ? 260 : 950);
   }
-
   function a(k) { return A[lang][k] || A.en[k] || k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
@@ -203,14 +192,12 @@
     for (var i = 0; i < parts.length - 1; i++) { o[parts[i]] = o[parts[i]] || {}; o = o[parts[i]]; }
     o[parts[parts.length - 1]] = val;
   }
-
   var TEXT_KEYS = ["heroKicker","heroSlogan","heroSub","heroCta","heroHint","collectionKicker",
     "collectionTitle","collectionSub","aboutKicker","aboutTitle","aboutBody",
     "aboutFact1","aboutFact2","aboutFact3","aboutFact4",
     "ecosystemKicker","ecosystemTitle","ecosystemBody",
     "footerLine","footerRights"];
   var LONG_KEYS = { heroSub:1, ecosystemBody:1, aboutBody:1 };
-
   function langFields(path, labelKey, long) {
     return '<div class="field"><label>' + esc(a(labelKey)) + '</label><div class="lang-grid">' +
       LANGS.map(function (l) {
@@ -231,7 +218,6 @@
       '<input type="range" data-range="' + path + '" min="' + min + '" max="' + max + '" step="' + step +
       '" value="' + esc(getPath(path)) + '"></div>';
   }
-
   function projectBox(p, i) {
     var base = "projects." + i;
     return '<div class="project-box">' +
@@ -271,7 +257,6 @@
         '<label><input type="checkbox" data-check="' + base + '.hidden"' + (p.hidden ? " checked" : "") + '>' + esc(a("hidden")) + '</label>' +
       '</div></div>';
   }
-
   function render() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -279,20 +264,16 @@
     document.querySelectorAll("[data-lang]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
-
     var html = "";
     html += '<section class="panel glass"><h2>' + esc(a("siteSection")) + '</h2>' +
       '<div class="field"><label>' + esc(a("siteName")) + '</label>' +
       '<input type="text" data-bind="site.name" value="' + esc(cfg.site.name) + '"></div>' +
       langFields("site.metaDescription", "metaDesc", true) + '</section>';
-
     html += '<section class="panel glass"><h2>' + esc(a("textsSection")) + '</h2>' +
       TEXT_KEYS.map(function (k) { return langFields("texts." + k, k, !!LONG_KEYS[k]); }).join("") + '</section>';
-
     html += '<section class="panel glass"><h2>' + esc(a("projectsSection")) + '</h2>' +
       cfg.projects.map(projectBox).join("") +
       '<button type="button" class="btn btn-primary" id="addProject">' + esc(a("addProject")) + '</button></section>';
-
     html += '<section class="panel glass"><h2>' + esc(a("appearanceSection")) + '</h2>' +
       '<div class="set-row"><label>' + esc(a("theme")) + '</label><div class="seg" id="themeSeg">' +
         '<button type="button" data-theme-val="dark" aria-pressed="' + (cfg.appearance.theme !== "light") + '">' + esc(a("dark")) + '</button>' +
@@ -312,16 +293,13 @@
       'style="width:96px;text-align:center"></div>' +
       switchRow("appearance.intro", "intro") +
       rangeRow("appearance.introIntensity", "introIntensity", 0.5, 1.5, 0.05) + '</section>';
-
     html += '<section class="panel glass"><h2>' + esc(a("starSection")) + '</h2>' +
       rangeRow("starfield.density", "density", 0.3, 2, 0.05) +
       rangeRow("starfield.meteorFrequency", "meteor", 0, 3, 0.1) + '</section>';
-
     document.getElementById("editor").innerHTML = html;
     bind();
     moveLangThumbs();
   }
-
   var previewTimer = null;
   function schedulePreview() {
     clearTimeout(previewTimer);
@@ -414,8 +392,6 @@
       render(); schedulePreview();
     });
   }
-
-  /* ---------- actions ---------- */
   var toastEl = document.getElementById("toast");
   function toast(msg, onTap) {
     toastEl.textContent = msg;
@@ -446,7 +422,6 @@
     });
   });
   addEventListener("resize", moveLangThumbs);
-
   document.getElementById("exportBtn").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
     var link = document.createElement("a");
@@ -480,8 +455,6 @@
     cfg = deepMerge(window.NG7_DEFAULTS, {});
     render(); save(false);
   });
-
-  /* ---------- share / QR ---------- */
   function siteURL() { return new URL("index.html", location.href).href; }
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText)
@@ -509,8 +482,6 @@
     if (navigator.share) navigator.share({ title: "NG7", url: siteURL() }).catch(function () {});
     else copyText(siteURL());
   });
-
-  /* simple star backdrop for admin (lightweight, static-ish) */
   (function backdrop() {
     var c = document.getElementById("stars");
     if (!c) return;
@@ -534,18 +505,9 @@
     draw();
     addEventListener("resize", draw);
   })();
-
-  /* =====================================================================
-     Owner PIN lock. The PIN is never stored or hardcoded: only a salted
-     SHA-256 hash (WebCrypto) lives in localStorage. If WebCrypto is
-     unavailable (non-secure context), a documented iterated-hash fallback
-     is used instead — still never plaintext. Unlock lasts for the browser
-     session (sessionStorage). Admin content does not render before unlock.
-     ===================================================================== */
   var PIN_KEY = "ng7-admin-pin-v1", LOCK_KEY = "ng7-admin-lockout-v1",
       SESSION_KEY = "ng7-admin-unlocked";
-  var started = false, lockMode = "unlock"; // unlock | create | change
-
+  var started = false, lockMode = "unlock";
   function pinRecord() { return loadJSON(PIN_KEY); }
   function randomSalt() {
     var bytes = new Uint8Array(16);
@@ -555,7 +517,7 @@
       return ("0" + b.toString(16)).slice(-2);
     }).join("");
   }
-  function fallbackHash(str) { // iterated cyrb53 — only when WebCrypto missing
+  function fallbackHash(str) {
     var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
     for (var round = 0; round < 10000; round++) {
       for (var i = 0; i < str.length; i++) {
@@ -594,7 +556,6 @@
       return Promise.resolve(fallbackHash(rec.salt + ":" + pin) === rec.hash);
     return hashPin(pin, rec.salt).then(function (r) { return r.hash === rec.hash; });
   }
-
   var lockError = document.getElementById("lockError");
   function lockoutState() { return loadJSON(LOCK_KEY) || { fails: 0, until: 0 }; }
   function lockRemaining() {
@@ -604,14 +565,13 @@
     var st = lockoutState();
     st.fails = (st.fails || 0) + 1;
     if (st.fails >= 5) {
-      var secs = Math.min(600, 30 * Math.pow(2, st.fails - 5)); // 30s, 60s, 120s…
+      var secs = Math.min(600, 30 * Math.pow(2, st.fails - 5));
       st.until = Date.now() + secs * 1000;
     }
     localStorage.setItem(LOCK_KEY, JSON.stringify(st));
     return st;
   }
   function clearFails() { localStorage.removeItem(LOCK_KEY); }
-
   function showLock(mode) {
     lockMode = mode;
     document.body.classList.add("locked");
@@ -666,7 +626,6 @@
     sessionStorage.removeItem(SESSION_KEY);
     showLock(pinRecord() ? "unlock" : "create");
   }
-
   document.getElementById("lockForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var pin = document.getElementById("pinInput").value;
@@ -717,16 +676,6 @@
       requestAnimationFrame(moveLangThumbs);
     });
   });
-
-
-  /* =====================================================================
-     Biometric unlock (WebAuthn platform authenticator: fingerprint/face).
-     PIN always remains the fallback — biometrics can never lock Nabil out.
-     Only the credential ID (+ public key when extractable) is stored;
-     biometric data never leaves the device / Android-Chrome secure store.
-     Requires a secure context (HTTPS, e.g. GitHub Pages) + device screen
-     lock. Every failure path falls back to PIN with a clear message.
-     ===================================================================== */
   var BIO_KEY = "ng7-admin-bio-v1";
   var bioAvailableCache = null, bioOffered = false;
   function bioRecord() { return loadJSON(BIO_KEY); }
@@ -803,7 +752,7 @@
             if (pk) rec.pubkey = b64url(pk);
           }
           if (resp && resp.getPublicKeyAlgorithm) rec.alg = resp.getPublicKeyAlgorithm();
-        } catch (e) { /* public key not extractable here; ID-only record */ }
+        } catch (e) {   }
         localStorage.setItem(BIO_KEY, JSON.stringify(rec));
         refreshBioUI();
         toast(a("bioEnabled"));
@@ -814,10 +763,10 @@
       });
     });
   }
-  function derToRawSig(der) { // ECDSA ASN.1 DER -> raw r||s for WebCrypto verify
+  function derToRawSig(der) {
     var bytes = new Uint8Array(der), i = 0;
     if (bytes[i++] !== 0x30) return null;
-    i++; // sequence length (short form for P-256)
+    i++;
     function readInt() {
       if (bytes[i++] !== 0x02) return null;
       var len = bytes[i++];
@@ -833,21 +782,16 @@
     return raw.buffer;
   }
   function verifyAssertion(rec, assertion, challenge) {
-    // 1) credential must be the enrolled one
     if (!assertion || b64url(assertion.rawId) !== rec.id) return Promise.resolve(false);
     var resp = assertion.response;
     if (!resp || !resp.authenticatorData || !resp.clientDataJSON) return Promise.resolve(false);
-    // 2) user-verification flag (UV, bit 2 of flags byte at offset 32)
     var authData = new Uint8Array(resp.authenticatorData);
     if (authData.length < 37 || !(authData[32] & 0x04)) return Promise.resolve(false);
-    // 3) clientDataJSON: type + challenge must match what we sent
     var clientData;
     try { clientData = JSON.parse(new TextDecoder().decode(resp.clientDataJSON)); }
     catch (e) { return Promise.resolve(false); }
     if (clientData.type !== "webauthn.get" ||
         clientData.challenge !== b64url(challenge)) return Promise.resolve(false);
-    // 4) signature check when we stored an ES256 public key (best effort;
-    //    platform authenticator + UV + challenge already gate the unlock)
     if (!rec.pubkey || rec.alg !== -7 || !window.crypto || !crypto.subtle ||
         !resp.signature) return Promise.resolve(true);
     var rawSig = derToRawSig(resp.signature);
@@ -860,7 +804,7 @@
         .then(function (key) {
           return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawSig, signed);
         });
-    }).catch(function () { return true; }); // key-format quirks: don't lock owner out
+    }).catch(function () { return true; });
   }
   function unlockWithBiometric() {
     var rec = bioRecord();
@@ -886,7 +830,6 @@
         if (verified) { clearFails(); startAdmin(); }
         else lockError.textContent = a("bioFailed");
       }).catch(function (err) {
-        // cancelled, credential deleted on device, timeout… PIN still works
         lockError.textContent =
           err && err.name === "NotAllowedError" ? a("bioCancelled") : a("bioFailed");
       });
@@ -902,8 +845,6 @@
       enrollBiometric();
     }
   });
-
-  /* init: locked until PIN created/entered (session unlock survives reload) */
   if (pinRecord() && sessionStorage.getItem(SESSION_KEY)) startAdmin();
   else showLock(pinRecord() ? "unlock" : "create");
 })();

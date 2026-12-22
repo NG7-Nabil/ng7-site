@@ -288,3 +288,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v23 (EN)
 - Logo cycle correction: the old luxury show is restored as the FIRST effect in the cycle (expanding/rotating rings, light sweep, logo scale/glow, star burst then settle, meteor shower, slogan shimmer ~3s), followed by heartbeat, water, galaxy, melt, attract, wave, droplet. Hard 7s cooldown after each effect ends: taps during it never start an effect and never advance/reset the cycle; index + cooldown persist across reload/language/scroll, so every tap is a different effect. SW ng7-v26.
+
+## v24
+- تنظيف كود كامل بدون أي تغيير في الشكل أو السلوك: إزالة التصريحات المتجاوزة والمحددات والـ keyframes الميتة من CSS، وإزالة التعليقات والأسطر الفارغة من JavaScript، مع التحقق من تكافؤ الأنماط المحسوبة (0 فروق). SW ng7-v27.
+
+## v24 (EN)
+- Full code cleanup with zero look/behavior change: overridden declarations, dead selectors/keyframes removed from CSS; comments and blank lines removed from JavaScript; computed-style equivalence verified (0 diffs). SW ng7-v27.

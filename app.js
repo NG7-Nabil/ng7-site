@@ -1,8 +1,5 @@
-/* NG7 main site — liquid glass over a living starfield. No libraries. */
 (function () {
   "use strict";
-
-  /* ---------- config: defaults (data.js) <- admin edits (localStorage) ---------- */
   function deepMerge(base, over) {
     if (Array.isArray(over)) return over.slice();
     if (over && typeof over === "object") {
@@ -14,16 +11,13 @@
   }
   function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
   var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
-  // ?config=<base64url JSON> shareable override
   try {
     var q = new URLSearchParams(location.search).get("config");
     if (q) {
       var json = decodeURIComponent(escape(atob(q.replace(/-/g, "+").replace(/_/g, "/"))));
       CONFIG = deepMerge(CONFIG, JSON.parse(json));
     }
-  } catch (e) { /* ignore bad config param */ }
-
-  /* ---------- UI strings (full EN/FR/AR parity) ---------- */
+  } catch (e) {   }
   var UI = {
     en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
       screensaver:"Space screensaver", spaceHint:"Tap anywhere to exit space mode",
@@ -59,20 +53,10 @@
       technologies:"التقنيات", status:"الحالة", category:"التصنيف",
       live:"مباشر", beta:"تجريبي", active:"نشط", soon:"قريبًا" }
   };
-
-  /* ---------- no text selection / no long-press Google lens ----------
-     Long-pressing a word must never select text or summon the Google
-     search/lens bar. CSS kills selection + touch callout everywhere;
-     these guards kill the context menu, selection start and image drag.
-     (Admin is a separate page: its inputs stay selectable/editable.) */
   ["contextmenu", "selectstart", "dragstart"].forEach(function (ev) {
     document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
   });
   if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (err) {} }
-
-  /* Physical (direction-proof) geometry: positions measured from the
-     bar's own left edge via getBoundingClientRect. offsetLeft and
-     inset-inline-start flip meaning in RTL — never use them for pills. */
   function physLeft(el, bar) {
     return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
   }
@@ -81,8 +65,6 @@
     return !!(bar && (bar.dataset.liquidDrag ||
       Date.now() < (parseInt(bar.dataset.liquidSuppress || "0", 10) || 0)));
   }
-
-  /* ---------- language + prefs ---------- */
   function detectLang() {
     var saved = localStorage.getItem("ng7-lang");
     if (saved && UI[saved]) return saved;
@@ -93,9 +75,6 @@
   var prefs = deepMerge(CONFIG.appearance, loadJSON("ng7-prefs-v1") || {});
   if (matchMedia("(prefers-reduced-motion: reduce)").matches && !loadJSON("ng7-prefs-v1"))
     prefs.reduceMotion = true;
-
-
-  /* ---------- smooth language transitions ---------- */
   var langAnimTimer = null;
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
@@ -109,9 +88,6 @@
       }
       var active = pill.querySelector('button[aria-pressed="true"]');
       if (!active) return;
-      /* v19: one direct transition only. render() + the language-switch
-         rAF both call this; rewriting identical geometry would restart
-         the CSS transition and make the thumb wobble right-left-right. */
       var w = active.offsetWidth + "px";
       var tr = "translateX(" + physLeft(active, pill) + "px)";
       if (thumb.style.width === w &&
@@ -129,14 +105,13 @@
       el.classList.remove("lang-in");
       el.style.setProperty("--lang-i", Math.min(i, 10));
     });
-    void document.body.offsetWidth; /* restart animation cleanly */
+    void document.body.offsetWidth;
     targets.forEach(function (el) { el.classList.add("lang-in"); });
     clearTimeout(langAnimTimer);
     langAnimTimer = setTimeout(function () {
       targets.forEach(function (el) { el.classList.remove("lang-in"); });
     }, prefs.reduceMotion ? 260 : 950);
   }
-
   function t(obj) { return (obj && (obj[lang] || obj.en)) || ""; }
   function ui(key) { return UI[lang][key] || UI.en[key] || key; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -145,14 +120,10 @@
     var k = String(s || "").toLowerCase();
     return ui(k === "live" ? "live" : k === "beta" ? "beta" : k === "active" ? "active" : "soon") || s;
   }
-  /* Owner's ready switch (Admin): ready=false => Coming soon + no Visit,
-     even if a URL is filled. Old configs without the field infer it
-     from whether a real URL exists. */
   function isReady(p) {
     if (typeof p.ready === "boolean") return p.ready;
     return !!(p.url && p.url !== "https://");
   }
-  /* v4 monochrome identity: any saturated accent (green/blue/…) becomes silver */
   function accent(p) {
     var a = String((p && p.accent) || "#e3e6ec");
     var m = a.match(/^#([0-9a-f]{6})$/i);
@@ -161,12 +132,9 @@
     return a;
   }
   function projectChip(p) { return isReady(p) ? statusLabel(p.status) : ui("soon"); }
-
-  /* ---------- render ---------- */
   var cardsEl = document.getElementById("cards");
   var ecoEl = document.getElementById("ecoList");
   function visibleProjects() { return CONFIG.projects.filter(function (p) { return !p.hidden; }); }
-
   function render() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -174,7 +142,6 @@
     document.title = CONFIG.site.name + " — " + t(CONFIG.texts.heroSlogan);
     var meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute("content", t(CONFIG.site.metaDescription));
-
     document.querySelectorAll("[data-text]").forEach(function (el) {
       el.textContent = t(CONFIG.texts[el.getAttribute("data-text")]);
     });
@@ -184,7 +151,6 @@
     document.querySelectorAll("[data-lang]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
-
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
       return '<article class="card glass reveal in" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
@@ -202,7 +168,6 @@
           '<button type="button" class="btn btn-glass" data-detail="' + esc(p.id) + '">' + esc(ui("details")) + '</button>' +
         '</div></article>';
     }).join("");
-
     ecoEl.innerHTML = visibleProjects().map(function (p, i) {
       var inner = '<span class="eco-dot" aria-hidden="true">•</span><span class="eco-num">0' + (i + 1) + '</span>' +
         '<span class="eco-name">' + esc(p.name) + '</span>' +
@@ -211,7 +176,6 @@
         ? '<a class="eco-row" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + inner + '</a>'
         : '<span class="eco-row eco-soon">' + inner + '</span>';
     }).join("");
-
     cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
       b.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -220,9 +184,9 @@
     });
     cardsEl.querySelectorAll(".card").forEach(function (card) {
       card.addEventListener("click", function (e) {
-        if (e.target.closest("a")) return; /* Visit never closes */
+        if (e.target.closest("a")) return;
         if (e.target.closest("button") && !e.target.closest("[data-detail]")) return;
-        if (e.target.closest("[data-detail]")) return; /* handled above */
+        if (e.target.closest("[data-detail]")) return;
         toggleCard(card);
       });
     });
@@ -239,20 +203,13 @@
       return '<span class="slogan-word" style="--i:' + i + '">' + esc(w) + '</span>';
     }).join(" ");
   }
-
-
-  /* ---------- card detail LAYER grows out of the card ----------
-     Tapping a card: a layer emerges from that card's rect and grows
-     smoothly above it (FLIP overlay) with the details. It returns into
-     the card after 10 seconds, or on tapping outside / on the layer /
-     Esc. Visit links never close it. No in-flow expansion. */
   var expandedCard = null, expandTimer = null, expandScrollY = 0;
   var EXPAND_MS = 10000;
   function closeCard(restore) {
     if (!expandedCard && !modalBack.classList.contains("open")) return;
     expandedCard = null;
     if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
-    closeDetail(); /* scroll locked while open: position never moved */
+    closeDetail();
   }
   function openCard(card) {
     if (!card) return;
@@ -267,23 +224,15 @@
     if (!card) return;
     if (expandedCard === card) closeCard(true); else openCard(card);
   }
-
-  /* ---------- project detail overlay layer (FLIP from card) ---------- */
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
   var modalEl = modalBack.querySelector(".modal");
   var flipSource = null;
   var detailState = "closed", detailEnd = null, detailStart = null;
-  /* v20 container transform: ONE progress scalar (0 = exactly the card,
-     1 = fully open) drives layer transform, radius, backdrop, detail
-     content and the source card together — they can never drift apart,
-     closing retraces the opening path, and a tap mid-open reverses
-     from the current progress with no jump. Direct ease, no overshoot;
-     close slightly faster than open. */
   var DETAIL_EASE = "cubic-bezier(.32,.72,0,1)";
   var DETAIL_OPEN_MS = 440, DETAIL_CLOSE_MS = 380;
   var detailProgress = 0, detailRaf = 0, detailAnim = null;
-  function detailEase(x) { /* cubic-bezier(.32,.72,0,1) solver */
+  function detailEase(x) {
     if (x <= 0) return 0; if (x >= 1) return 1;
     var t = x, i, cx, d;
     for (i = 0; i < 5; i++) {
@@ -324,7 +273,6 @@
     modalEl.style.left = r.left + "px"; modalEl.style.top = r.top + "px";
     modalEl.style.width = r.width + "px"; modalEl.style.height = r.height + "px";
   }
-  /* Paint every surface from the single progress value. */
   function applyDetail(p) {
     detailProgress = p;
     if (detailStart && detailEnd) {
@@ -337,12 +285,9 @@
       modalEl.style.borderRadius = (30 + 6 * p) + "px";
     }
     modalBack.style.backgroundColor = "rgba(0,0,0," + (.78 * p).toFixed(3) + ")";
-    /* Content in after halfway (stagger feel), out in the first stretch
-       of closing — same mapping both ways, so no ghost/double text. */
     var body = clamp01((p - .85) / .15);
     modalBody.style.opacity = body.toFixed(3);
     modalBody.style.transform = "translateY(" + ((1 - body) * 10).toFixed(1) + "px)";
-    /* Source card returns only in the last 20% as the layer lands. */
     if (flipSource) flipSource.style.opacity = p < .2 ? ((.2 - p) / .2).toFixed(3) : "0";
     detailDebug();
   }
@@ -372,7 +317,6 @@
   function openDetail(id, sourceEl) {
     var p = CONFIG.projects.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
-    /* Re-opening the same card mid-close: reverse from current progress. */
     if ((detailState === "closing" || detailState === "opening") &&
         flipSource === sourceEl && detailStart && detailEnd) {
       detailState = "opening"; modalEl.classList.add("animating");
@@ -408,13 +352,13 @@
     modalBack.setAttribute("aria-hidden", "false");
     blip("open");
     detailEnd = endRect(); placeModal(detailEnd);
-    setSkyPaused(true); /* no star redraw competing with the transform */
+    setSkyPaused(true);
     if (flipSource) flipSource.classList.add("detail-source");
     if (detailStart && !prefs.reduceMotion) {
       detailState = "opening";
-      modalEl.classList.add("animating"); /* no blur / big shadow while moving */
+      modalEl.classList.add("animating");
       modalEl.style.willChange = "transform";
-      applyDetail(0); /* layer exactly on the card before first paint */
+      applyDetail(0);
       animateDetail(1, DETAIL_OPEN_MS, function () {
         detailState = "open";
         modalEl.style.willChange = ""; modalEl.classList.remove("animating");
@@ -434,7 +378,7 @@
     modalBack.classList.remove("flip-done");
     var finish = function () {
       stopDetailAnim();
-      applyDetail(0); /* layer sits exactly on the card, card fully back */
+      applyDetail(0);
       modalBack.classList.remove("open", "flip-done");
       modalBack.setAttribute("aria-hidden", "true");
       document.documentElement.classList.remove("detail-lock");
@@ -445,8 +389,6 @@
       modalEl.classList.remove("animating");
       setSkyPaused(false); detailDebug();
     };
-    /* Rect cached at open (scroll locked, card cannot have moved):
-       zero layout measurement on the close path. */
     if (detailStart && detailEnd && !prefs.reduceMotion) {
       modalEl.style.willChange = "transform"; modalEl.classList.add("animating");
       animateDetail(0, DETAIL_CLOSE_MS, function () {
@@ -465,8 +407,8 @@
   });
   document.getElementById("modalClose").addEventListener("click", function () { closeCard(true); });
   modalBack.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest("a")) return; /* Visit works, never closes */
-    closeCard(true); /* tap outside OR on the layer returns it into the card */
+    if (e.target.closest && e.target.closest("a")) return;
+    closeCard(true);
   });
   addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
@@ -474,8 +416,6 @@
       if (window.NG7) window.NG7.exitSpaceMode();
     }
   });
-
-  /* ---------- appearance prefs ---------- */
   function savePrefs() { localStorage.setItem("ng7-prefs-v1", JSON.stringify(prefs)); }
   function applyPrefs() {
     document.documentElement.setAttribute("data-theme", prefs.theme === "light" ? "light" : "dark");
@@ -517,15 +457,10 @@
       localStorage.setItem("ng7-lang", lang);
       render(); animateLangSwitch(); blip("language");
       window.scrollTo(0, y);
-      /* v19: reposition the dock pill on its CURRENT item (label widths
-         changed with the language) — never pillForHash(), which could
-         retarget it to the hash item and let scroll-spy pull it back. */
       requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
     });
   });
   addEventListener("resize", moveLangThumbs);
-
-  /* ---------- bottom dock zoom-morph ---------- */
   var dock = document.getElementById("dock");
   var menuBtn = document.getElementById("menuBtn");
   var dockPanel = document.getElementById("dockPanel");
@@ -545,18 +480,9 @@
   dock.querySelectorAll(".dock-bar a").forEach(function (a) {
     a.addEventListener("click", function () { setDock(false); });
   });
-  /* iOS-style sliding glass pill in the dock (moves to active item) */
   var dockBar = document.getElementById("dockBar");
   var dockPill = document.getElementById("dockPill");
   var dockItems = dockBar ? Array.prototype.slice.call(dockBar.querySelectorAll("a,button")) : [];
-  /* v19 direct-tap lock. Root cause of the right-left-right wobble:
-     a tap moved the pill to the tapped item, then the smooth scroll
-     to that section crossed intermediate sections and scroll-spy
-     retargeted the pill to each of them (and hashchange retargeted
-     it again), so it danced before settling. Now an explicit tap /
-     drag-snap locks ONE target: scroll-spy, hash and resize cannot
-     retarget until the scroll settles — 900ms after the last scroll
-     event (scrollend alone never unlocks earlier), capped at 4s. */
   var pillTapTarget = null, pillTapLockUntil = 0, pillTapLockCap = 0;
   function pillLocked() { return !!pillTapTarget && Date.now() < pillTapLockUntil; }
   function lockPillTo(el) {
@@ -569,24 +495,16 @@
       pillTapLockUntil = Math.min(pillTapLockCap, Date.now() + 900);
   }, { passive: true });
   addEventListener("scrollend", function () {
-    /* whichever is later: scrollend, or 900ms after the last scroll —
-       the scroll handler already pushed the deadline out, so here we
-       only make sure a stale lock cannot outlive its cap. */
     if (pillTapTarget && Date.now() >= pillTapLockUntil) pillTapTarget = null;
   }, { passive: true });
   function movePill(el, force) {
     if (!dockPill || !el) return;
-    /* Scroll-spy / hash / resize must never fight a drag, the snap
-       that follows it, or a locked tap target; only an explicit
-       snap/tap (force) may move the pill to a new item. */
     if (!force && pillSuppressed(dockBar)) return;
     if (!force && pillLocked() && el !== pillTapTarget) return;
     if (force) lockPillTo(el);
     dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
     var w = el.offsetWidth + "px";
     var tr = "translateX(" + physLeft(el, dockBar) + "px)";
-    /* Identical geometry = no write: rewriting it restarts the CSS
-       transition (click + hashchange both target the same item). */
     if (dockPill.style.width !== w ||
         (dockPill.style.transform !== tr && dockPill.style.transform !== tr + " scale(1,1)")) {
       dockPill.style.width = w;
@@ -611,7 +529,7 @@
   addEventListener("hashchange", pillForHash);
   if ("IntersectionObserver" in window) {
     var spy = new IntersectionObserver(function (es) {
-      if (pillLocked()) return; /* programmatic scroll: target stays locked */
+      if (pillLocked()) return;
       es.forEach(function (e) {
         if (e.isIntersecting) {
           var el = dockItems.filter(function (i) { return i.getAttribute("href") === "#" + e.target.id; })[0];
@@ -625,19 +543,6 @@
   }
   requestAnimationFrame(pillForHash);
   setTimeout(pillForHash, 350);
-
-  /* =====================================================================
-     LIQUID FINGER GLASS — the glass follows his finger like water.
-     Dock + language pills are draggable left/right: they stretch and
-     squash with drag velocity, the specular highlight rides inside
-     them, and on release they spring to the nearest item with a
-     liquid wobble. Every glass surface tracks the finger with a
-     lerped specular glow, cards tilt toward the touch, and taps
-     send a water ripple. Transform/opacity/CSS-vars only, rAF lerp.
-     Vertical scrolling is never blocked: the dock uses
-     touch-action:pan-y, so a vertical gesture scrolls the page and
-     only a horizontal drag grabs the pill.
-     ===================================================================== */
   var Liquid = (function () {
     function reduced() { return !!prefs.reduceMotion; }
     var suppressClickUntil = 0;
@@ -645,9 +550,7 @@
       if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
-
-    /* ----- finger-tracked specular glow + tilt + ripple ----- */
-    var SEL = ".card,.dock,.brand-glass"; /* v12: glow only where the finger plays */
+    var SEL = ".card,.dock,.brand-glass";
     var tracked = new Map(), glowRaf = 0;
     function ensureGlow(el) {
       if (el.classList.contains("dock") || el.classList.contains("modal")) return;
@@ -661,7 +564,7 @@
       glowRaf = 0;
       var active = false;
       tracked.forEach(function (st, el) {
-        st.x += (st.tx - st.x) * 0.18;               /* water lag, no jumps */
+        st.x += (st.tx - st.x) * 0.18;
         st.y += (st.ty - st.y) * 0.18;
         el.style.setProperty("--mx", (st.x * 100) + "%");
         el.style.setProperty("--my", (st.y * 100) + "%");
@@ -727,8 +630,6 @@
       var el = surfaceOf(e);
       if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) release(el);
     }, { passive: true });
-
-    /* ----- draggable liquid pill (dock + language) ----- */
     function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap) {
       if (!bar || !items.length) return null;
       var st = { id: null, dragging: false, startX: 0, startY: 0, lastX: 0, lastT: 0,
@@ -742,7 +643,6 @@
         return best;
       }
       function clampCenter(x, width, stretch) {
-        /* pill (incl. liquid stretch) must NEVER leave the bar frame */
         var half = width * (1 + (stretch || 0)) / 2;
         var bw = bar.clientWidth || 0;
         if (!bw || half * 2 >= bw) return bw / 2;
@@ -750,16 +650,16 @@
       }
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
-        var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16); /* v18: subtle, no bounce-back look */   /* liquid stretch */
+        var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16);
         st.cur = clampCenter(st.cur, st.width, stretch);
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
-          (1 + stretch) + "," + (1 - stretch * 0.55) + ")";      /* squash */
+          (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
       }
       function loop() {
         st.raf = 0;
         if (!st.dragging) return;
-        st.cur += (st.target - st.cur) * 0.34;                    /* follows like water */
+        st.cur += (st.target - st.cur) * 0.34;
         st.width += (st.targetWidth - st.width) * 0.34;
         st.vel *= 0.85;
         renderPill();
@@ -774,10 +674,6 @@
         st.id = e.pointerId;
         st.startX = st.lastX = e.clientX; st.startY = e.clientY;
         st.lastT = performance.now(); st.vel = 0; st.dragging = false;
-        /* Physical centers from the bar's left edge. In RTL the DOM
-           order runs right-to-left, so centers[0] is the LARGEST x —
-           clamp bounds must be sorted, never centers[0]..centers[last]
-           (that inverted clamp pinned the pill in Arabic). */
         st.centers = items.map(function (i) { return physCenter(i, bar); });
         st.lo = Math.min.apply(null, st.centers);
         st.hi = Math.max.apply(null, st.centers);
@@ -790,18 +686,16 @@
         var dx = e.clientX - st.startX, dy = e.clientY - st.startY;
         if (!st.dragging) {
           if (Math.abs(dx) < 8) return;
-          if (Math.abs(dy) > Math.abs(dx)) { st.id = null; return; } /* vertical = scroll */
+          if (Math.abs(dy) > Math.abs(dx)) { st.id = null; return; }
           st.dragging = true;
           bar.dataset.liquidDrag = "1";
           var pill = pillOf(); if (pill) pill.classList.add("dragging");
-          try { bar.setPointerCapture(e.pointerId); } catch (err) { /* jsdom/old */ }
+          try { bar.setPointerCapture(e.pointerId); } catch (err) {   }
         }
         e.preventDefault();
         var now = performance.now(), dt = Math.max(now - st.lastT, 1);
         st.vel = st.vel * 0.6 + ((e.clientX - st.lastX) / dt * 16.7) * 0.4;
         st.lastX = e.clientX; st.lastT = now;
-        /* 1:1 with the finger, physical direction only: drag right =>
-           pill moves right by exactly dx, in RTL and LTR alike. */
         var x = st.startCenter + dx;
         x = Math.max(st.lo, Math.min(st.hi, x));
         x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07, 0.16);
@@ -828,17 +722,16 @@
           pill.style.width = item.offsetWidth + "px";
           pill.style.left = "0";
           pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
-          pill.classList.remove("liquid-wobble"); /* settles dead still, no dance */
+          pill.classList.remove("liquid-wobble");
         }
         if (setActive) setActive(idx);
-        if (onSnap) onSnap(item, idx);          /* navigate / switch language */
-        suppressNextClick();                     /* the release click is not a tap */
+        if (onSnap) onSnap(item, idx);
+        suppressNextClick();
       }
       bar.addEventListener("pointerup", finish);
       bar.addEventListener("pointercancel", finish);
       return st;
     }
-
     var dockDrag = makeDraggable(dockBar,
       function () { return dockPill; }, dockItems,
       function () {
@@ -859,7 +752,6 @@
         }
         movePill(item, true);
       });
-
     var langDrags = [];
     document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
       var btns = Array.prototype.slice.call(pill.querySelectorAll("button"));
@@ -872,11 +764,10 @@
         null,
         function (btn) { btn.click(); }));
     });
-
     return {
       dockDrag: dockDrag,
       langDrags: langDrags,
-      refresh: function () { /* delegation covers re-rendered cards */ },
+      refresh: function () {   },
       debugState: function () {
         return {
           dockDragging: !!(dockDrag && dockDrag.dragging),
@@ -893,8 +784,6 @@
     };
   })();
   window.NG7Liquid = Liquid;
-
-  /* ---------- share / QR ---------- */
   function siteURL() { return location.href.split("#")[0].split("?")[0]; }
   function drawQR() {
     var canvas = document.getElementById("qrCanvas");
@@ -925,23 +814,13 @@
     if (navigator.share) navigator.share({ title: "NG7", url: siteURL() }).catch(function () {});
     else document.getElementById("copyLinkBtn").click();
   });
-
-  /* ---------- card tilt + specular tracking ----------
-     Handled by the Liquid finger-glass module above (delegated, so
-     re-rendered cards are covered); this hook stays for render(). */
   function attachTilt() { if (window.NG7Liquid) window.NG7Liquid.refresh(); }
-
-  /* ---------- reveal on scroll ---------- */
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
   }, { threshold: 0.12 }) : null;
   document.querySelectorAll(".reveal").forEach(function (el) {
     if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
   });
-
-  /* ---------- water-drop sounds (WebAudio, no files, OFF by default) --
-     AudioContext is created/resumed only inside a user gesture (every
-     call site is a click/tap handler), per autoplay rules. */
   var audioCtx = null;
   function ensureAudio() {
     if (!prefs.sound) return null;
@@ -953,20 +832,11 @@
       return audioCtx;
     } catch (e) { return null; }
   }
-  /* Watery sounds v22 (Nabil: «الصوت ما صار ماء، خلي الصوت مائي»):
-     unmistakably water, synthesized, no files. The classic droplet
-     "plip": sine pitch sweeps UP fast (500 -> 1400Hz in ~45ms, the
-     cavity collapsing) then falls back (1400 -> 700Hz), through a
-     resonant bandpass formant, plus a tiny lowpassed splash-noise
-     burst, bubble blips (short pitch-up chirps) and a wet feedback-
-     delay echo like drops in a cave. Every variant is water-family.
-     Master volume low; OFF by default (toggle preserved). */
   var waterBus = null;
   function ensureWaterBus(ctx) {
     if (waterBus) return waterBus;
     var master = ctx.createGain(); master.gain.value = 0.22;
     master.connect(ctx.destination);
-    /* wet cave echo: feedback delay, lowpassed so repeats get darker */
     var delay = ctx.createDelay(1); delay.delayTime.value = 0.17;
     var feedback = ctx.createGain(); feedback.gain.value = 0.34;
     var damp = ctx.createBiquadFilter(); damp.type = "lowpass";
@@ -977,13 +847,10 @@
     waterBus = { master: master, echo: delay };
     return waterBus;
   }
-  function voiceOut(ctx, node) {           /* dry + wet echo send */
+  function voiceOut(ctx, node) {
     var bus = ensureWaterBus(ctx);
     node.connect(bus.master); node.connect(bus.echo);
   }
-  /* One droplet plip. peakHz = top of the up-sweep (the "plip" pitch);
-     contour: peakHz*0.36 -> peakHz in 45ms -> peakHz*0.5 by 120ms,
-     then a gentle resonant tail for `dur`. */
   function plip(ctx, peakHz, at, peak, dur) {
     var t0 = ctx.currentTime + at;
     var formant = ctx.createBiquadFilter();
@@ -1009,8 +876,6 @@
     });
     splash(ctx, at, peak * .5);
   }
-  /* Tiny splash: short noise burst, lowpass sweeping down — the
-     surface breaking as the drop lands. */
   function splash(ctx, at, peak) {
     var t0 = ctx.currentTime + at, sr = ctx.sampleRate;
     var buf = ctx.createBuffer(1, Math.round(sr * .07), sr);
@@ -1027,8 +892,6 @@
     src.connect(f).connect(g); voiceOut(ctx, g);
     src.start(t0);
   }
-  /* Bubble blip: very short pitch-up chirp through a narrow bandpass —
-     air escaping under water. */
   function bubble(ctx, fromHz, at, peak) {
     var t0 = ctx.currentTime + at;
     var o = ctx.createOscillator(), g = ctx.createGain();
@@ -1049,89 +912,72 @@
     var ctx = ensureAudio();
     if (!ctx) return;
     try {
-      if (kind === "open") {          /* two rising plips + bubble */
+      if (kind === "open") {
         plip(ctx, 1150, 0, .5, .45);
         plip(ctx, 1500, .1, .44, .55);
         bubble(ctx, 700, .2, .12);
-      } else if (kind === "close") {  /* one deep plip, bubbles sink */
+      } else if (kind === "close") {
         plip(ctx, 950, 0, .48, .55);
         bubble(ctx, 560, .14, .1); bubble(ctx, 430, .24, .08);
       } else if (kind === "language") {
         plip(ctx, 1250, 0, .42, .42);
         plip(ctx, 1650, .12, .38, .5);
-      } else if (kind === "fx-classic") { /* old luxury show: droplet arpeggio */
+      } else if (kind === "fx-classic") {
         plip(ctx, 1050, 0, .42, .6); plip(ctx, 1400, .16, .42, .7);
         plip(ctx, 1850, .34, .4, .9); bubble(ctx, 700, .55, .1);
-      } else if (kind === "fx-heartbeat") { /* deep double plips x3 */
+      } else if (kind === "fx-heartbeat") {
         [0, .8, 1.6].forEach(function (t) {
           plip(ctx, 720, t, .52, .55); plip(ctx, 610, t + .17, .44, .55);
         });
-      } else if (kind === "fx-water") { /* flood: plips + bubble stream */
+      } else if (kind === "fx-water") {
         plip(ctx, 900, 0, .46, .7); plip(ctx, 1200, .28, .42, .7);
         plip(ctx, 1450, .56, .4, .85);
         bubble(ctx, 520, .15, .12); bubble(ctx, 640, .42, .12);
         bubble(ctx, 780, .72, .11); bubble(ctx, 600, 1.05, .1);
-      } else if (kind === "fx-galaxy") { /* distant cave drops */
+      } else if (kind === "fx-galaxy") {
         plip(ctx, 1750, 0, .3, 1.2); plip(ctx, 1350, .5, .3, 1.2);
         plip(ctx, 1000, 1, .32, 1.3);
-      } else if (kind === "fx-melt") { /* drips falling, then a plip up */
+      } else if (kind === "fx-melt") {
         plip(ctx, 1300, 0, .42, .5); plip(ctx, 1150, .36, .4, .5);
         plip(ctx, 1000, .72, .38, .55); plip(ctx, 1600, 1.55, .4, .65);
         bubble(ctx, 500, 1.1, .09);
-      } else if (kind === "fx-attract") { /* bubbles gather, big plip */
+      } else if (kind === "fx-attract") {
         bubble(ctx, 420, 0, .12); bubble(ctx, 560, .3, .12);
         bubble(ctx, 740, .6, .13); bubble(ctx, 980, .95, .14);
         plip(ctx, 1900, 1.7, .46, .8); splash(ctx, 1.7, .2);
-      } else if (kind === "fx-wave") { /* wave of plips rolling out */
+      } else if (kind === "fx-wave") {
         plip(ctx, 1100, 0, .45, .7); plip(ctx, 900, .22, .36, .8);
         plip(ctx, 720, .46, .28, .9);
-      } else if (kind === "fx-droplet") { /* swell of bubbles, pop plip */
+      } else if (kind === "fx-droplet") {
         bubble(ctx, 480, 0, .12); bubble(ctx, 650, .4, .13);
         bubble(ctx, 880, .85, .14);
         plip(ctx, 2100, 1.55, .46, .7); splash(ctx, 1.55, .22);
-      } else if (kind === "logo") {   /* droplet arpeggio */
+      } else if (kind === "logo") {
         plip(ctx, 1050, 0, .42, .5);
         plip(ctx, 1300, .11, .42, .55);
         plip(ctx, 1600, .22, .4, .65);
         plip(ctx, 1950, .35, .34, .85);
-      } else {                        /* tap / click: one clear plip */
+      } else {
         plip(ctx, 1400, 0, .4, .42);
       }
-    } catch (e) { /* no audio */ }
+    } catch (e) {   }
   }
-  // glass click on primary actions (detail/visit/copy/share/cta/nav)
   document.addEventListener("click", function (e) {
     var el = e.target && e.target.closest
       ? e.target.closest(".btn,.cta,.dock-bar a,.eco-list a,.lang-pill button,.seg button")
       : null;
     if (el && !el.classList.contains("btn-disabled")) blip("click");
   });
-
-  /* =====================================================================
-     SKY — canvas starfield + meteors, with real auto quality scaling.
-     Quality levels 0 (best) .. 3 (lightest): star count, DPR cap and
-     meteor cap step down when FPS stays low or the device looks weak,
-     and step back up when there is headroom. Pauses when tab hidden.
-     ===================================================================== */
   var Sky = (function () {
     var starCanvas = document.getElementById("stars");
     var meteorCanvas = document.getElementById("meteors");
     var sctx = starCanvas.getContext("2d");
     var mctx = meteorCanvas.getContext("2d");
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
-    var parAmt = 1, staticFrame = false; /* v11: still sky */
-    var fxStar = { mode: "", v: 0, x: 0, y: 0 }; /* v21 logo effects */
-    var paused = false; /* v18: frozen while card detail animates/opens */
-    var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0; /* v12 */
-
-    /* True depth: 5 layers, far -> near. Each layer has its own scroll
-       parallax factor — dramatically different per layer, and the two
-       near layers are >1, so their stars move FASTER than the page
-       itself when you scroll down or up (near stars outrun your finger,
-       far stars crawl). Each layer also has its own inertia
-       time-constant (far layers trail longer, near layers catch up
-       sooner, so the whole sky glides and settles late like a real
-       world behind the glass), size, alpha and idle drift. */
+    var parAmt = 1, staticFrame = false;
+    var fxStar = { mode: "", v: 0, x: 0, y: 0 };
+    var paused = false;
+    var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0;
     var LAYERS = [
       { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 0,  weight: 0.34, mouse: 4 },
       { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 0,  weight: 0.27, mouse: 8 },
@@ -1139,13 +985,8 @@
       { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 0,  weight: 0.12, mouse: 22 },
       { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 0, weight: 0.08, mouse: 34 }
     ];
-    /* v15: PC mouse-follow stars — fine-pointer (mouse) devices only.
-       Each depth layer leans toward the mouse by its own amount
-       (far 4px .. near 34px), smoothed with per-layer inertia so it
-       glides and settles late, then stays perfectly still. Touch /
-       no-hover devices never get this: sky stays static, meteors only. */
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    var mouseTarget = { x: 0, y: 0 };            /* normalized -1..1 */
+    var mouseTarget = { x: 0, y: 0 };
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
@@ -1153,9 +994,6 @@
                  y: mouseSmooth[i].y * L.mouse * parAmt };
       });
     }
-    /* Realistic star sprites: a bright round core dissolving through a
-       soft radial halo. Pre-rendered once per colour temperature and
-       drawn scaled, so hundreds of glowing stars stay cheap. */
     function makeStarSprite(rgb) {
       var c = document.createElement("canvas"); c.width = c.height = 64;
       var g = c.getContext("2d");
@@ -1175,25 +1013,21 @@
       light: makeStarSprite("60,65,82")
     };
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
-    var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
+    var scrollVel = 0;
     var spaceMode = false;
-
-    var QUALITY = [ /* v12: DPR cap 1.25, leaner still */
+    var QUALITY = [
       { dpr: 1.25,density: 0.62, meteorCap: 3 },
       { dpr: 1.1, density: 0.45, meteorCap: 3 },
       { dpr: 1,   density: 0.32, meteorCap: 2 },
       { dpr: 1,   density: 0.2,  meteorCap: 1 }
     ];
-    // start lighter on small screens / few cores / low memory
     var quality = 0;
-    if (Math.min(innerWidth, innerHeight) < 500) quality = 1; /* phones start medium */
+    if (Math.min(innerWidth, innerHeight) < 500) quality = 1;
     if (Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcurrency || 8) <= 6) quality = 2;
     if ((navigator.hardwareConcurrency || 8) <= 4) quality = Math.max(quality, 1);
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) quality = Math.max(quality, 2);
-
     var bgGrad = null, isLight = false;
     var fpsAcc = 0, fpsFrames = 0, fpsWindowStart = performance.now(), goodWindows = 0;
-
     function resize() {
       var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
       W = innerWidth; H = innerHeight;
@@ -1203,7 +1037,7 @@
       curDpr = dpr;
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      bgGrad = null; /* pure AMOLED black, no scattered light */
+      bgGrad = null;
       seedStars(); buildLayers();
     }
     function seedStars() {
@@ -1211,9 +1045,6 @@
                             * (spaceMode ? 1.9 : 1));
       var count = Math.max(50, Math.min(spaceMode ? 380 : 200, base));
       stars = [];
-      /* Realistic distribution: a few loose clusters (like a galactic
-         band) with sparse voids between, and a magnitude curve —
-         many faint stars, very few bright ones. */
       var clusters = [];
       for (var ci = 0; ci < 5; ci++) {
         clusters.push({ x: Math.random() * W, y: Math.random() * H,
@@ -1226,18 +1057,18 @@
         var L = LAYERS[layer];
         var ang = Math.random() * Math.PI * 2;
         var sx, sy;
-        if (Math.random() < 0.55) { // clustered along the band
+        if (Math.random() < 0.55) {
           var cl = clusters[(Math.random() * clusters.length) | 0];
           sx = cl.x + gauss() * cl.spread;
           sy = cl.y + gauss() * cl.spread * 0.55;
         } else { sx = Math.random() * W; sy = Math.random() * H; }
-        var mag = Math.pow(Math.random(), 2.1); // magnitude: mostly faint
+        var mag = Math.pow(Math.random(), 2.1);
         var temp = Math.random();
         stars.push({
           x: sx, y: sy,
           r: L.r * (0.45 + mag * 0.95),
           layer: layer,
-          z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12, // depth 0 far .. 1 near
+          z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12,
           a: L.a * (0.28 + mag * 0.72),
           phase: Math.random() * Math.PI * 2,
           tw: 0,
@@ -1248,14 +1079,9 @@
         });
       }
     }
-    /* v12: pre-render each depth layer ONCE to an offscreen canvas.
-       A frame then costs 5 drawImage calls with a scroll offset instead
-       of hundreds of sprite draws. Rebuilt on resize/quality/theme. */
     function buildLayers() {
       layerCanvases = LAYERS.map(function () {
         var c = document.createElement("canvas");
-        /* +80px margin each axis so mouse-follow offsets (max 34px)
-           never expose an edge; stars are drawn shifted by +40. */
         c.width = Math.max(1, Math.round((W + 80) * curDpr));
         c.height = Math.max(1, Math.round((H + 88) * curDpr));
         return c;
@@ -1276,7 +1102,7 @@
     function spawnMeteor(shower) {
       var fromLeft = Math.random() < 0.5;
       var speed = 380 + Math.random() * 320;
-      var angle = (fromLeft ? 1 : -1) * (0.42 + Math.random() * 0.25); // radians from horizontal-ish
+      var angle = (fromLeft ? 1 : -1) * (0.42 + Math.random() * 0.25);
       meteors.push({
         x: Math.random() * W * 0.9 + W * 0.05,
         y: Math.random() * H * 0.35,
@@ -1293,8 +1119,6 @@
       raf = requestAnimationFrame(frame);
       var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
       frame.last = now;
-
-      /* --- FPS monitor -> auto quality --- */
       fpsAcc += dt; fpsFrames++;
       if (now - fpsWindowStart > 2000) {
         var fps = fpsFrames / Math.max(fpsAcc, 0.001);
@@ -1303,20 +1127,14 @@
         else goodWindows = 0;
         fpsAcc = 0; fpsFrames = 0; fpsWindowStart = now;
       }
-
       var light = isLight;
       var bright = (CONFIG.appearance.starBrightness || 1);
       parAmt += ((prefs.parallax ? 1 : 0) - parAmt) * (1 - Math.exp(-dt / 0.25));
-
-      /* Inertia: each layer's smoothed scroll chases the real scrollY with
-         its own time-constant. Scrolling stops -> stars keep gliding and
-         settle late, far layers last. Frame-rate independent. */
       var target = scrollY || 0, prevNear = smoothScroll[LAYERS.length - 1];
       for (var li = 0; li < LAYERS.length; li++) {
         if (staticFrame) smoothScroll[li] = target;
         else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
       }
-      /* mouse inertia: far layers trail, near layers catch up sooner */
       var mouseSettled = true;
       for (var mi = 0; mi < LAYERS.length; mi++) {
         if (staticFrame) { mouseSmooth[mi].x = mouseTarget.x; mouseSmooth[mi].y = mouseTarget.y; }
@@ -1332,13 +1150,11 @@
       var mOff = mouseOffsets();
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
-
       function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
         if (!fxStar.mode && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
-          /* fast path: 5 pre-rendered layers, tiled vertically */
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
             var dx = mOff[li2].x - 40, dy = mOff[li2].y - 40;
@@ -1347,22 +1163,19 @@
           }
         } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          /* STILL when untouched: position depends ONLY on smoothed
-             scroll (depth parallax + inertia) and logo effects.
-             No idle drift, no twinkle; PC mouse-follow only (v15). */
           var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4;
           var alpha = Math.min(1, s.a * bright) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
-          if (fxStar.mode === "pulse") { /* heartbeat: sky breathes */
+          if (fxStar.mode === "pulse") {
             x = W / 2 + (x - W / 2) * (1 + fxStar.v * 0.035);
             y = H / 2 + (y - H / 2) * (1 + fxStar.v * 0.035);
             size *= 1 + fxStar.v * 0.55; alpha = Math.min(1, alpha * (1 + fxStar.v * 0.7));
-          } else if (fxStar.mode === "attract") { /* stars fly to logo */
+          } else if (fxStar.mode === "attract") {
             var pull = fxStar.v * (0.35 + depth * 0.65);
             x += (fxStar.x - x) * pull; y += (fxStar.y - y) * pull;
             size *= 1 + fxStar.v * 0.4;
-          } else if (fxStar.mode === "explode") { /* burst back out */
+          } else if (fxStar.mode === "explode") {
             var bx = x - fxStar.x, by = y - fxStar.y, bd = Math.hypot(bx, by) || 1;
             var push = fxStar.v * 190 * (0.25 + depth);
             x += bx / bd * push; y += by / bd * push;
@@ -1376,8 +1189,6 @@
         }
         sctx.globalAlpha = 1;
       }
-
-      /* --- meteors --- */
       mctx.clearRect(0, 0, W, H);
       var freq = CONFIG.starfield.meteorFrequency;
       meteorTimer -= dt;
@@ -1402,10 +1213,6 @@
         mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
-
-      /* v12 idle sleep: untouched + settled + no meteors => stop rAF
-         entirely. A timer wakes us for the next meteor; scroll wakes
-         us instantly. Zero redraw cost while he just looks at it. */
       if (!staticFrame && !fxStar.mode && meteors.length === 0 && mouseSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
@@ -1429,9 +1236,6 @@
       if (sleeping && showStars && prefs.stars && !prefs.reduceMotion) start();
     }
     window.addEventListener("scroll", wakeOnScroll, { passive: true });
-    /* v15: mouse-follow, fine-pointer only. Moving the mouse sets the
-       target and wakes the sky; once settled it sleeps again and the
-       stars stay exactly where they settled (no drift back). */
     window.addEventListener("pointermove", function (e) {
       if (!finePointer.matches || prefs.reduceMotion || !prefs.stars || !showStars) return;
       if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
@@ -1440,30 +1244,27 @@
       if (!running && !document.hidden) start();
     }, { passive: true });
     if (finePointer.addEventListener) finePointer.addEventListener("change", function () {
-      if (!finePointer.matches) { /* became touch: recenter once, then static */
+      if (!finePointer.matches) {
         mouseTarget.x = 0; mouseTarget.y = 0;
         if (!running && showStars && prefs.stars && !prefs.reduceMotion) start();
       }
     });
     document.addEventListener("scroll", wakeOnScroll, { passive: true, capture: true });
-    function drawStatic() { // one frame for reduce-motion / stars-on-but-still
-      if (running || paused) return; /* never cancel the live idle loop (v10 bug fix) */
+    function drawStatic() {
+      if (running || paused) return;
       running = true; staticFrame = true;
       frame(performance.now());
       staticFrame = false; running = false;
       cancelAnimationFrame(raf);
     }
-    /* watchdog: meteors/inertia loop stays alive; stars themselves are still */
-    setInterval(function () { /* watchdog only for real stalls, not idle sleep */
+    setInterval(function () {
       if (!paused && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running && !sleeping) start();
     }, 4000);
-
     addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) stop();
       else if (prefs.stars && !prefs.reduceMotion) start();
     });
-
     resize();
     return {
       setEnabled: function (animate, show) {
@@ -1492,7 +1293,6 @@
         else if (showStars) start();
       },
       isSpaceMode: function () { return spaceMode; },
-      /* depth/inertia state, for QA and future tuning */
       debugState: function () {
         return {
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
@@ -1512,19 +1312,6 @@
     };
   })();
   window.NG7Sky = Sky;
-
-  /* ---------- logo: tap = effect cycle, long-press = space mode ----------
-     v23 (Nabil): every tap does a DIFFERENT effect, in this order,
-     then repeats, with a HARD 7s rest after each effect ends
-     (cooldown taps never start/advance/reset anything):
-     1 classic luxury show (the old one, restored)  2 heartbeat
-     3 water flood 10s  4 galaxy 10s  5 melt
-     6 stars attract+explode  7 glass wave  8 droplet burst.
-     Topbar logo and hero logo share the cycle. Tap during an effect
-     ends it gracefully — except water (tap = droplet ripple) and
-     galaxy (tap = skip to the return). Direct motion, no overshoot;
-     one cheap overlay canvas + transform/opacity; reduce-motion =
-     fade only. */
   var logoBtn = document.getElementById("logoBtn");
   var brandBtn = document.querySelector(".brand-glass");
   var pressTimer = null, longPressFired = false, suppressClick = false;
@@ -1542,7 +1329,6 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-
   var LOGO_FX = [
     { id: "classic",   dur: 3000 },
     { id: "heartbeat", dur: 2400 },
@@ -1556,18 +1342,16 @@
   var LOGO_COOLDOWN = 7000;
   var fxActive = null, fxStart = 0, fxRaf = 0, fxShowerDone = false;
   var fxHandledAt = 0, fxRipples = [], fxParts = [];
-  /* Persisted cycle state: index + cooldown (wall clock) survive
-     reloads, language switches and scroll — nothing resets them. */
   var fxIndex = 0, fxCooldownUntil = 0;
   try {
     fxIndex = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10) || 0;
     fxCooldownUntil = parseInt(localStorage.getItem("ng7-logo-fx-cooldown"), 10) || 0;
-  } catch (e) { /* private mode: in-memory state still works */ }
+  } catch (e) {   }
   function fxPersist() {
     try {
       localStorage.setItem("ng7-logo-fx-index", String(fxIndex));
       localStorage.setItem("ng7-logo-fx-cooldown", String(fxCooldownUntil));
-    } catch (e) { /* ignore */ }
+    } catch (e) {   }
   }
   var fxCanvas = document.createElement("canvas");
   fxCanvas.className = "logo-fx";
@@ -1575,12 +1359,12 @@
   document.body.appendChild(fxCanvas);
   var fxCtx = fxCanvas.getContext("2d");
   var galaxyPts = [];
-  for (var gi = 0; gi < 420; gi++) { /* spiral galaxy points, seeded once */
+  for (var gi = 0; gi < 420; gi++) {
     var arm = gi % 3, t = Math.pow(Math.random(), 0.7);
     galaxyPts.push({ r: 0.06 + t * 0.94, a: arm * 2.094 + t * 3.4 + (Math.random() - .5) * .5,
                      s: 0.6 + Math.random() * 1.7, o: 0.25 + Math.random() * 0.75 });
   }
-  var PLANETS = [ /* solar system: orbit, size, speed, colour */
+  var PLANETS = [
     { o: .16, s: 3,   v: 1.6,  c: "#c8c2b4" }, { o: .24, s: 5,   v: 1.15, c: "#e3c9a0" },
     { o: .33, s: 5.5, v: .85,  c: "#8fb8dd" }, { o: .42, s: 4,   v: .65,  c: "#d99a76" },
     { o: .56, s: 11,  v: .38,  c: "#d8bd96" }, { o: .72, s: 9,   v: .27,  c: "#e0d2ac" },
@@ -1607,7 +1391,6 @@
   function easeIO(p) { return p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
   function clamp01(v) { return Math.max(0, Math.min(1, v)); }
   function seg(p, a, b) { return easeIO(clamp01((p - a) / (b - a))); }
-
   function startLogoEffect() {
     if (fxActive || Date.now() < fxCooldownUntil) return false;
     var fx = LOGO_FX[((fxIndex % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length];
@@ -1637,8 +1420,6 @@
     setLogoTransform("", null);
     Sky.fxStarSet("", 0);
     document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
-    /* advance exactly once per completed effect, then HARD 7s rest:
-       taps during rest never start, advance or reset the cycle */
     fxIndex = (fxIndex + 1) % LOGO_FX.length;
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
@@ -1649,12 +1430,9 @@
     var p = clamp01((now - fxStart) / dur);
     var W = innerWidth, H = innerHeight, c = logoCenter();
     fxCtx.clearRect(0, 0, W, H);
-    if (prefs.reduceMotion) { /* fade only */
+    if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
     } else if (fxActive.id === "classic") {
-      /* the OLD luxury show, restored: rings expand/rotate, light
-         sweep, logo scale/glow, star burst then settle, meteor
-         shower, slogan shimmer (CSS body.fx-classic) ~3s */
       var grow = seg(p, 0, .35) * (1 - seg(p, .78, 1));
       setLogoTransform("scale(" + (1 + grow * .13) + ")", null);
       Sky.fxStarSet(p < .55 ? "explode" : "pulse",
@@ -1684,8 +1462,6 @@
       fxCtx.lineWidth = 1.5;
       fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 34 + beat * 46, 0, 6.283); fxCtx.stroke();
     } else if (fxActive.id === "water") {
-      /* flood: water spreads from logo (0-18%), everything floats,
-         tap = ripple, logo sucks it back at the end (86-100%) */
       var flood = seg(p, 0, .18) * (1 - seg(p, .86, 1));
       var R = Math.hypot(W, H) * flood;
       var grad = fxCtx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(R, 1));
@@ -1694,7 +1470,6 @@
       grad.addColorStop(1, "rgba(70,130,190,.05)");
       fxCtx.fillStyle = grad;
       fxCtx.beginPath(); fxCtx.arc(c.x, c.y, R, 0, 6.283); fxCtx.fill();
-      /* moving surface waves + bubbles, cheap sine strokes */
       fxCtx.save();
       fxCtx.beginPath(); fxCtx.arc(c.x, c.y, R, 0, 6.283); fxCtx.clip();
       fxCtx.strokeStyle = "rgba(200,230,250,.16)"; fxCtx.lineWidth = 1.2;
@@ -1728,17 +1503,15 @@
       var suck = seg(p, .86, 1);
       setLogoTransform("scale(" + (1 + flood * .06 - suck * .1) + ")", null);
     } else if (fxActive.id === "galaxy") {
-      /* site fades (CSS), canvas galaxy + solar system, camera
-         slowly rotates; return fade in the last 14% */
       var fadeIn = seg(p, 0, .14), fadeOut = 1 - seg(p, .86, 1);
       var alpha = Math.min(fadeIn, fadeOut);
       var cx = W / 2, cy = H / 2, base = Math.min(W, H);
-      var cam = p * 0.55; /* camera rotation over the scene */
+      var cam = p * 0.55;
       fxCtx.fillStyle = "rgba(0,0,0," + (0.92 * alpha) + ")";
       fxCtx.fillRect(0, 0, W, H);
       fxCtx.save();
       fxCtx.translate(cx, cy); fxCtx.rotate(cam * .35);
-      fxCtx.scale(1, .62); /* tilted galactic disc */
+      fxCtx.scale(1, .62);
       galaxyPts.forEach(function (g) {
         var a = g.a + now * .00004 * (1.6 - g.r);
         var rr = g.r * base * .78;
@@ -1749,7 +1522,6 @@
         fxCtx.fill();
       });
       fxCtx.restore();
-      /* solar system in front, orbiting, camera counter-rotates */
       fxCtx.save();
       fxCtx.translate(cx, cy); fxCtx.rotate(-cam * .18); fxCtx.scale(1, .8);
       var sunR = base * .045;
@@ -1769,7 +1541,7 @@
         fxCtx.beginPath();
         fxCtx.arc(Math.cos(pa) * or, Math.sin(pa) * or, pl.s * (base / 700 + .55), 0, 6.283);
         fxCtx.fill();
-        if (i === 5) { /* Saturn ring */
+        if (i === 5) {
           fxCtx.strokeStyle = "rgba(224,210,172," + (0.7 * alpha) + ")";
           fxCtx.beginPath();
           fxCtx.ellipse(Math.cos(pa) * or, Math.sin(pa) * or,
@@ -1847,9 +1619,9 @@
     fxRaf = requestAnimationFrame(fxFrame);
   }
   function logoTap() {
-    if (fxActive) return; /* pointerdown already handled the tap */
-    if (performance.now() - fxHandledAt < 500) return; /* tap just ended it */
-    if (Date.now() < fxCooldownUntil) { /* HARD 7s rest: tiny press only, no advance */
+    if (fxActive) return;
+    if (performance.now() - fxHandledAt < 500) return;
+    if (Date.now() < fxCooldownUntil) {
       blip("click");
       setLogoTransform("scale(.96)", null);
       setTimeout(function () { if (!fxActive) setLogoTransform("", null); }, 160);
@@ -1862,24 +1634,21 @@
     logoTap();
   });
   if (brandBtn) brandBtn.addEventListener("click", function (e) {
-    e.preventDefault(); /* logo tap = effect, not scroll-to-top */
+    e.preventDefault();
     logoTap();
   });
-  /* tap during an effect */
   document.addEventListener("pointerdown", function (e) {
     if (!fxActive) return;
     fxHandledAt = performance.now();
-    if (fxActive.id === "water") { /* droplet ripple where he taps */
+    if (fxActive.id === "water") {
       fxRipples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
       blip("click");
-    } else if (fxActive.id === "galaxy") { /* skip to the return */
+    } else if (fxActive.id === "galaxy") {
       var dur = prefs.reduceMotion ? 900 : fxActive.dur;
       fxStart = Math.min(fxStart, performance.now() - dur * .86);
       blip("close");
-    } else endLogoEffect(); /* graceful end, then 7s rest */
+    } else endLogoEffect();
   }, true);
-
-  /* ---------- hidden space mode (fullscreen immersive sky) ---------- */
   var spaceActive = false;
   function enterSpaceMode() {
     if (spaceActive) return;
@@ -1891,9 +1660,9 @@
       var el = document.documentElement;
       if (el.requestFullscreen) {
         var p = el.requestFullscreen();
-        if (p && p.catch) p.catch(function () { /* fullscreen is a bonus */ });
+        if (p && p.catch) p.catch(function () {   });
       }
-    } catch (e) { /* not allowed here; immersive CSS still applies */ }
+    } catch (e) {   }
   }
   function exitSpaceMode() {
     if (!spaceActive) return;
@@ -1904,7 +1673,7 @@
     blip("close");
     try {
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
-    } catch (e) { /* ignore */ }
+    } catch (e) {   }
   }
   document.getElementById("spaceHint").addEventListener("click", exitSpaceMode);
   document.addEventListener("click", function (e) {
@@ -1914,8 +1683,6 @@
   document.addEventListener("fullscreenchange", function () {
     if (!document.fullscreenElement && spaceActive) exitSpaceMode();
   });
-
-  /* ---------- space screensaver (idle -> starfield + glass clock) ---------- */
   var ssEl = document.getElementById("screensaver");
   var ssTime = document.getElementById("ssTime");
   var ssDate = document.getElementById("ssDate");
@@ -1970,7 +1737,7 @@
     if (ssActive) { hideScreensaver(); scheduleIdle(); return; }
     if (e && (e.type === "pointermove" || e.type === "scroll" || e.type === "wheel")) {
       var now = Date.now();
-      if (now - lastMove < 400) return; // throttle move resets
+      if (now - lastMove < 400) return;
       lastMove = now;
     }
     scheduleIdle();
@@ -1982,13 +1749,10 @@
     if (document.hidden) { hideScreensaver(); if (idleTimer) clearTimeout(idleTimer); }
     else scheduleIdle();
   });
-  // exposed for QA / debugging
   window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },
                  isSpaceModeOn: function () { return spaceActive; } };
-
-  /* ---------- toast + offline handling ---------- */
   var toastEl = document.getElementById("toast"), toastTimer = null;
   function showToast(msg, onTap) {
     if (!toastEl) return;
@@ -1999,7 +1763,6 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, onTap ? 12000 : 3200);
   }
-  // Project Visit links need internet: offline, explain instead of a broken page.
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest('a[href^="http"]') : null;
     if (!a) return;
@@ -2008,8 +1771,6 @@
     if (url.origin === location.origin) return;
     if (!navigator.onLine) { e.preventDefault(); showToast(ui("offlineNote")); }
   }, true);
-
-  /* ---------- PWA install ---------- */
   var deferredInstall = null;
   addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault(); deferredInstall = e;
@@ -2026,8 +1787,6 @@
   if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
     addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js").then(function (reg) {
-        // update flow: new version installed while an old one controls the
-        // page -> offer a one-tap reload (old caches are cleaned on activate)
         reg.addEventListener("updatefound", function () {
           var worker = reg.installing;
           if (!worker) return;
@@ -2036,25 +1795,14 @@
               showToast(ui("updateReady"), function () { location.reload(); });
           });
         });
-      }).catch(function () { /* site still works online without the worker */ });
+      }).catch(function () {   });
     });
   }
-
-
-  /* =====================================================================
-     v20 extras (approved): magnetic buttons + custom glass cursor +
-     cinematic wheel scroll (PC/fine-pointer only), light star trail
-     (mouse + finger, capped), subtle 3D card tilt lives in Liquid.
-     Everything transform/opacity/canvas, rAF only while active,
-     reduce-motion disables all of it, touch scroll never hijacked.
-     ===================================================================== */
   (function () {
     var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
     function off() { return !!prefs.reduceMotion; }
     var debug = { magnetic: false, cursor: false, trail: 0, smoothScroll: false };
     if (window.NG7) window.NG7.extrasDebug = debug;
-
-    /* ----- magnetic buttons (PC only) ----- */
     var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
     var magEl = null;
     document.addEventListener("pointermove", function (e) {
@@ -2074,8 +1822,6 @@
         magEl.style.transform = ""; magEl = null;
       }
     }, { passive: true });
-
-    /* ----- custom glass cursor: dot + lagging ring (PC only) ----- */
     var dot = null, ring = null, cx = -100, cy = -100, rx = -100, ry = -100, cursorRaf = 0;
     function cursorLoop() {
       cursorRaf = 0;
@@ -2102,13 +1848,11 @@
       if (!cursorRaf) cursorRaf = requestAnimationFrame(cursorLoop);
     }, { passive: true });
     document.addEventListener("pointerdown", function (e) {
-      if (e.pointerType === "touch" && dot) { /* hide on touch */
+      if (e.pointerType === "touch" && dot) {
         dot.style.opacity = "0"; ring.style.opacity = "0";
         document.body.classList.remove("glass-cursor");
       } else if (dot) { dot.style.opacity = "1"; ring.style.opacity = "1"; }
     }, { passive: true });
-
-    /* ----- light star trail behind mouse / finger (capped) ----- */
     var trailCanvas = document.createElement("canvas");
     trailCanvas.className = "star-trail"; trailCanvas.setAttribute("aria-hidden", "true");
     document.body.appendChild(trailCanvas);
@@ -2137,19 +1881,15 @@
     }
     document.addEventListener("pointermove", function (e) {
       if (off()) return;
-      if (e.pointerType === "touch" && !e.buttons) return; /* finger down only */
+      if (e.pointerType === "touch" && !e.buttons) return;
       var dx = e.clientX - lastTX, dy = e.clientY - lastTY;
-      if (dx * dx + dy * dy < 180) return; /* spawn every ~13px */
+      if (dx * dx + dy * dy < 180) return;
       lastTX = e.clientX; lastTY = e.clientY;
       points.push({ x: e.clientX, y: e.clientY, r: 1 + Math.random() * 1.4,
         t: performance.now() });
-      if (points.length > 42) points.splice(0, points.length - 42); /* capped */
+      if (points.length > 42) points.splice(0, points.length - 42);
       if (!trailRaf) trailRaf = requestAnimationFrame(trailLoop);
     }, { passive: true });
-
-    /* ----- cinematic smooth scroll: wheel lerp, PC only -----
-       Native touch/keyboard/scrollbar untouched; any of those (or an
-       anchor tap) cancels the lerp instantly — no hijack. */
     var scrollTarget = null, scrollRaf = 0;
     function maxScroll() {
       return Math.max(0, document.documentElement.scrollHeight - innerHeight);
@@ -2159,7 +1899,7 @@
       if (scrollTarget === null) return;
       var y = window.scrollY, d = scrollTarget - y;
       if (Math.abs(d) < .6) { window.scrollTo(0, scrollTarget); scrollTarget = null; return; }
-      window.scrollTo(0, y + d * .085); /* long cinematic glide */
+      window.scrollTo(0, y + d * .085);
       scrollRaf = requestAnimationFrame(scrollLoop);
     }
     addEventListener("wheel", function (e) {
@@ -2178,28 +1918,12 @@
     });
     document.addEventListener("click", function (e) {
       if (e.target && e.target.closest && e.target.closest('a[href^="#"]'))
-        scrollTarget = null; /* anchors keep native smooth scroll */
+        scrollTarget = null;
     }, true);
   })();
-
-  /* ---------- admin live-sync (same browser) ---------- */
   addEventListener("storage", function (e) {
     if (e.key === "ng7-config-v1") location.reload();
   });
-
-  /* =====================================================================
-     Cinematic entrance (aperture): black -> silver line -> glass iris
-     opens -> glass letters -> kinetic slogan -> cascade -> dock zoom.
-     Full animation on EVERY entry (first visit and every reopen).
-     Tap/key does NOT skip/cut: it smoothly fast-forwards the SAME
-     sequence (speed ramps to ~2.75x, a second tap to ~4x), so every
-     element still appears in order, just faster — per Nabil:
-     «مو دايركت كل شي يرسبن، بس اذا ضغط يسرعها و تقعد سلسة».
-     One virtual clock drives CSS animations (WAAPI playbackRate)
-     and the finish time, so everything accelerates
-     consistently. Failsafe: a real-time timeout always removes the
-     intro classes, and without JS the overlay never activates.
-     ===================================================================== */
   var introEl = document.getElementById("intro");
   var introPlaying = false, introTimers = [], introRaf = 0;
   var introElapsed = 0, introTotal = 0, introLastTs = null;
@@ -2217,7 +1941,7 @@
     var found = false;
     document.getAnimations().forEach(function (a) {
       if (INTRO_ANIM_NAMES.indexOf(a.animationName) !== -1) {
-        try { a.playbackRate = introSpeed; found = true; } catch (e) { /* keep clock */ }
+        try { a.playbackRate = introSpeed; found = true; } catch (e) {   }
       }
     });
     return found;
@@ -2236,7 +1960,6 @@
     removeEventListener("pointerdown", speedUpIntro, true);
     removeEventListener("keydown", speedUpIntro, true);
   }
-  /* Tap/key = smooth fast-forward, never an instant skip/respawn. */
   function speedUpIntro() {
     if (!introPlaying) return;
     introTargetSpeed = introTargetSpeed < 2.75 ? 2.75
@@ -2247,7 +1970,6 @@
     if (introLastTs === null) introLastTs = ts;
     var realDt = Math.min(100, Math.max(0, ts - introLastTs));
     introLastTs = ts;
-    // Smooth ramp toward the target speed (no sudden jump).
     introSpeed += (introTargetSpeed - introSpeed) *
       Math.min(1, realDt / 160);
     if (Math.abs(introTargetSpeed - introSpeed) < 0.01)
@@ -2265,7 +1987,6 @@
     introTargetSpeed = 1;
     introLastTs = null;
     introRaf = introFrame(introClock);
-    // Real-time failsafe: never trap content, even if rAF stalls.
     introTimers.push(setTimeout(finishIntro, totalMs + 900));
   }
   function playIntro() {
@@ -2286,15 +2007,11 @@
     introEl.classList.add("active");
     addEventListener("pointerdown", speedUpIntro, true);
     addEventListener("keydown", speedUpIntro, true);
-    if (prefs.reduceMotion) { // simple fade only (tap still fast-forwards it)
+    if (prefs.reduceMotion) {
       document.body.classList.add("intro-fade");
       startIntroClock(450);
       return;
     }
-    // Full cinematic intro on EVERY entry (first visit and every reopen) —
-    // no shortened repeat version, per Nabil. Total covers the last
-    // cascade animation (4th card: 1.86s delay + 0.9s) so cleanup only
-    // happens after the sequence has finished naturally — nothing snaps.
     document.body.classList.add("intro-playing");
     startIntroClock(2200);
   }
@@ -2319,7 +2036,6 @@
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
   }
-
   render();
   applyPrefs();
   drawQR();

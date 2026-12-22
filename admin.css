@@ -4,11 +4,12 @@
 .admin-brand span{color:var(--muted);font-weight:700}
 .admin-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .admin-layout{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;width:min(1400px,calc(100% - 24px));margin:22px auto 60px;align-items:start}
-@media(max-width:1020px){.admin-layout{grid-template-columns:1fr}}
+@media(max-width:1020px){
+.admin-layout{grid-template-columns:1fr}
+}
 .admin-note{padding:16px 20px;color:var(--muted);margin:0 0 18px;border-radius:22px}
 .panel{padding:24px 24px 20px;margin-bottom:20px;border-radius:28px}
 .panel h2{margin:0 0 6px;font-size:21px}
-.panel .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .field{margin:12px 0}
 .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
 .field input[type="text"],.field input[type="url"]{width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--glass-border);background:rgba(127,127,140,.13);color:var(--fg);font:inherit;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -31,7 +32,9 @@ html[data-theme="light"] .lang-tag{color:#565b64}
 .checks input{width:19px;height:19px;accent-color:#c9ced8}
 input[type="color"]{width:56px;height:40px;border:1px solid var(--glass-border);border-radius:12px;background:none;padding:3px;cursor:pointer}
 .admin-preview{position:sticky;top:96px}
-@media(max-width:1020px){.admin-preview{position:static}}
+@media(max-width:1020px){
+.admin-preview{position:static}
+}
 .preview-frame{padding:14px;border-radius:30px}
 .preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800}
 .preview-frame iframe{width:100%;height:min(72svh,760px);border:0;border-radius:22px;background:#101113}
@@ -54,7 +57,10 @@ body.locked #lockScreen{display:grid}
 .lock-cancel{width:100%;justify-content:center;margin-top:10px;position:relative}
 .lock-note{color:var(--muted);font-size:12.5px;line-height:1.6;margin:18px 0 0;position:relative}
 .lock-bio{width:100%;justify-content:center;padding:14px;font-size:15px;margin-top:10px;position:relative}
-@media(max-width:640px){.lock-card{padding:30px 20px 24px}.panel{padding:20px 16px}}
+@media(max-width:640px){
+.lock-card{padding:30px 20px 24px}
+.panel{padding:20px 16px}
+}
 *{-webkit-tap-highlight-color:transparent!important}
 a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
 a:active,button:active{outline:none}
@@ -77,5 +83,4 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text!important;user-
 .btn-primary{background:linear-gradient(160deg, rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));border:1px solid rgba(255,255,255,.38);color:var(--fg)}
 :root{--bg:#000}
 body{background:#000}
-.nebula,#cursorGlow{display:none!important}
 .lock-mark{border-radius:0;box-shadow:none;background:transparent}

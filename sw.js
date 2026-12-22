@@ -1,11 +1,4 @@
-/* NG7 service worker — full offline app shell.
-   First online load precaches EVERYTHING the interface needs (main site,
-   admin, all CSS/JS, fonts, icons, wordmark), so the installed app works
-   completely offline as the main interface. Cache-first for assets;
-   navigations fall back to the cached page when offline.
-   Bump CACHE on every release: the new worker precaches fresh files,
-   activates, deletes old caches, and the page shows an update toast. */
-var CACHE = "ng7-v26";
+var CACHE = "ng7-v27";
 var SHELL = [
   "./",
   "./index.html",
@@ -35,9 +28,6 @@ var SHELL = [
   "./assets/fonts/font-7.woff2",
   "./assets/fonts/font-8.woff2"
 ];
-/* Excluded on purpose: README.md (documentation, not needed by the UI)
-   and sw.js itself (the browser always fetches the worker script fresh). */
-
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE)
@@ -45,7 +35,6 @@ self.addEventListener("install", function (e) {
       .then(function () { return self.skipWaiting(); })
   );
 });
-
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys()
@@ -56,15 +45,12 @@ self.addEventListener("activate", function (e) {
       .then(function () { return self.clients.claim(); })
   );
 });
-
 self.addEventListener("fetch", function (e) {
   var req = e.request;
   if (req.method !== "GET") return;
   var url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // external links: network only
-
+  if (url.origin !== self.location.origin) return;
   if (req.mode === "navigate") {
-    // Page navigation: fresh copy when online, cached page when offline.
     e.respondWith(
       fetch(req).then(function (res) {
         var copy = res.clone();
@@ -80,8 +66,6 @@ self.addEventListener("fetch", function (e) {
     );
     return;
   }
-
-  // Assets: cache-first (instant + offline), refresh cache in background.
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
       var network = fetch(req).then(function (res) {
