@@ -294,3 +294,11 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v24 (EN)
 - Full code cleanup with zero look/behavior change: overridden declarations, dead selectors/keyframes removed from CSS; comments and blank lines removed from JavaScript; computed-style equivalence verified (0 diffs). SW ng7-v27.
+
+## v25
+- صوت قطرة ماء حقيقي: ملف صوت قطرة ماء (0.4 ثانية) صار الصوت الأساسي لكل الواجهة، ولكل فعل نسخة منه بسرعة/حدة مختلفة (ضغط قطرة وحدة، فتح قطرتين صاعدتين، إغلاق أخفض، لغة قطرتين، لوغو وتأثيرات اللوغو تسلسلات قطرات). الصوت المركّب «بليب» يبقى احتياطيًا إذا فشل تحميل الملف. مقفل افتراضيًا، والملف محفوظ للعمل بدون إنترنت. SW ng7-v28.
+- مصدر الصوت: water drop bloop من slapalert.com (https://slapalert.com/assets/sounds/water-drop.3fb715fe.mp3)، رخصة CC0 (ملك عام، استعمال تجاري بدون نسبة مطلوبة) — محفوظ هنا كـ assets/water-drop.mp3.
+
+## v25 (EN)
+- Real water-drop sound: a 0.4s water-drop sample is now the primary UI sound, with per-action variants via playback rate/gain/delay (tap = one drop, open = two rising, close = lower, language = two, logo + logo effects = drop sequences). The synthesized plip stays as fallback if the file fails to load. Off by default; sample precached for offline. SW ng7-v28.
+- Sound source: water drop bloop from slapalert.com (https://slapalert.com/assets/sounds/water-drop.3fb715fe.mp3), CC0 licence (public domain, commercial use, no attribution required) — stored here as assets/water-drop.mp3.

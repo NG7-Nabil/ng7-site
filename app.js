@@ -908,58 +908,70 @@
     o.connect(f).connect(g); voiceOut(ctx, g);
     o.start(t0); o.stop(t0 + 0.12);
   }
+  var dropBuffer = null, dropLoading = false, dropFailed = false;
+  function loadDrop(ctx) {
+    if (dropBuffer || dropLoading || dropFailed || !window.fetch) return;
+    dropLoading = true;
+    fetch("assets/water-drop.mp3").then(function (r) {
+      if (!r.ok) throw new Error("drop fetch");
+      return r.arrayBuffer();
+    }).then(function (buf) {
+      return new Promise(function (res, rej) {
+        var pr = ctx.decodeAudioData(buf, res, rej);
+        if (pr && pr.catch) pr.catch(rej);
+      });
+    }).then(function (decoded) {
+      dropBuffer = decoded; dropLoading = false;
+    }).catch(function () { dropFailed = true; dropLoading = false; });
+  }
+  function playDrop(ctx, rate, at, gain) {
+    if (!dropBuffer) return false;
+    var src = ctx.createBufferSource(); src.buffer = dropBuffer;
+    src.playbackRate.value = rate;
+    var g = ctx.createGain(); g.gain.value = gain;
+    src.connect(g); voiceOut(ctx, g);
+    src.start(ctx.currentTime + at);
+    return true;
+  }
+  function dropNote(ctx, rate, at, gain) {
+    if (!playDrop(ctx, rate, at, gain))
+      plip(ctx, Math.round(1400 * rate), at, gain * .45, .5);
+  }
   function blip(kind) {
     var ctx = ensureAudio();
     if (!ctx) return;
+    loadDrop(ctx);
     try {
-      if (kind === "open") {
-        plip(ctx, 1150, 0, .5, .45);
-        plip(ctx, 1500, .1, .44, .55);
-        bubble(ctx, 700, .2, .12);
-      } else if (kind === "close") {
-        plip(ctx, 950, 0, .48, .55);
-        bubble(ctx, 560, .14, .1); bubble(ctx, 430, .24, .08);
-      } else if (kind === "language") {
-        plip(ctx, 1250, 0, .42, .42);
-        plip(ctx, 1650, .12, .38, .5);
-      } else if (kind === "fx-classic") {
-        plip(ctx, 1050, 0, .42, .6); plip(ctx, 1400, .16, .42, .7);
-        plip(ctx, 1850, .34, .4, .9); bubble(ctx, 700, .55, .1);
-      } else if (kind === "fx-heartbeat") {
-        [0, .8, 1.6].forEach(function (t) {
-          plip(ctx, 720, t, .52, .55); plip(ctx, 610, t + .17, .44, .55);
-        });
-      } else if (kind === "fx-water") {
-        plip(ctx, 900, 0, .46, .7); plip(ctx, 1200, .28, .42, .7);
-        plip(ctx, 1450, .56, .4, .85);
+      var seq;
+      if (kind === "open") seq = [[1, 0, .85], [1.25, .1, .8]];
+      else if (kind === "close") seq = [[.8, 0, .9], [.65, .14, .5]];
+      else if (kind === "language") seq = [[1.1, 0, .8], [1.4, .12, .75]];
+      else if (kind === "logo") seq = [[.95, 0, .8], [1.15, .11, .8], [1.35, .22, .78], [1.6, .35, .7]];
+      else if (kind === "fx-classic") seq = [[.9, 0, .8], [1.15, .16, .8], [1.5, .34, .75]];
+      else if (kind === "fx-heartbeat") {
+        seq = [];
+        [0, .8, 1.6].forEach(function (t) { seq.push([.65, t, 1], [.55, t + .17, .85]); });
+      }
+      else if (kind === "fx-water") {
+        seq = [[.85, 0, .85], [1.05, .28, .8], [1.25, .56, .75]];
         bubble(ctx, 520, .15, .12); bubble(ctx, 640, .42, .12);
         bubble(ctx, 780, .72, .11); bubble(ctx, 600, 1.05, .1);
-      } else if (kind === "fx-galaxy") {
-        plip(ctx, 1750, 0, .3, 1.2); plip(ctx, 1350, .5, .3, 1.2);
-        plip(ctx, 1000, 1, .32, 1.3);
-      } else if (kind === "fx-melt") {
-        plip(ctx, 1300, 0, .42, .5); plip(ctx, 1150, .36, .4, .5);
-        plip(ctx, 1000, .72, .38, .55); plip(ctx, 1600, 1.55, .4, .65);
-        bubble(ctx, 500, 1.1, .09);
-      } else if (kind === "fx-attract") {
+      }
+      else if (kind === "fx-galaxy") seq = [[1.4, 0, .55], [1.1, .5, .55], [.85, 1, .6]];
+      else if (kind === "fx-melt") seq = [[1.15, 0, .8], [1, .36, .75], [.88, .72, .7], [1.3, 1.55, .75]];
+      else if (kind === "fx-attract") {
         bubble(ctx, 420, 0, .12); bubble(ctx, 560, .3, .12);
         bubble(ctx, 740, .6, .13); bubble(ctx, 980, .95, .14);
-        plip(ctx, 1900, 1.7, .46, .8); splash(ctx, 1.7, .2);
-      } else if (kind === "fx-wave") {
-        plip(ctx, 1100, 0, .45, .7); plip(ctx, 900, .22, .36, .8);
-        plip(ctx, 720, .46, .28, .9);
-      } else if (kind === "fx-droplet") {
+        seq = [[1.7, 1.7, .9]]; splash(ctx, 1.7, .2);
+      }
+      else if (kind === "fx-wave") seq = [[1, 0, .85], [.85, .22, .65], [.7, .46, .5]];
+      else if (kind === "fx-droplet") {
         bubble(ctx, 480, 0, .12); bubble(ctx, 650, .4, .13);
         bubble(ctx, 880, .85, .14);
-        plip(ctx, 2100, 1.55, .46, .7); splash(ctx, 1.55, .22);
-      } else if (kind === "logo") {
-        plip(ctx, 1050, 0, .42, .5);
-        plip(ctx, 1300, .11, .42, .55);
-        plip(ctx, 1600, .22, .4, .65);
-        plip(ctx, 1950, .35, .34, .85);
-      } else {
-        plip(ctx, 1400, 0, .4, .42);
+        seq = [[1.85, 1.55, .9]]; splash(ctx, 1.55, .22);
       }
+      else seq = [[1, 0, .9]];
+      seq.forEach(function (n) { dropNote(ctx, n[0], n[1], n[2]); });
     } catch (e) {   }
   }
   document.addEventListener("click", function (e) {
