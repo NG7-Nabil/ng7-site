@@ -1910,6 +1910,24 @@
   var ssHour = document.getElementById("ssHour");
   var ssMinute = document.getElementById("ssMinute");
   var ssSecond = document.getElementById("ssSecond");
+  /* stars inside the dial: deterministic field, space touch */
+  var ssStars = document.getElementById("ssStars");
+  if (ssStars) {
+    var seed = 7;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var si = 0; si < 90; si++) {
+      var ang = rnd() * Math.PI * 2, rad = Math.sqrt(rnd()) * 47;
+      var star = document.createElement("i");
+      var sz = rnd() < 0.12 ? 2.5 : rnd() < 0.4 ? 1.6 : 1;
+      star.className = "ss-star";
+      star.style.left = (50 + Math.cos(ang) * rad) + "%";
+      star.style.top = (50 + Math.sin(ang) * rad) + "%";
+      star.style.width = sz + "px"; star.style.height = sz + "px";
+      star.style.opacity = (0.25 + rnd() * 0.7).toFixed(2);
+      if (sz > 2) star.style.boxShadow = "0 0 6px rgba(255,255,255,.8)";
+      ssStars.appendChild(star);
+    }
+  }
   /* analog face: 60 fine ticks, 12 longer hour marks, no numerals */
   if (ssFace) for (var ti = 0; ti < 60; ti++) {
     var tick = document.createElement("i");
@@ -1917,7 +1935,7 @@
     tick.style.transform = "rotate(" + (ti * 6) + "deg)";
     ssFace.appendChild(tick);
   }
-  var idleTimer = null, clockTimer = null, ssActive = false;
+  var idleTimer = null, clockRaf = null, ssActive = false, ssLastMin = "";
   var inPreview = false;
   try { inPreview = window.self !== window.top; } catch (e) { inPreview = true; }
   function ssDelayMs() { return 30000; } /* exactly 30s without touch */
@@ -1929,13 +1947,17 @@
     if (ssHour) ssHour.style.transform = "rotate(" + (hr * 30) + "deg)";
     if (ssMinute) ssMinute.style.transform = "rotate(" + (min * 6) + "deg)";
     if (ssSecond) ssSecond.style.transform = "rotate(" + (sec * 6) + "deg)";
-    if (ssFace) ssFace.setAttribute("aria-label",
-      String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"));
-    var loc = lang === "ar" ? "ar" : lang === "fr" ? "fr-FR" : "en-GB";
-    try {
-      ssDate.textContent = new Intl.DateTimeFormat(loc,
-        { weekday: "long", day: "numeric", month: "long" }).format(now);
-    } catch (e) { ssDate.textContent = now.toDateString(); }
+    var minKey = now.getHours() + ":" + now.getMinutes() + ":" + lang;
+    if (minKey !== ssLastMin) {
+      ssLastMin = minKey;
+      if (ssFace) ssFace.setAttribute("aria-label",
+        String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"));
+      var loc = lang === "ar" ? "ar" : lang === "fr" ? "fr-FR" : "en-GB";
+      try {
+        ssDate.textContent = new Intl.DateTimeFormat(loc,
+          { weekday: "long", day: "numeric", month: "long" }).format(now);
+      } catch (e) { ssDate.textContent = now.toDateString(); }
+    }
   }
   function ssBlocked() {
     return inPreview || document.hidden || spaceActive || !!fxActive ||
@@ -1944,17 +1966,23 @@
   function showScreensaver() {
     if (ssActive || prefs.screensaver === false || ssBlocked()) { scheduleIdle(); return; }
     ssActive = true;
-    updateClock();
+    ssLastMin = "";
     document.body.classList.add("screensaver-on");
     ssEl.setAttribute("aria-hidden", "false");
-    clockTimer = setInterval(updateClock, 200);
+    /* continuous sweep: second hand glides via rAF, no stepping */
+    var sweep = function () {
+      if (!ssActive) return;
+      updateClock();
+      clockRaf = requestAnimationFrame(sweep);
+    };
+    sweep();
   }
   function hideScreensaver() {
     if (!ssActive) return;
     ssActive = false;
     document.body.classList.remove("screensaver-on");
     ssEl.setAttribute("aria-hidden", "true");
-    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (clockRaf) { cancelAnimationFrame(clockRaf); clockRaf = null; }
   }
   function scheduleIdle() {
     if (idleTimer) clearTimeout(idleTimer);
