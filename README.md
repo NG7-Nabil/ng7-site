@@ -248,3 +248,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 ## v18 (EN)
 - Direct motion, no overshoot: dock/language pill snap and card detail open (420ms) / close (360ms) use one ease-out cubic-bezier(.22,1,.36,1) and land exactly on target.
 - Card-open lag fix: no backdrop blur on the detail layer/backdrop (dark glass already), smaller shadow while animating, star canvas paused while detail animates/opens, cached card rect reused on close (no re-measure). SW ng7-v21.
+
+## v19
+- إصلاح اهتزاز فقاعة القائمة عند الضغط المباشر (يمين-يسار-يمين): السبب أن مراقب التمرير كان يعيد توجيه الفقاعة لأقسام وسيطة أثناء التمرير الناعم لقسم الهدف. الحين الضغطة تقفل هدفًا واحدًا وتروح له مباشرة مرة وحدة، ومراقب التمرير/الرابط ما يقدرون يغيّرون الهدف لين يستقر التمرير (900ms بعد آخر تمرير). السحب يبقى سائل 1:1 والتمدد أثناء السحب بس، مو عند الضغط. SW ng7-v22.
+
+## v19 (EN)
+- Dock pill direct-tap wobble fix (right-left-right): scroll-spy was retargeting the pill to intermediate sections during the smooth scroll to the tapped section. A tap now locks one target and transitions straight to it once; scroll-spy/hash/resize cannot retarget until scroll settles (900ms after last scroll, scrollend never unlocks earlier). Dragging stays 1:1 liquid with stretch only while dragging, never on tap; language thumb likewise one direct transition. SW ng7-v22.

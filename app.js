@@ -109,9 +109,16 @@
       }
       var active = pill.querySelector('button[aria-pressed="true"]');
       if (!active) return;
-      thumb.style.width = active.offsetWidth + "px";
+      /* v19: one direct transition only. render() + the language-switch
+         rAF both call this; rewriting identical geometry would restart
+         the CSS transition and make the thumb wobble right-left-right. */
+      var w = active.offsetWidth + "px";
+      var tr = "translateX(" + physLeft(active, pill) + "px)";
+      if (thumb.style.width === w &&
+          (thumb.style.transform === tr || thumb.style.transform === tr + " scale(1,1)")) return;
+      thumb.style.width = w;
       thumb.style.left = "0";
-      thumb.style.transform = "translateX(" + physLeft(active, pill) + "px)";
+      thumb.style.transform = tr;
     });
   }
   function animateLangSwitch() {
@@ -462,7 +469,10 @@
       localStorage.setItem("ng7-lang", lang);
       render(); animateLangSwitch(); blip();
       window.scrollTo(0, y);
-      requestAnimationFrame(function () { moveLangThumbs(); pillForHash(); });
+      /* v19: reposition the dock pill on its CURRENT item (label widths
+         changed with the language) — never pillForHash(), which could
+         retarget it to the hash item and let scroll-spy pull it back. */
+      requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
     });
   });
   addEventListener("resize", moveLangThumbs);
@@ -491,18 +501,59 @@
   var dockBar = document.getElementById("dockBar");
   var dockPill = document.getElementById("dockPill");
   var dockItems = dockBar ? Array.prototype.slice.call(dockBar.querySelectorAll("a,button")) : [];
+  /* v19 direct-tap lock. Root cause of the right-left-right wobble:
+     a tap moved the pill to the tapped item, then the smooth scroll
+     to that section crossed intermediate sections and scroll-spy
+     retargeted the pill to each of them (and hashchange retargeted
+     it again), so it danced before settling. Now an explicit tap /
+     drag-snap locks ONE target: scroll-spy, hash and resize cannot
+     retarget until the scroll settles — 900ms after the last scroll
+     event (scrollend alone never unlocks earlier), capped at 4s. */
+  var pillTapTarget = null, pillTapLockUntil = 0, pillTapLockCap = 0;
+  function pillLocked() { return !!pillTapTarget && Date.now() < pillTapLockUntil; }
+  function lockPillTo(el) {
+    pillTapTarget = el;
+    pillTapLockCap = Date.now() + 4000;
+    pillTapLockUntil = Date.now() + 900;
+  }
+  addEventListener("scroll", function () {
+    if (pillLocked())
+      pillTapLockUntil = Math.min(pillTapLockCap, Date.now() + 900);
+  }, { passive: true });
+  addEventListener("scrollend", function () {
+    /* whichever is later: scrollend, or 900ms after the last scroll —
+       the scroll handler already pushed the deadline out, so here we
+       only make sure a stale lock cannot outlive its cap. */
+    if (pillTapTarget && Date.now() >= pillTapLockUntil) pillTapTarget = null;
+  }, { passive: true });
   function movePill(el, force) {
     if (!dockPill || !el) return;
-    /* Scroll-spy / hash / resize must never fight a drag or the snap
-       that follows it; only an explicit snap/tap may move the pill. */
+    /* Scroll-spy / hash / resize must never fight a drag, the snap
+       that follows it, or a locked tap target; only an explicit
+       snap/tap (force) may move the pill to a new item. */
     if (!force && pillSuppressed(dockBar)) return;
+    if (!force && pillLocked() && el !== pillTapTarget) return;
+    if (force) lockPillTo(el);
     dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
-    dockPill.style.width = el.offsetWidth + "px";
-    dockPill.style.left = "0";
-    dockPill.style.transform = "translateX(" + physLeft(el, dockBar) + "px)";
+    var w = el.offsetWidth + "px";
+    var tr = "translateX(" + physLeft(el, dockBar) + "px)";
+    /* Identical geometry = no write: rewriting it restarts the CSS
+       transition (click + hashchange both target the same item). */
+    if (dockPill.style.width !== w ||
+        (dockPill.style.transform !== tr && dockPill.style.transform !== tr + " scale(1,1)")) {
+      dockPill.style.width = w;
+      dockPill.style.left = "0";
+      dockPill.style.transform = tr;
+    }
     dockPill.classList.add("on");
   }
+  function movePillToActive() {
+    var el = dockItems.filter(function (i) { return i.classList.contains("active"); })[0] ||
+      pillTapTarget || dockItems[0];
+    movePill(el);
+  }
   function pillForHash() {
+    if (pillLocked()) { movePill(pillTapTarget); return; }
     var h = location.hash || "#top";
     var el = dockItems.filter(function (i) { return i.getAttribute("href") === h; })[0] || dockItems[0];
     movePill(el);
@@ -512,6 +563,7 @@
   addEventListener("hashchange", pillForHash);
   if ("IntersectionObserver" in window) {
     var spy = new IntersectionObserver(function (es) {
+      if (pillLocked()) return; /* programmatic scroll: target stays locked */
       es.forEach(function (e) {
         if (e.isIntersecting) {
           var el = dockItems.filter(function (i) { return i.getAttribute("href") === "#" + e.target.id; })[0];
@@ -784,6 +836,8 @@
           langTargets: langDrags.map(function (d) { return d ? d.target : 0; }),
           pillTransform: dockPill ? dockPill.style.transform : "",
           pillWidth: dockPill ? dockPill.style.width : "", dockBarWidth: dockBar ? dockBar.clientWidth : 0,
+          pillLocked: pillLocked(),
+          pillTapTarget: pillTapTarget ? (pillTapTarget.getAttribute("href") || pillTapTarget.id || "") : "",
           trackedSurfaces: tracked.size
         };
       }
