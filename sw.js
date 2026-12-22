@@ -1,4 +1,4 @@
-var CACHE = "ng7-v28";
+var CACHE = "ng7-v29";
 var SHELL = [
   "./",
   "./index.html",
@@ -10,13 +10,11 @@ var SHELL = [
   "./app.js",
   "./admin.js",
   "./manifest.webmanifest",
-  "./assets/favicon.svg", "./assets/favicon.png", "./assets/ng7-logo.png", "./assets/ng7-letters.webp",
+  "./assets/favicon.png", "./assets/ng7-letters.webp",
   "./assets/icon-192.png",
   "./assets/icon-512.png",
   "./assets/icon-maskable-512.png",
   "./assets/apple-touch-icon.png",
-  "./assets/ng7-wordmark-640.webp",
-  "./assets/ng7-wordmark-1280.webp",
   "./assets/og.png",
   "./assets/water-drop.mp3",
   "./assets/fonts/font-0.woff2",
@@ -51,7 +49,8 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (req.mode === "navigate") {
+  var isCode = req.mode === "navigate" || /\.(?:html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/");
+  if (isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
         var copy = res.clone();

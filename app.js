@@ -1,7 +1,9 @@
 (function () {
   "use strict";
   function deepMerge(base, over) {
-    if (Array.isArray(over)) return over.slice();
+    if (over === null || over === undefined) return base;
+    if (over === "" && typeof base === "string" && base !== "") return base;
+    if (Array.isArray(over)) return over.length ? over.slice() : (Array.isArray(base) ? base.slice() : []);
     if (over && typeof over === "object") {
       var out = Array.isArray(base) ? [] : Object.assign({}, base);
       Object.keys(over).forEach(function (k) { out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
@@ -143,16 +145,18 @@
     var meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute("content", t(CONFIG.site.metaDescription));
     document.querySelectorAll("[data-text]").forEach(function (el) {
+      el.setAttribute("dir", "auto");
       el.textContent = t(CONFIG.texts[el.getAttribute("data-text")]);
     });
     document.querySelectorAll("[data-ui]").forEach(function (el) {
+      el.setAttribute("dir", "auto");
       el.textContent = ui(el.getAttribute("data-ui"));
     });
     document.querySelectorAll("[data-lang]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
-      return '<article class="card glass reveal in" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
+      return '<article class="card glass" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
         '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
@@ -456,7 +460,7 @@
       lang = next;
       localStorage.setItem("ng7-lang", lang);
       render(); animateLangSwitch(); blip("language");
-      window.scrollTo(0, y);
+      window.scrollTo({ top: y, left: 0, behavior: "instant" });
       requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
     });
   });
@@ -818,9 +822,16 @@
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
   }, { threshold: 0.12 }) : null;
+  document.documentElement.classList.add("reveal-armed");
   document.querySelectorAll(".reveal").forEach(function (el) {
     if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
   });
+  setTimeout(function () {
+    document.querySelectorAll(".reveal:not(.in)").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      if (r.top < innerHeight * 1.2) el.classList.add("in");
+    });
+  }, 1400);
   var audioCtx = null;
   function ensureAudio() {
     if (!prefs.sound) return null;
@@ -1372,8 +1383,8 @@
   var fxCtx = fxCanvas.getContext("2d");
   var galaxyPts = [];
   for (var gi = 0; gi < 420; gi++) {
-    var arm = gi % 3, t = Math.pow(Math.random(), 0.7);
-    galaxyPts.push({ r: 0.06 + t * 0.94, a: arm * 2.094 + t * 3.4 + (Math.random() - .5) * .5,
+    var arm = gi % 3, gt = Math.pow(Math.random(), 0.7);
+    galaxyPts.push({ r: 0.06 + gt * 0.94, a: arm * 2.094 + gt * 3.4 + (Math.random() - .5) * .5,
                      s: 0.6 + Math.random() * 1.7, o: 0.25 + Math.random() * 0.75 });
   }
   var PLANETS = [
@@ -1920,6 +1931,7 @@
       if (e.target && e.target.closest && e.target.closest(".modal,.dock-panel")) return;
       var delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
       if (scrollTarget === null) scrollTarget = window.scrollY;
+      delta = Math.max(-140, Math.min(140, delta));
       scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget + delta));
       debug.smoothScroll = true;
       if (!scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);

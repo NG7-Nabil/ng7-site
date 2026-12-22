@@ -134,7 +134,9 @@
       intro:"أنيميشن الدخول", introIntensity:"قوة أنيميشن الدخول" }
   };
   function deepMerge(base, over) {
-    if (Array.isArray(over)) return over.slice();
+    if (over === null || over === undefined) return base;
+    if (over === "" && typeof base === "string" && base !== "") return base;
+    if (Array.isArray(over)) return over.length ? over.slice() : (Array.isArray(base) ? base.slice() : []);
     if (over && typeof over === "object") {
       var out = Array.isArray(base) ? [] : Object.assign({}, base);
       Object.keys(over).forEach(function (k) { out[k] = deepMerge(base ? base[k] : undefined, over[k]); });

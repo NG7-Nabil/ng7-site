@@ -302,3 +302,22 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 ## v25 (EN)
 - Real water-drop sound: a 0.4s water-drop sample is now the primary UI sound, with per-action variants via playback rate/gain/delay (tap = one drop, open = two rising, close = lower, language = two, logo + logo effects = drop sequences). The synthesized plip stays as fallback if the file fails to load. Off by default; sample precached for offline. SW ng7-v28.
 - Sound source: water drop bloop from slapalert.com (https://slapalert.com/assets/sounds/water-drop.3fb715fe.mp3), CC0 licence (public domain, commercial use, no attribution required) — stored here as assets/water-drop.mp3.
+
+## v26 — إصلاح عطل + فحص شامل
+- سبب العطل: متغير `t` في تأثير المجرة غطّى دالة الترجمة `t()` فتوقف عرض البطاقات والنصوص وبقيت الواجهة الإنجليزية باتجاه عربي. أعيدت تسميته.
+- إعدادات محفوظة فارغة (مشاريع/نصوص) لم تعد تمسح الافتراضية.
+- اتجاه اللغة يُضبط قبل أول رسم، والنص الاحتياطي بلغة أخرى يحتفظ باتجاهه.
+- البطاقات لا تعتمد على أنيميشن الظهور، ولا عناصر مخفية بدون JS.
+- تبديل اللغة بدون ضبابية/تكرار، واستعادة التمرير فورية، وعجلة الفأرة السينمائية محدودة حتى لا تقفز بين الأقسام.
+- Service Worker: الكود network-first (لا خلط نسخ قديمة/جديدة)، الأصول cache-first، والعمل دون اتصال باقٍ. Cache: ng7-v29.
+- حذفت ملفات قديمة غير مستخدمة: ng7-logo-alpha.png, ng7-logo.png, ng7-wordmark-640/1280.webp, favicon.svg.
+- أعيدت تعريفات خطوط Manrope وNoto Sans Arabic كاملة.
+- فحص آلي بعد كل تغيير: `../tests/regression.js` (41 فحصًا).
+
+## v26 — regression fix + full audit
+- Root cause: galaxy-effect `var t` shadowed the translation helper `t()`, so render threw: no cards, empty facts, English UI stuck in RTL. Renamed to `gt`.
+- Empty saved config values can no longer erase defaults; lang/dir set before first paint; fallback text keeps its own direction.
+- Cards never depend on reveal; nothing hidden without JS; language switch has no blur ghosting; scroll restore is instant; cinematic wheel delta capped.
+- SW network-first for code (no mixed old/new versions), cache-first assets, offline kept. Cache ng7-v29.
+- Removed unused: ng7-logo-alpha.png, ng7-logo.png, ng7-wordmark-640/1280.webp, favicon.svg. Restored full Manrope/Noto @font-face set.
+- Regression suite run after every change: `../tests/regression.js` (41 checks).
