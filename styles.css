@@ -907,3 +907,77 @@ body.intro-playing .card:nth-child(3){animation-delay:1.55s}
 body.intro-playing .card:nth-child(4){animation-delay:1.65s}
 body.intro-playing .dock-wrap{animation:dockZoom .85s var(--lux) 1.6s both}
 .reveal{transition:opacity .9s var(--lux),transform .9s var(--lux)}
+
+/* ================= v11: still AMOLED sky, glass letters, luxury show ================= */
+:root{--bg:#000}
+html[data-theme="dark"] body{background:#000}
+.nebula,#cursorGlow,.scroll-cue{display:none!important}
+body::after{display:none!important} /* no film grain motion/texture */
+.glow-orb{display:none!important} /* no scattered light */
+/* background still without cause: no float, no orbit spin, no dolly */
+.logo-btn{animation:none!important}
+.orbit i{animation:none!important;border-color:rgba(240,240,233,.08)}
+.hero .logo-btn{transform:none;opacity:1}
+.hero .orbit{transform:none;opacity:1}
+.ss-clock{animation:none!important}
+/* hero letters: transparent GLASS — stars show through, bright rims */
+.logo-btn{overflow:visible;box-shadow:none;background:none;border-radius:0}
+.logo-btn img,.intro-mark img,.ss-mark,.logo-frame img{
+  width:min(92vw,680px);height:auto;background:transparent;
+  mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none;
+  opacity:.96;
+  filter:drop-shadow(0 0 1px rgba(255,255,255,.65))
+         drop-shadow(0 10px 26px rgba(0,0,0,.55))}
+.intro-mark img{width:min(86vw,580px)}
+.ss-mark{width:min(230px,56vw)}
+.logo-frame img{width:min(230px,50vw)}
+html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
+html[data-theme="light"] .ss-mark,html[data-theme="light"] .logo-frame img{
+  filter:invert(.88) drop-shadow(0 8px 20px rgba(30,32,60,.25))}
+/* light sweep across glass letters (show + intro) */
+.logo-btn{position:relative}
+.logo-btn::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.38) 50%,transparent 62%);
+  background-size:260% 100%;background-position:130% 0;
+  -webkit-mask-image:url(assets/ng7-letters.webp);mask-image:url(assets/ng7-letters.webp);
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+/* ---- logo tap: LUXURY SHOW (~3s) ---- */
+body.logo-show .orbit i:nth-child(1){animation:showRing 3s var(--lux) both}
+body.logo-show .orbit i:nth-child(2){animation:showRingRev 3s var(--lux) both}
+body.logo-show .orbit i:nth-child(3){animation:showRing 3s var(--lux) .15s both}
+@keyframes showRing{0%{transform:scale(.92) rotate(0);opacity:.35}
+  45%{transform:scale(1.14) rotate(38deg);opacity:1}
+  100%{transform:scale(1) rotate(72deg);opacity:.7}}
+@keyframes showRingRev{0%{transform:scale(1.05) rotate(0);opacity:.3}
+  45%{transform:scale(.94) rotate(-30deg);opacity:.95}
+  100%{transform:scale(1) rotate(-58deg);opacity:.6}}
+body.logo-show .logo-btn{animation:showLetters 3s var(--lux) both}
+@keyframes showLetters{0%{transform:scale(1)}
+  30%{transform:scale(1.045)}
+  55%{transform:scale(1.02)}
+  100%{transform:scale(1)}}
+body.logo-show .logo-btn img{animation:showGlow 3s ease both}
+@keyframes showGlow{0%,100%{filter:drop-shadow(0 0 1px rgba(255,255,255,.65)) drop-shadow(0 10px 26px rgba(0,0,0,.55))}
+  40%{filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 34px rgba(232,236,244,.55)) brightness(1.22)}}
+body.logo-show .logo-btn::after{animation:showSweep 2.2s var(--lux) .25s both}
+@keyframes showSweep{0%{opacity:0;background-position:130% 0}
+  25%{opacity:1}100%{opacity:0;background-position:-60% 0}}
+body.logo-show .hero-slogan{background-size:220% 100%;
+  animation:showShimmer 3s ease both}
+@keyframes showShimmer{0%{background-position:120% 0}100%{background-position:-40% 0}}
+html.reduce-motion body.logo-show .orbit i,
+html.reduce-motion body.logo-show .logo-btn,
+html.reduce-motion body.logo-show .logo-btn img,
+html.reduce-motion body.logo-show .logo-btn::after,
+html.reduce-motion body.logo-show .hero-slogan{animation:showFade .9s ease both}
+@keyframes showFade{0%{opacity:.55}100%{opacity:1}}
+/* dock/language pill: contained, settles dead still, no dance */
+.dock-pill,.lang-thumb{transition:transform .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1),opacity .3s}
+.liquid-wobble{animation:none!important}
+.dock-bar,.lang-pill,.lang-seg{overflow:hidden}
+/* card overlay layer; arrow never rotates */
+.card-detail,.card-progress{display:none!important}
+.card.expanded{grid-column:auto}
+.card-arrow,.card:hover .card-arrow,.card.expanded .card-arrow{transform:none!important}
+.modal{will-change:transform}

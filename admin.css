@@ -131,3 +131,9 @@ input,textarea,select,[contenteditable]{
 .btn-primary{background:linear-gradient(160deg,
     rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));
   border:1px solid rgba(255,255,255,.38);color:var(--fg)}
+
+/* v11: AMOLED black, no scattered light, transparent letters */
+:root{--bg:#000}
+body{background:#000}
+.nebula,#cursorGlow{display:none!important}
+.lock-mark{border-radius:0;box-shadow:none;background:transparent}

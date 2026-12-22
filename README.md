@@ -189,3 +189,15 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - Stars drift visibly while idle (watchdog keeps loop alive).
 - New entrance: silver line, iris aperture revealing logo, kinetic slogan letters, camera dolly settle; tap fast-forwards. Subtle film grain + hero scroll dolly.
 - AR: إصلاح اللاغ، البطاقة تكبر في مكانها وترجع بعد 10 ثوانٍ، النجوم تتحرك بدون لمس، دخول جديد بعدسة زجاجية.
+
+## v11
+- الخلفية ثابتة بدون سبب: النجوم في مكانها عند عدم اللمس، بس الشهب تعدي؛ تتحرك فقط مع النزول/الصعود بطبقات عمق. أسود AMOLED بدون ضوء مشتت.
+- لوغو NG7 حروف زجاجية شفافة: النجوم تبين من وراها وحوافها لمّاعة.
+- الضغط على اللوغو = عرض فخم ~3 ثواني (حلقات، مسح ضوئي، انفجار نجوم، شهب)، وأي لمسة تنهيه.
+- فقاعة القائمة/اللغة ما تطلع من الإطار ولا ترتعش. بدون سهم نزول.
+- البطاقة: طبقة تطلع منها وتكبر فوقها بالتفاصيل، وترجع بعد 10 ثواني أو بلمسة.
+
+## v11 (EN)
+- Still AMOLED-black sky: stars fixed when untouched, only meteors pass; scroll depth-parallax only.
+- Transparent glass NG7 letters (stars visible through, bright rims); logo tap = ~3s luxury show.
+- Pill clamped inside its frame, no wobble; no down arrow; card detail layer FLIPs from the card, auto-returns in 10s.

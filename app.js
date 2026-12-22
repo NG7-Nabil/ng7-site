@@ -189,13 +189,6 @@
         '<div class="card-foot"><div class="card-meta"><span class="cat">' + esc(t(p.category)) + '</span>' +
         '<span class="card-status">' + esc(projectChip(p)) + '</span></div>' +
         '<button type="button" class="card-arrow" data-detail="' + esc(p.id) + '" aria-label="' + esc(ui("details")) + '">↗</button></div>' +
-        '<div class="card-detail" aria-hidden="true"><div class="card-detail-in">' +
-          '<p class="full">' + esc(t(p.full) || t(p.short)) + '</p>' +
-          (((p.features && (p.features[lang] || p.features.en)) || []).length
-            ? '<h4>' + esc(ui("features")) + '</h4><ul>' +
-              ((p.features[lang] || p.features.en)).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("") + '</ul>' : '') +
-          '<div class="meta">' + (p.tech || []).map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join("") + '</div>' +
-        '</div></div><span class="card-progress" aria-hidden="true"></span>' +
         '<div class="card-actions">' +
           (isReady(p) && p.url
             ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
@@ -227,7 +220,7 @@
         toggleCard(card);
       });
     });
-    expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
+    expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; } modalBack.classList.remove("open","flip-open","flip-done","flip-closing"); modalBack.setAttribute("aria-hidden","true");
     attachTilt();
     splitSlogan();
     moveLangThumbs();
@@ -242,22 +235,18 @@
   }
 
 
-  /* ---------- card expands IN PLACE, auto-returns after 10s ----------
-     Tapping a project card grows THE CARD ITSELF (full-width, details
-     unfold inside it); it returns to its place after 10 seconds, or
-     immediately on tapping it again / tapping outside / Esc. Visit
-     links stopPropagation by the click guards above and never close. */
+  /* ---------- card detail LAYER grows out of the card ----------
+     Tapping a card: a layer emerges from that card's rect and grows
+     smoothly above it (FLIP overlay) with the details. It returns into
+     the card after 10 seconds, or on tapping outside / on the layer /
+     Esc. Visit links never close it. No in-flow expansion. */
   var expandedCard = null, expandTimer = null, expandScrollY = 0;
   var EXPAND_MS = 10000;
   function closeCard(restore) {
-    if (!expandedCard) return;
-    var card = expandedCard; expandedCard = null;
+    if (!expandedCard && !modalBack.classList.contains("open")) return;
+    expandedCard = null;
     if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
-    card.classList.remove("expanded");
-    var det = card.querySelector(".card-detail");
-    if (det) det.setAttribute("aria-hidden", "true");
-    blip("close");
-    /* scroll preserved on return, unless he scrolled away reading */
+    closeDetail();
     if (restore && Math.abs(window.scrollY - expandScrollY) < 480)
       window.scrollTo(0, expandScrollY);
   }
@@ -266,10 +255,7 @@
     if (expandedCard && expandedCard !== card) closeCard(false);
     expandedCard = card;
     expandScrollY = window.scrollY;
-    card.classList.add("expanded");
-    var det = card.querySelector(".card-detail");
-    if (det) det.setAttribute("aria-hidden", "false");
-    blip("open");
+    openDetail(card.getAttribute("data-card"), card);
     if (expandTimer) clearTimeout(expandTimer);
     expandTimer = setTimeout(function () { closeCard(true); }, EXPAND_MS);
   }
@@ -277,11 +263,8 @@
     if (!card) return;
     if (expandedCard === card) closeCard(true); else openCard(card);
   }
-  document.addEventListener("click", function (e) {
-    if (expandedCard && !expandedCard.contains(e.target)) closeCard(true);
-  });
 
-  /* ---------- project detail modal (legacy, kept for safety) ---------- */
+  /* ---------- project detail overlay layer (FLIP from card) ---------- */
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
   var modalEl = modalBack.querySelector(".modal");
@@ -313,7 +296,7 @@
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
     flipSource = sourceEl || null;
     var from = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
-    modalBack.classList.add("open"); Sky.setEnabled(false, true);
+    modalBack.classList.add("open");
     blip("open");
     modalBack.setAttribute("aria-hidden", "false");
     /* Shared-element FLIP: the detail panel grows out of the tapped card
@@ -334,13 +317,12 @@
     } else {
       modalBack.classList.add("flip-done");
     }
-    document.getElementById("modalClose").focus();
+    try { document.getElementById("modalClose").focus({ preventScroll: true }); } catch (e) {}
   }
   function closeDetail() {
     if (!modalBack.classList.contains("open")) return;
     var finish = function () {
       modalBack.classList.remove("open", "flip-open", "flip-done");
-      if (prefs.stars && !prefs.reduceMotion) Sky.setEnabled(true, true);
       modalBack.setAttribute("aria-hidden", "true");
       flipSource = null;
     };
@@ -361,8 +343,11 @@
         modalBack.classList.remove("flip-closing"); finish(); } }, 650);
     } else finish();
   }
-  document.getElementById("modalClose").addEventListener("click", closeDetail);
-  modalBack.addEventListener("click", function (e) { if (e.target === modalBack) closeDetail(); });
+  document.getElementById("modalClose").addEventListener("click", function () { closeCard(true); });
+  modalBack.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("a")) return; /* Visit works, never closes */
+    closeCard(true); /* tap outside OR on the layer returns it into the card */
+  });
   addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
       closeCard(true); closeDetail(); setDock(false);
@@ -590,9 +575,17 @@
         });
         return best;
       }
+      function clampCenter(x, width, stretch) {
+        /* pill (incl. liquid stretch) must NEVER leave the bar frame */
+        var half = width * (1 + (stretch || 0)) / 2;
+        var bw = bar.clientWidth || 0;
+        if (!bw || half * 2 >= bw) return bw / 2;
+        return Math.max(half, Math.min(bw - half, x));
+      }
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
         var stretch = Math.min(Math.abs(st.vel) / 1300, 0.34);   /* liquid stretch */
+        st.cur = clampCenter(st.cur, st.width, stretch);
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
           (1 + stretch) + "," + (1 - stretch * 0.55) + ")";      /* squash */
@@ -645,6 +638,7 @@
            pill moves right by exactly dx, in RTL and LTR alike. */
         var x = st.startCenter + dx;
         x = Math.max(st.lo, Math.min(st.hi, x));
+        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07, 0.34);
         st.target = x;
         var idx = nearest(x);
         st.targetWidth = items[idx].offsetWidth * 1.07;
@@ -668,9 +662,7 @@
           pill.style.width = item.offsetWidth + "px";
           pill.style.left = "0";
           pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
-          pill.classList.remove("liquid-wobble");
-          void pill.offsetWidth;
-          pill.classList.add("liquid-wobble");
+          pill.classList.remove("liquid-wobble"); /* settles dead still, no dance */
         }
         if (setActive) setActive(idx);
         if (onSnap) onSnap(item, idx);          /* navigate / switch language */
@@ -726,7 +718,7 @@
           dockTarget: dockDrag ? dockDrag.target : 0,
           langTargets: langDrags.map(function (d) { return d ? d.target : 0; }),
           pillTransform: dockPill ? dockPill.style.transform : "",
-          pillWidth: dockPill ? dockPill.style.width : "",
+          pillWidth: dockPill ? dockPill.style.width : "", dockBarWidth: dockBar ? dockBar.clientWidth : 0,
           trackedSurfaces: tracked.size
         };
       }
@@ -770,29 +762,6 @@
      Handled by the Liquid finger-glass module above (delegated, so
      re-rendered cards are covered); this hook stays for render(). */
   function attachTilt() { if (window.NG7Liquid) window.NG7Liquid.refresh(); }
-
-  /* ---------- cursor glow ---------- */
-  var glowEl = document.getElementById("cursorGlow");
-  var glowQueued = false, glowX = 0, glowY = 0;
-  addEventListener("pointermove", function (e) {
-    if (!prefs.glow) return;
-    glowX = e.clientX; glowY = e.clientY;
-    if (glowQueued) return; glowQueued = true;
-    requestAnimationFrame(function () {
-      glowQueued = false;
-      glowEl.style.transform = "translate(" + (glowX - 260) + "px," + (glowY - 260) + "px)";
-    });
-  }, { passive: true });
-  /* cinematic hero dolly: scrollY only (no layout reads), rAF-throttled */
-  var dollyQueued = false;
-  addEventListener("scroll", function () {
-    if (dollyQueued || prefs.reduceMotion) return; dollyQueued = true;
-    requestAnimationFrame(function () {
-      dollyQueued = false;
-      var p = Math.min(1, Math.max(0, window.scrollY / 620));
-      document.documentElement.style.setProperty("--hero-p", p.toFixed(3));
-    });
-  }, { passive: true });
 
   /* ---------- reveal on scroll ---------- */
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
@@ -874,8 +843,8 @@
     var meteorCanvas = document.getElementById("meteors");
     var sctx = starCanvas.getContext("2d");
     var mctx = meteorCanvas.getContext("2d");
-    var W = 0, H = 0, stars = [], dust = [], meteors = [], raf = 0, running = false, showStars = true;
-    var pointerX = 0, pointerY = 0, parX = 0, parY = 0, parAmt = 1, driftT = 0, staticFrame = false;
+    var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
+    var parAmt = 1, staticFrame = false, burstStart = 0; /* v11: still sky */
 
     /* True depth: 5 layers, far -> near. Each layer has its own scroll
        parallax factor — dramatically different per layer, and the two
@@ -886,11 +855,11 @@
        sooner, so the whole sky glides and settles late like a real
        world behind the glass), size, alpha and idle drift. */
     var LAYERS = [
-      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 3.0,  weight: 0.34 },
-      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 5.2,  weight: 0.27 },
-      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 8.6,  weight: 0.19 },
-      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 13.5,  weight: 0.12 },
-      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 20, weight: 0.08 }
+      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 0,  weight: 0.34 },
+      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 0,  weight: 0.27 },
+      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 0,  weight: 0.19 },
+      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 0,  weight: 0.12 },
+      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 0, weight: 0.08 }
     ];
     /* Realistic star sprites: a bright round core dissolving through a
        soft radial halo. Pre-rendered once per colour temperature and
@@ -913,10 +882,7 @@
       warm: makeStarSprite("242,227,194"),
       light: makeStarSprite("60,65,82")
     };
-    var DUST_SPRITE = makeStarSprite("196,204,218");
-    var DUST = { factor: 0.05, tau: 0.45 }; // nebula: farthest, slowest
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
-    var smoothDust = window.scrollY || 0;
     var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
     var showerUntil = 0, spaceMode = false;
 
@@ -944,10 +910,7 @@
       });
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      bgGrad = sctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.85);
-      bgGrad.addColorStop(0, "rgba(16,17,22,0.55)");
-      bgGrad.addColorStop(0.55, "rgba(7,7,10,0.35)");
-      bgGrad.addColorStop(1, "rgba(0,0,0,0.72)");
+      bgGrad = null; /* pure AMOLED black, no scattered light */
       seedStars();
     }
     function seedStars() {
@@ -984,32 +947,13 @@
           z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12, // depth 0 far .. 1 near
           a: L.a * (0.28 + mag * 0.72),
           phase: Math.random() * Math.PI * 2,
-          tw: (0.30 + layer * 0.17) * (0.6 + Math.random() * 0.8), // gentle breathing
-          vx: Math.cos(ang) * L.drift * (0.4 + Math.random() * 0.6),
-          vy: Math.sin(ang) * L.drift * 0.55 * (0.4 + Math.random() * 0.6),
+          tw: 0,
+          vx: 0,
+          vy: 0,
           temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
           hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03)
         });
       }
-      dust = [];
-      var dustCount = quality >= 3 ? 3 : 6;
-      for (var d = 0; d < dustCount; d++) {
-        dust.push({
-          x: Math.random() * W, y: Math.random() * H,
-          r: Math.max(W, H) * (0.28 + Math.random() * 0.34),
-          a: 0.016 + Math.random() * 0.022, // restraint: barely-there silver wisps
-          rot: Math.random() * Math.PI,
-          squash: 0.32 + Math.random() * 0.3, // elongated wisp, not a blob
-          vx: (Math.random() - 0.5) * 0.9, vy: (Math.random() - 0.5) * 0.5
-        });
-      }
-      /* one distant galaxy: a tiny, very faint elongated smudge */
-      dust.push({
-        x: W * (0.15 + Math.random() * 0.7), y: H * (0.12 + Math.random() * 0.5),
-        r: 26 + Math.random() * 30, a: 0.10,
-        rot: Math.random() * Math.PI, squash: 0.34, galaxy: true,
-        vx: 0.06, vy: 0.024
-      });
     }
     function spawnMeteor(shower) {
       var fromLeft = Math.random() < 0.5;
@@ -1044,10 +988,7 @@
 
       var light = isLight;
       var bright = (CONFIG.appearance.starBrightness || 1);
-      parX += ((prefs.parallax ? pointerX : 0) - parX) * (1 - Math.exp(-dt / 0.18));
-      parY += ((prefs.parallax ? pointerY : 0) - parY) * (1 - Math.exp(-dt / 0.18));
       parAmt += ((prefs.parallax ? 1 : 0) - parAmt) * (1 - Math.exp(-dt / 0.25));
-      if (!staticFrame) driftT += dt;
 
       /* Inertia: each layer's smoothed scroll chases the real scrollY with
          its own time-constant. Scrolling stops -> stars keep gliding and
@@ -1057,45 +998,33 @@
         if (staticFrame) smoothScroll[li] = target;
         else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
       }
-      if (staticFrame) smoothDust = target;
-      else smoothDust += (target - smoothDust) * (1 - Math.exp(-dt / DUST.tau));
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
 
       function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
-        if (!light) {
-          /* deep space: near-black gradient, darker vignette at edges */
-          sctx.fillStyle = bgGrad;
-          sctx.fillRect(0, 0, W, H);
-          /* silver nebula wisps + one faint galaxy: the farthest world */
-          for (var di = 0; di < dust.length; di++) {
-            var d = dust[di];
-            var dx = wrap(d.x + driftT * d.vx, W + d.r * 2) - d.r;
-            var dy = wrap(d.y + driftT * d.vy - smoothDust * DUST.factor * parAmt, H + d.r * 2) - d.r;
-            sctx.save();
-            sctx.translate(dx, dy); sctx.rotate(d.rot); sctx.scale(1, d.squash);
-            sctx.globalAlpha = Math.min(1, d.a * 14);
-            sctx.drawImage(DUST_SPRITE, -d.r, -d.r, d.r * 2, d.r * 2);
-            if (d.galaxy) { sctx.globalAlpha = 0.5;
-              sctx.drawImage(STAR_SPRITES.white, -d.r * 0.32, -d.r * 0.32, d.r * 0.64, d.r * 0.64); }
-            sctx.restore(); sctx.globalAlpha = 1;
-          }
+        if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
+        /* logo-show burst: layers push outward from centre, then settle */
+        var burst = 0;
+        if (burstStart) {
+          var bt = (now - burstStart) / 3000;
+          if (bt >= 1) burstStart = 0;
+          else burst = Math.sin(Math.PI * Math.min(1, bt)) * 46;
         }
         for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          /* wrap() is a true modulo, so even factor>1 layers tile
-             seamlessly at any scroll position — no gaps, ever. */
-          var x = wrap(s.x + driftT * s.vx + parX * 52 * depth * parAmt, W + 8) - 4;
-          var y = wrap(s.y + driftT * s.vy - smoothScroll[s.layer] * L.factor * parAmt
-                       + parY * 30 * depth * parAmt, H + 8) - 4;
-          var tw = 0.78 + 0.22 * Math.sin(now / 1000 * s.tw * Math.PI + s.phase);
-          var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.5 : 1);
-          /* round soft point: bright core, halo dissolving into black.
-             Hero stars get a wider, fainter halo — never a shape.
-             While scrolling fast, near stars stretch vertically with
-             their layer speed (motion streak), far stars barely. */
+          /* STILL when untouched: position depends ONLY on smoothed
+             scroll (depth parallax + inertia) and the logo-show burst.
+             No idle drift, no twinkle, no pointer parallax. */
+          var x = wrap(s.x, W + 8) - 4;
+          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt, H + 8) - 4;
+          if (burst) {
+            var bx = x - W / 2, by = y - H / 2, bd = Math.hypot(bx, by) || 1;
+            x += bx / bd * burst * (0.25 + depth);
+            y += by / bd * burst * (0.25 + depth);
+          }
+          var alpha = Math.min(1, s.a * bright) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
@@ -1144,16 +1073,12 @@
       staticFrame = false; running = false;
       cancelAnimationFrame(raf);
     }
-    /* watchdog: the sky must keep moving while visible, untouched */
+    /* watchdog: meteors/inertia loop stays alive; stars themselves are still */
     setInterval(function () {
       if (!document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running) start();
     }, 2000);
 
     addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
-    addEventListener("pointermove", function (e) {
-      pointerX = e.clientX / Math.max(W, 1) - 0.5;
-      pointerY = e.clientY / Math.max(H, 1) - 0.5;
-    }, { passive: true });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) stop();
       else if (prefs.stars && !prefs.reduceMotion) start();
@@ -1165,10 +1090,12 @@
         showStars = show;
         if (animate) start(); else { stop(); drawStatic(); }
       },
+      burst: function () { burstStart = performance.now(); },
+      endBurst: function () { burstStart = 0; showerUntil = 0; },
       shower: function () {
-        showerUntil = performance.now() + 4200;
+        showerUntil = performance.now() + 3000;
         if (!running && showStars) { // temporary animation even in reduce-motion? respect it: brief static-safe burst only if motion allowed
-          if (!prefs.reduceMotion) { start(); setTimeout(function () { if (prefs.reduceMotion) stop(); }, 4400); }
+          if (!prefs.reduceMotion) { start(); setTimeout(function () { if (prefs.reduceMotion) stop(); }, 3200); }
         }
         for (var i = 0; i < 8; i++) spawnMeteor(true);
       },
@@ -1186,10 +1113,13 @@
       debugState: function () {
         return {
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
-          dustFactor: DUST.factor,
           smoothScroll: smoothScroll.slice(),
-          smoothDust: smoothDust,
-          scrollVel: scrollVel, running: running, driftT: driftT, quality: quality,
+          scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
+          idleStatic: true, burst: !!burstStart,
+          samplePositions: stars.slice(0, 12).map(function (st) {
+            return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
+                    Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];
+          }),
           starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
         };
       }
@@ -1197,7 +1127,7 @@
   })();
   window.NG7Sky = Sky;
 
-  /* ---------- logo: tap = meteor shower, long-press = space mode ---------- */
+  /* ---------- logo: tap = LUXURY SHOW, long-press = space mode ---------- */
   var logoBtn = document.getElementById("logoBtn");
   var pressTimer = null, longPressFired = false, suppressClick = false;
   function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
@@ -1213,10 +1143,36 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  var logoShowTimer = null;
+  function endLogoShow() {
+    if (!document.body.classList.contains("logo-show")) return;
+    document.body.classList.remove("logo-show");
+    if (logoShowTimer) { clearTimeout(logoShowTimer); logoShowTimer = null; }
+    Sky.endBurst();
+  }
+  function startLogoShow() {
+    /* ~3s choreography: rings expand/rotate, light sweep across the
+       letters, letters scale/glow pulse, star layers burst outward
+       then settle, meteor shower, slogan shimmer (CSS .logo-show). */
+    document.body.classList.remove("logo-show");
+    void document.body.offsetWidth;
+    document.body.classList.add("logo-show");
+    if (!prefs.reduceMotion) { Sky.burst(); Sky.shower(); }
+    blip("open");
+    if (logoShowTimer) clearTimeout(logoShowTimer);
+    logoShowTimer = setTimeout(endLogoShow, prefs.reduceMotion ? 900 : 3000);
+  }
   logoBtn.addEventListener("click", function () {
     if (suppressClick) { suppressClick = false; return; } // long-press already acted
-    Sky.shower(); blip("click");
+    if (document.body.classList.contains("logo-show")) endLogoShow();
+    else startLogoShow();
   });
+  /* any tap during the show ends it gracefully */
+  document.addEventListener("pointerdown", function (e) {
+    if (!document.body.classList.contains("logo-show")) return;
+    if (e.target && e.target.closest && e.target.closest("#logoBtn")) return;
+    endLogoShow();
+  }, true);
 
   /* ---------- hidden space mode (fullscreen immersive sky) ---------- */
   var spaceActive = false;
@@ -1555,6 +1511,8 @@
     window.NG7.closeCard = closeCard;
     window.NG7.isCardExpanded = function () { return !!expandedCard; };
     window.NG7.expandMs = EXPAND_MS;
+    window.NG7.isLogoShow = function () { return document.body.classList.contains("logo-show"); };
+    window.NG7.startLogoShow = startLogoShow; window.NG7.endLogoShow = endLogoShow;
   }
 
   render();
