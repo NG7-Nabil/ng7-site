@@ -78,3 +78,34 @@ html[data-theme="light"] .lock-mark{filter:invert(.92)}
 .lock-mark{border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.16)}
 html[data-theme="light"] .lock-mark{filter:none}
 @media(max-width:640px){.lock-card{padding:30px 20px 24px}.panel{padding:20px 16px}}
+
+/* v4: no blue press highlight, logo framed/blended */
+*{-webkit-tap-highlight-color:transparent!important}
+a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
+a:active,button:active{outline:none}
+:focus{outline:none}
+:focus-visible{outline:1.5px solid rgba(232,234,239,.75);outline-offset:3px}
+::selection{background:#e8eaef;color:#101113}
+input,select,textarea{accent-color:#c9ced8}
+button:active,.btn:active{filter:brightness(1.14)}
+.lock-mark{border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.35)}
+.panel,.lock-card,.preview-frame,.admin-top{
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 26px 60px rgba(0,0,0,.58),inset 0 1.5px 0 rgba(255,255,255,.7),
+    inset 0 -1px 0 rgba(255,255,255,.13),inset 1px 0 0 rgba(255,255,255,.26),
+    inset -1px 0 0 rgba(255,255,255,.10),inset 0 0 40px rgba(255,255,255,.05)}
+:root{--spring:cubic-bezier(.34,1.45,.4,1);--spring-soft:cubic-bezier(.22,1.18,.36,1)}
+.panel,.lock-card,.preview-frame,.admin-top,.project-box,.lang-pill,.seg,.chip,.btn,
+.field input,.field textarea,.field select,.lock-card input[type="password"]{
+  -webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);
+  backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);
+  background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.045) 52%,rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.23);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.11),
+    inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08),
+    0 16px 40px rgba(0,0,0,.45)}
+button,a,.btn,.chip,.lang-pill button,.seg button{
+  transition:transform .38s var(--spring),background-color .3s ease,color .3s ease,box-shadow .38s ease}
+button:active,.btn:active,.chip:active{transform:scale(.94)}
+.lang-thumb{transition:transform .55s var(--spring),width .55s var(--spring)}
+html.reduce-motion button,html.reduce-motion a,html.reduce-motion .lang-thumb{transition-duration:.01s!important}

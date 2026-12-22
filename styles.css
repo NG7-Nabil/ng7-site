@@ -443,3 +443,209 @@ html.reduce-motion .dock-pill{transition:none}
 @keyframes langFade{from{opacity:.35}to{opacity:1}}
 html.reduce-motion .lang-in{animation:langFade .18s ease both;animation-delay:0s}
 html.reduce-motion .lang-thumb{transition:none}
+
+/* ---------- v4: original-site luxury, monochrome silver/black ---------- */
+*{-webkit-tap-highlight-color:transparent!important}
+a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
+a:active,button:active{outline:none}
+:focus{outline:none}
+:focus-visible{outline:1.5px solid rgba(232,234,239,.75);outline-offset:3px}
+::selection{background:#e8eaef;color:#101113}
+input,select,textarea{accent-color:#c9ced8}
+button:active,.btn:active,.cta:active,.card-arrow:active{filter:brightness(1.14)}
+:root{--bg:#050506;--fg:#f2f2f0;--muted:#9a9da6;--primary:#e8eaef;
+  --glass-bg:rgba(255,255,255,calc(.045*var(--glass)));
+  --glass-bg-strong:rgba(255,255,255,calc(.085*var(--glass)));
+  --glass-border:rgba(255,255,255,calc(.15*var(--glass)))}
+.nebula{opacity:.45}
+body{font-weight:400;letter-spacing:.01em}
+
+/* logo: blended into the black, no square edges anywhere */
+.logo-btn{border-radius:0;overflow:visible;box-shadow:none;background:none}
+.logo-btn img,.intro-mark img{
+  width:min(88vw,620px);
+  mix-blend-mode:screen;
+  -webkit-mask-image:radial-gradient(72% 72% at 50% 50%,#000 58%,transparent 98%);
+  mask-image:radial-gradient(72% 72% at 50% 50%,#000 58%,transparent 98%)}
+.intro-mark{border-radius:0;box-shadow:none;overflow:visible}
+.intro-mark img{width:min(82vw,540px)}
+.ss-mark{border-radius:22px;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 16px 38px rgba(0,0,0,.55)}
+.logo-frame{border-radius:26px;overflow:hidden;flex:none;line-height:0;
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 20px 46px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.35)}
+.logo-frame img{width:min(190px,42vw);height:auto;display:block}
+html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img{mix-blend-mode:normal}
+
+/* hero like the original: sparse, huge chrome, thin type */
+.hero{min-height:100svh;padding:118px 20px 130px}
+.hero-kicker{letter-spacing:.34em;font-size:11px;font-weight:600}
+.hero-slogan{font-weight:600;letter-spacing:.22em;font-size:clamp(19px,3.6vw,34px);margin-top:26px}
+[dir="rtl"] .hero-slogan{letter-spacing:.04em}
+.hero-sub{font-weight:400;font-size:clamp(15px,2vw,18px);max-width:560px}
+.cta{background:none;box-shadow:none;border-radius:0;padding:10px 4px;color:var(--fg);
+  font-weight:600;font-size:16px;border-bottom:1px solid rgba(242,242,240,.65)}
+.cta:hover{transform:none;border-bottom-color:#fff}
+.cta:active{transform:scale(.98)}
+.orbit i{border-color:rgba(240,240,233,.07)}
+.topbar-inner{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.03));
+  border-color:rgba(255,255,255,.12);padding:8px 16px}
+.topbar .brand{font-weight:700}
+.lang-pill button[aria-pressed="true"]{background:#f2f2f0;color:#0a0a0b}
+
+/* section heads: large thin headings */
+.section{padding:110px 22px 40px}
+.kicker{color:var(--muted);font-weight:600}
+.section-head h2{font-weight:500;letter-spacing:-.015em;font-size:clamp(34px,5.4vw,58px)}
+.section-head p{font-weight:400}
+
+/* project panels like the original */
+.cards{gap:30px}
+.card{min-height:430px;padding:34px 32px 30px;border-radius:34px;cursor:pointer;
+  background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.035) 46%,rgba(0,0,0,.35));
+  border-color:rgba(255,255,255,.14)}
+html:not(.reduce-motion) .card{animation:none}
+.card-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:16px;position:relative;padding:26px 0}
+.card h3{font-weight:600;letter-spacing:.05em;font-size:clamp(27px,3.4vw,38px)}
+.card p{flex:none;max-width:440px;font-size:16px}
+.card-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;position:relative}
+.card-meta{display:flex;flex-direction:column;gap:3px}
+.card .cat{color:var(--muted);letter-spacing:.18em;font-size:12px}
+.card-status{font-weight:700;font-size:14px}
+.card-arrow{width:56px;height:56px;flex:none;border-radius:50%;font-size:22px;display:grid;place-items:center;
+  color:var(--fg);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .35s cubic-bezier(.34,1.4,.4,1),background .3s}
+.card:hover .card-arrow{background:rgba(255,255,255,.14);transform:rotate(45deg)}
+.card-actions{margin-top:22px}
+.btn-primary{background:linear-gradient(145deg,#f6f6f4,#cfd2d9);color:#111214;font-weight:700}
+.btn-glass{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.16);font-weight:600}
+
+/* ecosystem: identity card + list rows */
+.eco{padding:48px 44px;border-radius:36px}
+.eco-identity{display:flex;align-items:center;gap:30px;margin-bottom:34px;position:relative;flex-wrap:wrap}
+.eco-identity-text{display:flex;flex-direction:column;gap:6px}
+.eco-identity-kicker{letter-spacing:.34em;font-size:12px;color:var(--muted);font-weight:600}
+.eco-identity-title{font-size:clamp(30px,4.6vw,50px);font-weight:500;letter-spacing:.08em}
+.eco-list{display:flex;flex-direction:column;gap:0}
+.eco-row{display:flex;align-items:center;gap:18px;padding:20px 6px;border-radius:0;
+  border:0;border-top:1px solid rgba(255,255,255,.10);background:none;font-weight:600;
+  transition:background .3s,padding-inline-start .3s}
+.eco-row:last-child{border-bottom:1px solid rgba(255,255,255,.10)}
+a.eco-row:hover{background:rgba(255,255,255,.045);transform:none;padding-inline-start:14px}
+.eco-dot{color:var(--muted)}
+.eco-num{color:var(--muted);font-size:13px;letter-spacing:.2em}
+.eco-name{flex:1;font-size:clamp(17px,2.4vw,22px);letter-spacing:.04em}
+.eco-state{color:var(--muted);font-size:13px;font-weight:600}
+.eco-arrow{font-size:19px;color:var(--muted)}
+.eco-soon{color:var(--muted)}
+.about{border-radius:36px}
+.about-body{font-weight:400}
+footer{font-weight:400}
+
+/* discreet dark-glass dock */
+.dock{border-radius:30px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  border-color:rgba(255,255,255,.13)}
+.dock-pill{background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.09));
+  border-color:rgba(255,255,255,.26)}
+.switch[aria-checked="true"]{background:linear-gradient(145deg,#e8eaef,#9fa5b0)}
+
+/* detail panel grows from the card (FLIP), never bottom-sheet */
+.modal-back{place-items:center;padding:16px;background:rgba(3,3,4,.62)}
+.modal{border-radius:36px;transform:none;transition:none;will-change:transform;
+  background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.04) 48%,rgba(0,0,0,.4))}
+.modal-back.open .modal{transform:none}
+.modal h3{font-weight:600;letter-spacing:.04em}
+.modal-close{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+
+@media(max-width:640px){
+  .hero{padding:104px 16px 116px}
+  .logo-btn img{width:min(92vw,440px)}
+  .section{padding:72px 16px 24px}
+  .card{min-height:400px;padding:28px 24px 24px}
+  .eco{padding:34px 24px}
+  .eco-identity{gap:20px}
+  .eco-row{gap:12px;padding:17px 2px}
+}
+
+/* v4b: glassy cards with shiny silver rim edges (iOS liquid glass) */
+.card,.about,.eco,.dock,.modal,.ss-clock,.topbar-inner{
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:
+    0 30px 70px rgba(0,0,0,.62),
+    inset 0 1.5px 0 rgba(255,255,255,.75),
+    inset 0 -1px 0 rgba(255,255,255,.14),
+    inset 1px 0 0 rgba(255,255,255,.28),
+    inset -1px 0 0 rgba(255,255,255,.10),
+    inset 0 0 42px rgba(255,255,255,.05)}
+.card::before,.about::before,.eco::before,.modal::before{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.34),transparent 22%),
+    linear-gradient(115deg,rgba(255,255,255,.22),transparent 40%),
+    radial-gradient(90% 55% at 50% -8%,rgba(255,255,255,.24),transparent 60%),
+    radial-gradient(46% 30% at 0% 0%,rgba(255,255,255,.30),transparent 70%),
+    radial-gradient(46% 30% at 100% 0%,rgba(255,255,255,.22),transparent 70%);
+  opacity:1}
+.card::after,.about::after,.eco::after,.modal::after{
+  background:
+    radial-gradient(460px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.20),transparent 60%),
+    linear-gradient(105deg,transparent 38%,rgba(255,255,255,.16) 50%,transparent 62%);
+  background-size:100% 100%,260% 100%;background-position:0 0,130% 0;
+  transition:opacity .35s,background-position .9s cubic-bezier(.22,1,.36,1)}
+.card:hover::after,.card:active::after,.about:hover::after,.eco:hover::after,.modal:hover::after{
+  opacity:1;background-position:0 0,-60% 0}
+.card:hover,.card:active{
+  box-shadow:
+    0 38px 86px rgba(0,0,0,.68),
+    0 0 0 1px rgba(255,255,255,.30),
+    0 0 52px rgba(215,220,230,.16),
+    inset 0 1.5px 0 rgba(255,255,255,.9),
+    inset 0 -1px 0 rgba(255,255,255,.18),
+    inset 1px 0 0 rgba(255,255,255,.36),
+    inset -1px 0 0 rgba(255,255,255,.14),
+    inset 0 0 52px rgba(255,255,255,.07)}
+.card-arrow,.logo-frame,.chip,.btn-glass,.dock-pill,.lang-pill,.seg{
+  border-color:rgba(255,255,255,.30);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.10),0 8px 22px rgba(0,0,0,.35)}
+html.reduce-motion .card::after,html.reduce-motion .about::after,
+html.reduce-motion .eco::after,html.reduce-motion .modal::after{transition:opacity .2s}
+
+/* v4c: EVERYTHING liquid glass + iOS spring smoothness */
+:root{--spring:cubic-bezier(.34,1.45,.4,1);--spring-soft:cubic-bezier(.22,1.18,.36,1)}
+.topbar-inner,.dock,.lang-pill,.seg,.chip,.btn,.card-arrow,.modal-close,
+.switch,.toast,#spaceHint span,.eco-row,.about-facts .chip{
+  -webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);
+  backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);
+  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 52%,rgba(255,255,255,.02));
+  border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.12),
+    inset 1px 0 0 rgba(255,255,255,.24),inset -1px 0 0 rgba(255,255,255,.09),
+    0 14px 36px rgba(0,0,0,.42)}
+.btn-primary{background:linear-gradient(145deg,rgba(255,255,255,.92),rgba(205,209,217,.78));
+  border-color:rgba(255,255,255,.65);color:#111214}
+.lang-pill button,.seg button{transition:color .35s var(--spring-soft),transform .35s var(--spring)}
+.lang-thumb{background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(205,209,217,.82));
+  box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(0,0,0,.35);
+  transition:transform .55s var(--spring),width .55s var(--spring)}
+.dock-pill{transition:transform .55s var(--spring),width .55s var(--spring),opacity .3s}
+button,a,.btn,.chip,.card,.eco-row,.switch,.lang-pill button,.seg button,.dock-bar>a,.dock-bar>button{
+  transition:transform .38s var(--spring),background-color .3s ease,color .3s ease,
+    box-shadow .38s ease,opacity .3s ease,border-color .3s ease}
+button:active,.btn:active,.chip:active,.dock-bar>a:active,.dock-bar>button:active,
+.lang-pill button:active,.seg button:active{transform:scale(.94)}
+.card:active{transform:scale(.985)}
+.eco-row:active{transform:scale(.99)}
+.switch::after{transition:transform .45s var(--spring)}
+.switch:active::after{transform:scale(1.12)}
+.switch[aria-checked="true"]:active::after{transform:translateX(21px) scale(1.12)}
+[dir="rtl"] .switch[aria-checked="true"]:active::after{transform:translateX(-21px) scale(1.12)}
+.reveal.in{transition:opacity .9s ease,transform .9s var(--spring-soft)}
+.dock{transition:transform .6s var(--spring),opacity .35s}
+.dock-panel{transition:max-height .6s var(--spring-soft),opacity .4s,transform .6s var(--spring)}
+.modal-back{transition:opacity .4s ease}
+input[type="range"]{accent-color:#d7dbe2}
+html.reduce-motion button,html.reduce-motion a,html.reduce-motion .card,
+html.reduce-motion .dock,html.reduce-motion .dock-pill,html.reduce-motion .lang-thumb{
+  transition-duration:.01s!important}
+@media(prefers-reduced-motion:reduce){
+  button,a,.card,.dock,.dock-pill,.lang-thumb{transition-duration:.01s!important}}

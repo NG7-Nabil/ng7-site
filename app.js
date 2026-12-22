@@ -121,12 +121,12 @@
     if (typeof p.ready === "boolean") return p.ready;
     return !!(p.url && p.url !== "https://");
   }
-  /* v3 silver identity: any old green accent (incl. saved admin config) becomes silver */
+  /* v4 monochrome identity: any saturated accent (green/blue/…) becomes silver */
   function accent(p) {
     var a = String((p && p.accent) || "#e3e6ec");
     var m = a.match(/^#([0-9a-f]{6})$/i);
     if (m) { var n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
-      if (g > r + 24 && g > b + 24) return "#e3e6ec"; }
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 26) return "#e3e6ec"; }
     return a;
   }
   function projectChip(p) { return isReady(p) ? statusLabel(p.status) : ui("soon"); }
@@ -155,13 +155,16 @@
     });
 
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
-      return '<article class="card glass reveal in" style="--accent:' + esc(accent(p)) + '">' +
+      return '<article class="card glass reveal in" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="glow-orb" aria-hidden="true"></div>' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
-        '<div><div class="cat">' + esc(t(p.category)) + '</div><h3>' + esc(p.name) + '</h3></div>' +
+        '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
         '<p>' + esc(t(p.short)) + '</p>' +
-        (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') +
+        (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') + '</div>' +
+        '<div class="card-foot"><div class="card-meta"><span class="cat">' + esc(t(p.category)) + '</span>' +
+        '<span class="card-status">' + esc(projectChip(p)) + '</span></div>' +
+        '<button type="button" class="card-arrow" data-detail="' + esc(p.id) + '" aria-label="' + esc(ui("details")) + '">↗</button></div>' +
         '<div class="card-actions">' +
           (isReady(p) && p.url
             ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
@@ -170,14 +173,26 @@
         '</div></article>';
     }).join("");
 
-    ecoEl.innerHTML = visibleProjects().map(function (p) {
+    ecoEl.innerHTML = visibleProjects().map(function (p, i) {
+      var inner = '<span class="eco-dot" aria-hidden="true">•</span><span class="eco-num">0' + (i + 1) + '</span>' +
+        '<span class="eco-name">' + esc(p.name) + '</span>' +
+        '<span class="eco-state">' + esc(projectChip(p)) + '</span><span class="eco-arrow" aria-hidden="true">↗</span>';
       return isReady(p) && p.url
-        ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.name) + '</a>'
-        : '<span class="eco-soon">' + esc(p.name) + ' · ' + esc(ui("soon")) + '</span>';
+        ? '<a class="eco-row" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + inner + '</a>'
+        : '<span class="eco-row eco-soon">' + inner + '</span>';
     }).join("");
 
     cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
-      b.addEventListener("click", function () { openDetail(b.getAttribute("data-detail")); });
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        openDetail(b.getAttribute("data-detail"), b.closest(".card"));
+      });
+    });
+    cardsEl.querySelectorAll(".card").forEach(function (card) {
+      card.addEventListener("click", function (e) {
+        if (e.target.closest("a,button")) return;
+        openDetail(card.getAttribute("data-card"), card);
+      });
     });
     attachTilt();
     splitSlogan();
@@ -195,7 +210,16 @@
   /* ---------- project detail modal ---------- */
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
-  function openDetail(id) {
+  var modalEl = modalBack.querySelector(".modal");
+  var flipSource = null, flipAnim = null;
+  function flipTransform(from, to) {
+    var sx = Math.max(from.width, 1) / Math.max(to.width, 1);
+    var sy = Math.max(from.height, 1) / Math.max(to.height, 1);
+    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+    return "translate(" + dx + "px," + dy + "px) scale(" + sx + "," + sy + ")";
+  }
+  function openDetail(id, sourceEl) {
     var p = CONFIG.projects.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
     var feats = (p.features && (p.features[lang] || p.features.en)) || [];
@@ -213,14 +237,54 @@
       (isReady(p) && p.url
         ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
+    flipSource = sourceEl || null;
+    var from = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
     modalBack.classList.add("open");
     blip("open");
     modalBack.setAttribute("aria-hidden", "false");
+    /* Shared-element FLIP: the detail panel grows out of the tapped card
+       itself (never a bottom sheet). Reduce-motion / no WAAPI = fade. */
+    if (from && from.width > 4 && !prefs.reduceMotion && modalEl.animate) {
+      var to = modalEl.getBoundingClientRect();
+      modalBack.classList.add("flip-open");
+      if (flipAnim) flipAnim.cancel();
+      flipAnim = modalEl.animate([
+        { transform: flipTransform(from, to), borderRadius: "30px", opacity: .92 },
+        { transform: "none", borderRadius: "36px", opacity: 1 }
+      ], { duration: 470, easing: "cubic-bezier(.22,1.18,.36,1)", fill: "both" });
+      modalBody.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }],
+        { duration: 470, easing: "ease", fill: "both" });
+      flipAnim.onfinish = function () {
+        modalBack.classList.remove("flip-open"); modalBack.classList.add("flip-done");
+      };
+    } else {
+      modalBack.classList.add("flip-done");
+    }
     document.getElementById("modalClose").focus();
   }
   function closeDetail() {
-    modalBack.classList.remove("open");
-    modalBack.setAttribute("aria-hidden", "true");
+    if (!modalBack.classList.contains("open")) return;
+    var finish = function () {
+      modalBack.classList.remove("open", "flip-open", "flip-done");
+      modalBack.setAttribute("aria-hidden", "true");
+      flipSource = null;
+    };
+    var to = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
+    if (to && to.width > 4 && !prefs.reduceMotion && modalEl.animate &&
+        to.bottom > 0 && to.top < innerHeight) {
+      var from = modalEl.getBoundingClientRect();
+      modalBack.classList.add("flip-closing");
+      if (flipAnim) flipAnim.cancel();
+      flipAnim = modalEl.animate([
+        { transform: "none", opacity: 1 },
+        { transform: flipTransform(to, from), opacity: .92 }
+      ], { duration: 400, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" });
+      modalBody.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 220, easing: "ease", fill: "both" });
+      flipAnim.onfinish = function () { modalBack.classList.remove("flip-closing"); finish(); };
+      setTimeout(function () { if (modalBack.classList.contains("flip-closing")) {
+        modalBack.classList.remove("flip-closing"); finish(); } }, 650);
+    } else finish();
   }
   document.getElementById("modalClose").addEventListener("click", closeDetail);
   modalBack.addEventListener("click", function (e) { if (e.target === modalBack) closeDetail(); });

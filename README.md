@@ -162,3 +162,7 @@ No build step, no libraries.
 
 ## v3 (2026-12-22)
 Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/intro, app-like fixed viewport (no pinch-zoom layout breakage), mobile-first display, iOS-style sliding glass pill dock. Lock (PIN/biometric) is Admin-only; main site is open to guests.
+
+- v4: original-site luxury monochrome (pure black, huge blended chrome logo with no square edges, framed logo in ecosystem, thin type, underlined explore link, large project panels with circular arrow, ecosystem list rows), no blue tap highlight anywhere, project detail expands from the tapped card (FLIP) and closes back into it. SW ng7-v7.
+- v4b: glassy cards with shiny silver rim edges (specular top edge, corner glints, inner glow, sheen sweep on hover/tap) on project/about/ecosystem cards, dock, modal, admin panels.
+- v4c: everything liquid glass + iOS spring smoothness (topbar/dock/buttons/chips/inputs/switches/pills glassy with shiny edges; spring press/slide/FLIP/language/reveal, transform/opacity only, admin too).
