@@ -270,3 +270,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - الصوت صار قطرة ماء: نغمة تنزل بسرعة مع رنين ناعم، ولكل فعل قطرة مختلفة (ضغط/فتح/إغلاق/لغة/لوغو)، صوت منخفض ومقفل افتراضيًا.
 - Approved extras: subtle 3D card tilt + glass shine, magnetic buttons, custom glass cursor and cinematic wheel scroll (PC only, touch untouched), light capped star trail, giant outlined NG7 footer fading to black.
 - Water-drop sounds: fast pitch-drop droplet with soft resonant harmonic; distinct tap/open/close/language/logo droplets, low volume, off by default.
+
+## v21
+- دورة تأثيرات اللوغو: كل ضغطة على لوغو القائمة الرئيسية أو اللوغو الكبير تسوي تأثير مختلف بالترتيب ثم يعيد: 1 نبضة قلب (اللوغو والنجوم ينبضون 3 مرات)، 2 ماء يغمر الشاشة 10 ثواني وكل شي يطوف والضغط يسوي تموّج قطرة وبعدين اللوغو يشفط الماء، 3 مجرة ومجموعة شمسية 10 ثواني والموقع يختفي تدريجيًا والكاميرا تلف، 4 اللوغو يذوب ويقطر ويرجع يتجمع، 5 النجوم تنجذب للوغو وتنفجر، 6 موجة زجاجية والبطاقات تتموج، 7 اللوغو يصير قطرة وينفجر نجوم. بين كل تأثير واللي بعده راحة 7 ثواني. الضغط أثناء التأثير ينهيه (الماء: تموّج، المجرة: رجوع). أصوات قطرة لكل تأثير. SW ng7-v24.
+
+## v21 (EN)
+- Logo-tap effect cycle: each tap on the topbar or hero logo plays a different effect in order, then repeats: 1 heartbeat (logo + stars pulse x3), 2 water flood 10s (everything floats, tap = droplet ripple, logo sucks the water back), 3 galaxy + solar system 10s (site fades out, camera rotates, returns), 4 melt/drip/re-gather, 5 stars attract to logo then explode, 6 glass wave with card ripple, 7 droplet burst into stars. 7s rest after each effect; tap during ends it (water: ripple, galaxy: skip to return). Droplet sound per effect. SW ng7-v24.

@@ -370,20 +370,7 @@ body::after{display:none!important}
 html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,html[data-theme="light"] .ss-mark,html[data-theme="light"] .logo-frame img{filter:invert(.88) drop-shadow(0 8px 20px rgba(30,32,60,.25))}
 .logo-btn{position:relative}
 .logo-btn::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.38) 50%,transparent 62%);background-size:260% 100%;background-position:130% 0;-webkit-mask-image:url(assets/ng7-letters.webp);mask-image:url(assets/ng7-letters.webp);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-body.logo-show .orbit i:nth-child(1){animation:showRing 3s var(--lux) both}
-body.logo-show .orbit i:nth-child(2){animation:showRingRev 3s var(--lux) both}
-body.logo-show .orbit i:nth-child(3){animation:showRing 3s var(--lux) .15s both}
-@keyframes showRing{0%{transform:scale(.92) rotate(0);opacity:.35} 45%{transform:scale(1.14) rotate(38deg);opacity:1} 100%{transform:scale(1) rotate(72deg);opacity:.7}}
-@keyframes showRingRev{0%{transform:scale(1.05) rotate(0);opacity:.3} 45%{transform:scale(.94) rotate(-30deg);opacity:.95} 100%{transform:scale(1) rotate(-58deg);opacity:.6}}
-body.logo-show .logo-btn{animation:showLetters 3s var(--lux) both}
-@keyframes showLetters{0%{transform:scale(1)} 30%{transform:scale(1.045)} 55%{transform:scale(1.02)} 100%{transform:scale(1)}}
-body.logo-show .logo-btn::after{animation:showSweep 2.2s var(--lux) .25s both}
-@keyframes showSweep{0%{opacity:0;background-position:130% 0} 25%{opacity:1}100%{opacity:0;background-position:-60% 0}}
-body.logo-show .hero-slogan{background-size:220% 100%;animation:showShimmer 3s ease both}
-@keyframes showShimmer{0%{background-position:120% 0}100%{background-position:-40% 0}}
-html.reduce-motion body.logo-show .orbit i,html.reduce-motion body.logo-show .logo-btn,html.reduce-motion body.logo-show .logo-btn img,html.reduce-motion body.logo-show .logo-btn::after,html.reduce-motion body.logo-show .hero-slogan{animation:showFade .9s ease both}
-@keyframes showFade{0%{opacity:.55}100%{opacity:1}}
-.liquid-wobble{animation:none!important}
+html.reduce-motion .liquid-wobble{animation:none!important}
 .dock-bar,.lang-pill,.lang-seg{overflow:hidden}
 .card-arrow,.card:hover .card-arrow{transform:none!important}
 .card,.about,.eco,.chip,.btn,.eco-row,.lang-pill,.seg,.card-arrow,.switch,.dock-pill,.lang-thumb,.glass,.ss-clock,.toast,.logo-frame{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -393,8 +380,6 @@ html.reduce-motion body.logo-show .orbit i,html.reduce-motion body.logo-show .lo
 .card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.12),0 14px 30px rgba(0,0,0,.5)}
 .dock,.topbar-inner{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(0,0,0,.45)}
 .logo-btn img,.intro-mark img,.ss-mark,.logo-frame img{filter:drop-shadow(0 0 1px rgba(255,255,255,.6))}
-body.logo-show .logo-btn img{animation:showGlow12 3s ease both}
-@keyframes showGlow12{0%,100%{filter:drop-shadow(0 0 1px rgba(255,255,255,.6))} 40%{filter:drop-shadow(0 0 18px rgba(232,236,244,.5)) brightness(1.18)}}
 body.intro-playing .intro-mark{animation:markIn12 1.15s var(--lux) .42s both}
 @keyframes markIn12{from{opacity:0;transform:scale(.94);clip-path:circle(6% at 50% 50%)} to{opacity:1;transform:none;clip-path:circle(78% at 50% 50%)}}
 .lang-pill button{transition:color .2s,background-color .2s}
@@ -475,3 +460,18 @@ body.glass-cursor,body.glass-cursor a,body.glass-cursor button,body.glass-cursor
 .footer-giant{flex-basis:100%;text-align:center;font-weight:900;line-height:.78;letter-spacing:.02em;font-size:clamp(130px,30vw,360px);color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.20);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 92%);mask-image:linear-gradient(180deg,#000 30%,transparent 92%);pointer-events:none;user-select:none;margin-top:26px}
 html[data-theme="light"] .footer-giant{-webkit-text-stroke-color:rgba(20,22,28,.22)}
 html.reduce-motion .cursor-dot,html.reduce-motion .cursor-ring,html.reduce-motion .star-trail{display:none}
+
+/* v21: logo-tap effect cycle (heartbeat/water/galaxy/melt/attract/
+   wave/droplet), 7s rest between effects. Canvas overlay + CSS
+   float/fade; transform/opacity only, direct motion. */
+.logo-fx{position:fixed;inset:0;z-index:44;pointer-events:none}
+body.fx-water main,body.fx-water .topbar,body.fx-water .dock-wrap,body.fx-water footer{animation:fxFloat 3.4s ease-in-out infinite}
+body.fx-water .card{animation:fxBob 2.8s ease-in-out infinite!important}
+body.fx-water .card:nth-child(2){animation-delay:.35s!important}
+body.fx-water .card:nth-child(3){animation-delay:.7s!important}
+body.fx-water .card:nth-child(4){animation-delay:1.05s!important}
+@keyframes fxFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(.12deg)}}
+@keyframes fxBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+body.fx-galaxy main,body.fx-galaxy .topbar,body.fx-galaxy .dock-wrap,body.fx-galaxy footer{opacity:0;transition:opacity 1.3s ease;pointer-events:none}
+main,.topbar,.dock-wrap,footer{transition:opacity 1.1s ease}
+html.reduce-motion body.fx-water main,html.reduce-motion body.fx-water .card,html.reduce-motion body.fx-water .topbar,html.reduce-motion body.fx-water .dock-wrap{animation:none!important}

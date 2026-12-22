@@ -1004,6 +1004,25 @@
       } else if (kind === "language") {
         drop(ctx, 760, 430, 0, .4, .38);
         drop(ctx, 1080, 560, .11, .36, .44);
+      } else if (kind === "fx-heartbeat") { /* two deep drops x3 feel */
+        drop(ctx, 520, 260, 0, .5, .5); drop(ctx, 460, 230, .16, .42, .5);
+        drop(ctx, 520, 260, .8, .5, .5); drop(ctx, 460, 230, .96, .42, .5);
+        drop(ctx, 520, 260, 1.6, .5, .55); drop(ctx, 460, 230, 1.76, .42, .55);
+      } else if (kind === "fx-water") { /* slow rising water */
+        drop(ctx, 500, 300, 0, .45, .7); drop(ctx, 700, 400, .25, .4, .7);
+        drop(ctx, 950, 520, .5, .38, .8);
+      } else if (kind === "fx-galaxy") { /* distant slow drops */
+        drop(ctx, 1400, 900, 0, .3, 1.1); drop(ctx, 1050, 650, .45, .3, 1.1);
+        drop(ctx, 780, 460, .9, .32, 1.2);
+      } else if (kind === "fx-melt") { /* dripping down */
+        drop(ctx, 900, 380, 0, .42, .5); drop(ctx, 820, 340, .35, .4, .5);
+        drop(ctx, 740, 300, .7, .38, .55); drop(ctx, 1100, 560, 1.5, .4, .6);
+      } else if (kind === "fx-attract") { /* gathering then burst */
+        drop(ctx, 600, 900, 0, .35, .8); drop(ctx, 1500, 700, 1.7, .45, .7);
+      } else if (kind === "fx-wave") {
+        drop(ctx, 800, 420, 0, .45, .8); drop(ctx, 600, 340, .3, .35, .9);
+      } else if (kind === "fx-droplet") { /* swell then pop */
+        drop(ctx, 500, 800, 0, .4, .9); drop(ctx, 1600, 800, 1.55, .45, .6);
       } else if (kind === "logo") {   /* droplet arpeggio */
         drop(ctx, 620, 380, 0, .42, .5);
         drop(ctx, 830, 470, .1, .42, .55);
@@ -1034,7 +1053,8 @@
     var sctx = starCanvas.getContext("2d");
     var mctx = meteorCanvas.getContext("2d");
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
-    var parAmt = 1, staticFrame = false, burstStart = 0; /* v11: still sky */
+    var parAmt = 1, staticFrame = false; /* v11: still sky */
+    var fxStar = { mode: "", v: 0, x: 0, y: 0 }; /* v21 logo effects */
     var paused = false; /* v18: frozen while card detail animates/opens */
     var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0; /* v12 */
 
@@ -1090,7 +1110,7 @@
     };
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
     var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
-    var showerUntil = 0, spaceMode = false;
+    var spaceMode = false;
 
     var QUALITY = [ /* v12: DPR cap 1.25, leaner still */
       { dpr: 1.25,density: 0.62, meteorCap: 3 },
@@ -1251,14 +1271,7 @@
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
-        /* logo-show burst: layers push outward from centre, then settle */
-        var burst = 0;
-        if (burstStart) {
-          var bt = (now - burstStart) / 3000;
-          if (bt >= 1) burstStart = 0;
-          else burst = Math.sin(Math.PI * Math.min(1, bt)) * 46;
-        }
-        if (!burst && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
+        if (!fxStar.mode && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
           /* fast path: 5 pre-rendered layers, tiled vertically */
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
@@ -1269,17 +1282,25 @@
         } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
           /* STILL when untouched: position depends ONLY on smoothed
-             scroll (depth parallax + inertia) and the logo-show burst.
+             scroll (depth parallax + inertia) and logo effects.
              No idle drift, no twinkle; PC mouse-follow only (v15). */
           var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4;
-          if (burst) {
-            var bx = x - W / 2, by = y - H / 2, bd = Math.hypot(bx, by) || 1;
-            x += bx / bd * burst * (0.25 + depth);
-            y += by / bd * burst * (0.25 + depth);
-          }
           var alpha = Math.min(1, s.a * bright) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
+          if (fxStar.mode === "pulse") { /* heartbeat: sky breathes */
+            x = W / 2 + (x - W / 2) * (1 + fxStar.v * 0.035);
+            y = H / 2 + (y - H / 2) * (1 + fxStar.v * 0.035);
+            size *= 1 + fxStar.v * 0.55; alpha = Math.min(1, alpha * (1 + fxStar.v * 0.7));
+          } else if (fxStar.mode === "attract") { /* stars fly to logo */
+            var pull = fxStar.v * (0.35 + depth * 0.65);
+            x += (fxStar.x - x) * pull; y += (fxStar.y - y) * pull;
+            size *= 1 + fxStar.v * 0.4;
+          } else if (fxStar.mode === "explode") { /* burst back out */
+            var bx = x - fxStar.x, by = y - fxStar.y, bd = Math.hypot(bx, by) || 1;
+            var push = fxStar.v * 190 * (0.25 + depth);
+            x += bx / bd * push; y += by / bd * push;
+          }
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
           var sw = size * (1 - stretch * 0.25), sh = size * (1 + stretch);
@@ -1293,13 +1314,11 @@
       /* --- meteors --- */
       mctx.clearRect(0, 0, W, H);
       var freq = CONFIG.starfield.meteorFrequency;
-      var showering = now < showerUntil;
       meteorTimer -= dt;
-      var cap = showering ? 26 : QUALITY[quality].meteorCap;
+      var cap = QUALITY[quality].meteorCap;
       if (showStars && freq > 0 && meteorTimer <= 0 && meteors.length < cap) {
-        spawnMeteor(showering);
-        meteorTimer = showering ? 0.05 + Math.random() * 0.09
-                                : (2.4 + Math.random() * 4.5) / freq / (spaceMode ? 2.2 : 1);
+        spawnMeteor(false);
+        meteorTimer = (2.4 + Math.random() * 4.5) / freq / (spaceMode ? 2.2 : 1);
       }
       meteors = meteors.filter(function (m) { return m.life < m.ttl; });
       meteors.forEach(function (m) {
@@ -1321,7 +1340,7 @@
       /* v12 idle sleep: untouched + settled + no meteors => stop rAF
          entirely. A timer wakes us for the next meteor; scroll wakes
          us instantly. Zero redraw cost while he just looks at it. */
-      if (!staticFrame && !showering && !burstStart && meteors.length === 0 && mouseSettled &&
+      if (!staticFrame && !fxStar.mode && meteors.length === 0 && mouseSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -1385,14 +1404,10 @@
         showStars = show;
         if (animate) start(); else { stop(); drawStatic(); }
       },
-      burst: function () { burstStart = performance.now(); },
-      endBurst: function () { burstStart = 0; showerUntil = 0; },
-      shower: function () {
-        showerUntil = performance.now() + 3000;
-        if (!running && showStars) { // temporary animation even in reduce-motion? respect it: brief static-safe burst only if motion allowed
-          if (!prefs.reduceMotion) { start(); setTimeout(function () { if (prefs.reduceMotion) stop(); }, 3200); }
-        }
-        for (var i = 0; i < 8; i++) spawnMeteor(true);
+      fxStarSet: function (mode, v, x, y) {
+        fxStar.mode = mode || ""; fxStar.v = v || 0;
+        if (x != null) { fxStar.x = x; fxStar.y = y; }
+        if (fxStar.mode && showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start();
       },
       quality: function () { return quality; },
       setLight: function (v) { if (isLight !== !!v) { isLight = !!v; buildLayers(); if (!running) drawStatic(); } },
@@ -1416,7 +1431,7 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, burst: !!burstStart, paused: paused,
+          idleStatic: true, fxStar: fxStar.mode, paused: paused,
           mouse: { fine: !!finePointer.matches,
                    target: { x: mouseTarget.x, y: mouseTarget.y },
                    offsets: mouseOffsets() }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
@@ -1431,8 +1446,18 @@
   })();
   window.NG7Sky = Sky;
 
-  /* ---------- logo: tap = LUXURY SHOW, long-press = space mode ---------- */
+  /* ---------- logo: tap = effect cycle, long-press = space mode ----------
+     v21 (Nabil): every tap does a DIFFERENT effect, in this order,
+     then repeats, with a 7s rest after each effect ends:
+     1 heartbeat  2 water flood 10s  3 galaxy 10s  4 melt
+     5 stars attract+explode  6 glass wave  7 droplet burst.
+     Topbar logo and hero logo share the cycle. Tap during an effect
+     ends it gracefully — except water (tap = droplet ripple) and
+     galaxy (tap = skip to the return). Direct motion, no overshoot;
+     one cheap overlay canvas + transform/opacity; reduce-motion =
+     fade only. */
   var logoBtn = document.getElementById("logoBtn");
+  var brandBtn = document.querySelector(".brand-glass");
   var pressTimer = null, longPressFired = false, suppressClick = false;
   function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
   logoBtn.addEventListener("pointerdown", function () {
@@ -1440,6 +1465,7 @@
     cancelPress();
     pressTimer = setTimeout(function () {
       longPressFired = true; suppressClick = true;
+      endLogoEffect(true);
       enterSpaceMode();
     }, 800);
   });
@@ -1447,35 +1473,296 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  var logoShowTimer = null;
-  function endLogoShow() {
-    if (!document.body.classList.contains("logo-show")) return;
-    document.body.classList.remove("logo-show");
-    if (logoShowTimer) { clearTimeout(logoShowTimer); logoShowTimer = null; }
-    Sky.endBurst();
+
+  var LOGO_FX = [
+    { id: "heartbeat", dur: 2400 },
+    { id: "water",     dur: 10000 },
+    { id: "galaxy",    dur: 10000 },
+    { id: "melt",      dur: 3000 },
+    { id: "attract",   dur: 3400 },
+    { id: "wave",      dur: 2600 },
+    { id: "droplet",   dur: 2800 }
+  ];
+  var LOGO_COOLDOWN = 7000;
+  var fxIndex = 0, fxActive = null, fxStart = 0, fxRaf = 0;
+  var fxCooldownUntil = 0, fxHandledAt = 0, fxRipples = [], fxParts = [];
+  var fxCanvas = document.createElement("canvas");
+  fxCanvas.className = "logo-fx";
+  fxCanvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(fxCanvas);
+  var fxCtx = fxCanvas.getContext("2d");
+  var galaxyPts = [];
+  for (var gi = 0; gi < 420; gi++) { /* spiral galaxy points, seeded once */
+    var arm = gi % 3, t = Math.pow(Math.random(), 0.7);
+    galaxyPts.push({ r: 0.06 + t * 0.94, a: arm * 2.094 + t * 3.4 + (Math.random() - .5) * .5,
+                     s: 0.6 + Math.random() * 1.7, o: 0.25 + Math.random() * 0.75 });
   }
-  function startLogoShow() {
-    /* ~3s choreography: rings expand/rotate, light sweep across the
-       letters, letters scale/glow pulse, star layers burst outward
-       then settle, meteor shower, slogan shimmer (CSS .logo-show). */
-    document.body.classList.remove("logo-show");
-    void document.body.offsetWidth;
-    document.body.classList.add("logo-show");
-    if (!prefs.reduceMotion) { Sky.burst(); Sky.shower(); }
-    blip("logo");
-    if (logoShowTimer) clearTimeout(logoShowTimer);
-    logoShowTimer = setTimeout(endLogoShow, prefs.reduceMotion ? 900 : 3000);
+  var PLANETS = [ /* solar system: orbit, size, speed, colour */
+    { o: .16, s: 3,   v: 1.6,  c: "#c8c2b4" }, { o: .24, s: 5,   v: 1.15, c: "#e3c9a0" },
+    { o: .33, s: 5.5, v: .85,  c: "#8fb8dd" }, { o: .42, s: 4,   v: .65,  c: "#d99a76" },
+    { o: .56, s: 11,  v: .38,  c: "#d8bd96" }, { o: .72, s: 9,   v: .27,  c: "#e0d2ac" },
+    { o: .86, s: 7,   v: .19,  c: "#a8c8d8" }, { o: .98, s: 6.5, v: .15,  c: "#8aa8d8" }
+  ];
+  function fxResize() {
+    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    fxCanvas.width = Math.round(innerWidth * dpr);
+    fxCanvas.height = Math.round(innerHeight * dpr);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener("resize", fxResize); fxResize();
+  function logoCenter(el) {
+    var r = (el || brandBtn || logoBtn).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+  }
+  function setLogoTransform(t, o) {
+    [brandBtn, logoBtn].forEach(function (el) {
+      if (!el) return;
+      el.style.transform = t || "";
+      el.style.opacity = o == null ? "" : o;
+    });
+  }
+  function easeIO(p) { return p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function seg(p, a, b) { return easeIO(clamp01((p - a) / (b - a))); }
+
+  function startLogoEffect() {
+    var fx = LOGO_FX[fxIndex % LOGO_FX.length];
+    fxIndex++;
+    fxActive = fx; fxStart = performance.now(); fxRipples = []; fxParts = [];
+    document.body.classList.add("fx-on", "fx-" + fx.id);
+    if (fx.id === "droplet") {
+      var c = logoCenter();
+      for (var i = 0; i < 90; i++) {
+        var a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 320;
+        fxParts.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+                       s: 1 + Math.random() * 2.6, o: .4 + Math.random() * .6 });
+      }
+    }
+    blip("fx-" + fx.id);
+    cancelAnimationFrame(fxRaf);
+    fxRaf = requestAnimationFrame(fxFrame);
+  }
+  function endLogoEffect(instant) {
+    if (!fxActive) return;
+    fxActive = null;
+    cancelAnimationFrame(fxRaf);
+    fxCtx.clearRect(0, 0, innerWidth, innerHeight);
+    document.body.classList.remove("fx-on", "fx-heartbeat", "fx-water",
+      "fx-galaxy", "fx-melt", "fx-attract", "fx-wave", "fx-droplet");
+    setLogoTransform("", null);
+    Sky.fxStarSet("", 0);
+    document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
+    fxCooldownUntil = performance.now() + LOGO_COOLDOWN; /* 7s rest */
+  }
+  function fxFrame(now) {
+    if (!fxActive) return;
+    var dur = prefs.reduceMotion ? 900 : fxActive.dur;
+    var p = clamp01((now - fxStart) / dur);
+    var W = innerWidth, H = innerHeight, c = logoCenter();
+    fxCtx.clearRect(0, 0, W, H);
+    if (prefs.reduceMotion) { /* fade only */
+      setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
+    } else if (fxActive.id === "heartbeat") {
+      var beat = Math.pow(Math.abs(Math.sin(p * Math.PI * 3)), 1.6) * (1 - p * .25);
+      setLogoTransform("scale(" + (1 + beat * 0.09) + ")", null);
+      Sky.fxStarSet("pulse", beat, c.x, c.y);
+      fxCtx.strokeStyle = "rgba(232,236,244," + (0.35 * beat) + ")";
+      fxCtx.lineWidth = 1.5;
+      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 34 + beat * 46, 0, 6.283); fxCtx.stroke();
+    } else if (fxActive.id === "water") {
+      /* flood: water spreads from logo (0-18%), everything floats,
+         tap = ripple, logo sucks it back at the end (86-100%) */
+      var flood = seg(p, 0, .18) * (1 - seg(p, .86, 1));
+      var R = Math.hypot(W, H) * flood;
+      var grad = fxCtx.createRadialGradient(c.x, c.y, 0, c.x, c.y, Math.max(R, 1));
+      grad.addColorStop(0, "rgba(140,190,225,.20)");
+      grad.addColorStop(.7, "rgba(90,150,205,.16)");
+      grad.addColorStop(1, "rgba(70,130,190,.05)");
+      fxCtx.fillStyle = grad;
+      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, R, 0, 6.283); fxCtx.fill();
+      /* moving surface waves + bubbles, cheap sine strokes */
+      fxCtx.save();
+      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, R, 0, 6.283); fxCtx.clip();
+      fxCtx.strokeStyle = "rgba(200,230,250,.16)"; fxCtx.lineWidth = 1.2;
+      for (var wy = 0; wy < 7; wy++) {
+        fxCtx.beginPath();
+        for (var wx = 0; wx <= W; wx += 26) {
+          var yy = (H / 7) * wy + Math.sin(wx * .018 + now * .0016 + wy * 1.7) * 7;
+          if (wx === 0) fxCtx.moveTo(wx, yy); else fxCtx.lineTo(wx, yy);
+        }
+        fxCtx.stroke();
+      }
+      fxCtx.fillStyle = "rgba(220,242,255,.35)";
+      for (var bi = 0; bi < 26; bi++) {
+        var bx = (bi * 173.3) % W;
+        var by = H - ((now * .03 * (1 + (bi % 5) * .22) + bi * 97) % (H + 30));
+        fxCtx.beginPath(); fxCtx.arc(bx, by, 1.4 + (bi % 4), 0, 6.283); fxCtx.fill();
+      }
+      fxCtx.restore();
+      fxRipples = fxRipples.filter(function (r) { return now - r.t < 1400; });
+      fxRipples.forEach(function (r) {
+        var rp = (now - r.t) / 1400;
+        [0, .18, .36].forEach(function (off) {
+          var q = clamp01(rp - off); if (!q) return;
+          fxCtx.strokeStyle = "rgba(215,240,255," + (0.55 * (1 - q)) + ")";
+          fxCtx.lineWidth = 1.6;
+          fxCtx.beginPath();
+          fxCtx.ellipse(r.x, r.y, 12 + q * 150, (12 + q * 150) * .42, 0, 0, 6.283);
+          fxCtx.stroke();
+        });
+      });
+      var suck = seg(p, .86, 1);
+      setLogoTransform("scale(" + (1 + flood * .06 - suck * .1) + ")", null);
+    } else if (fxActive.id === "galaxy") {
+      /* site fades (CSS), canvas galaxy + solar system, camera
+         slowly rotates; return fade in the last 14% */
+      var fadeIn = seg(p, 0, .14), fadeOut = 1 - seg(p, .86, 1);
+      var alpha = Math.min(fadeIn, fadeOut);
+      var cx = W / 2, cy = H / 2, base = Math.min(W, H);
+      var cam = p * 0.55; /* camera rotation over the scene */
+      fxCtx.fillStyle = "rgba(0,0,0," + (0.92 * alpha) + ")";
+      fxCtx.fillRect(0, 0, W, H);
+      fxCtx.save();
+      fxCtx.translate(cx, cy); fxCtx.rotate(cam * .35);
+      fxCtx.scale(1, .62); /* tilted galactic disc */
+      galaxyPts.forEach(function (g) {
+        var a = g.a + now * .00004 * (1.6 - g.r);
+        var rr = g.r * base * .78;
+        fxCtx.globalAlpha = alpha * g.o * (1 - g.r * .55);
+        fxCtx.fillStyle = g.r < .25 ? "#f2e7c8" : "#dfe7f2";
+        fxCtx.beginPath();
+        fxCtx.arc(Math.cos(a) * rr, Math.sin(a) * rr, g.s, 0, 6.283);
+        fxCtx.fill();
+      });
+      fxCtx.restore();
+      /* solar system in front, orbiting, camera counter-rotates */
+      fxCtx.save();
+      fxCtx.translate(cx, cy); fxCtx.rotate(-cam * .18); fxCtx.scale(1, .8);
+      var sunR = base * .045;
+      var sg = fxCtx.createRadialGradient(0, 0, 0, 0, 0, sunR * 3.2);
+      sg.addColorStop(0, "rgba(255,236,190," + alpha + ")");
+      sg.addColorStop(.35, "rgba(245,200,120," + (0.55 * alpha) + ")");
+      sg.addColorStop(1, "rgba(245,180,90,0)");
+      fxCtx.globalAlpha = 1; fxCtx.fillStyle = sg;
+      fxCtx.beginPath(); fxCtx.arc(0, 0, sunR * 3.2, 0, 6.283); fxCtx.fill();
+      PLANETS.forEach(function (pl, i) {
+        var or = pl.o * base * .46;
+        fxCtx.strokeStyle = "rgba(200,212,230," + (0.16 * alpha) + ")";
+        fxCtx.lineWidth = 1;
+        fxCtx.beginPath(); fxCtx.arc(0, 0, or, 0, 6.283); fxCtx.stroke();
+        var pa = now * .00022 * pl.v + i * 2.4;
+        fxCtx.globalAlpha = alpha; fxCtx.fillStyle = pl.c;
+        fxCtx.beginPath();
+        fxCtx.arc(Math.cos(pa) * or, Math.sin(pa) * or, pl.s * (base / 700 + .55), 0, 6.283);
+        fxCtx.fill();
+        if (i === 5) { /* Saturn ring */
+          fxCtx.strokeStyle = "rgba(224,210,172," + (0.7 * alpha) + ")";
+          fxCtx.beginPath();
+          fxCtx.ellipse(Math.cos(pa) * or, Math.sin(pa) * or,
+                        pl.s * 1.9, pl.s * .55, -.4, 0, 6.283);
+          fxCtx.stroke();
+        }
+      });
+      fxCtx.restore();
+      fxCtx.globalAlpha = 1;
+    } else if (fxActive.id === "melt") {
+      var melt = seg(p, 0, .45) * (1 - seg(p, .62, 1));
+      setLogoTransform("translateY(" + melt * 26 + "px) scale(" +
+        (1 - melt * .12) + "," + (1 + melt * .55) + ")", 1 - melt * .35);
+      fxCtx.fillStyle = "rgba(190,225,250,.75)";
+      for (var di = 0; di < 14; di++) {
+        var dp = clamp01(p * 1.6 - di * .045);
+        if (!dp || dp >= 1) continue;
+        var dx = c.x + (di - 6.5) * (c.w / 15);
+        var dy = c.y + 14 + dp * dp * (120 + (di % 4) * 46);
+        fxCtx.beginPath();
+        fxCtx.ellipse(dx, dy, 2.6, 4.6, 0, 0, 6.283); fxCtx.fill();
+      }
+    } else if (fxActive.id === "attract") {
+      if (p < .52) Sky.fxStarSet("attract", seg(p, 0, .52), c.x, c.y);
+      else Sky.fxStarSet("explode", seg(p, .52, .8) * (1 - seg(p, .8, 1)), c.x, c.y);
+      var glow = seg(p, 0, .52) * (1 - seg(p, .55, 1));
+      setLogoTransform("scale(" + (1 + glow * .14) + ")", null);
+      var gg = fxCtx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 90 + glow * 130);
+      gg.addColorStop(0, "rgba(240,246,255," + (0.5 * glow) + ")");
+      gg.addColorStop(1, "rgba(240,246,255,0)");
+      fxCtx.fillStyle = gg;
+      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 90 + glow * 130, 0, 6.283); fxCtx.fill();
+    } else if (fxActive.id === "wave") {
+      var wr = seg(p, 0, .85) * Math.hypot(W, H);
+      [0, 46, 92].forEach(function (off, i) {
+        if (wr - off <= 0) return;
+        fxCtx.strokeStyle = "rgba(205,232,250," + (0.5 - i * .14) * (1 - p) + ")";
+        fxCtx.lineWidth = 2 - i * .4;
+        fxCtx.beginPath(); fxCtx.arc(c.x, c.y, wr - off, 0, 6.283); fxCtx.stroke();
+      });
+      document.querySelectorAll(".card").forEach(function (card) {
+        var r = card.getBoundingClientRect();
+        var d = Math.hypot(r.left + r.width / 2 - c.x, r.top + r.height / 2 - c.y);
+        var hit = Math.max(0, 1 - Math.abs(d - wr) / 130);
+        card.style.transform = hit ? "scale(" + (1 + hit * .035) + ") translateY(" +
+          (-hit * 5) + "px)" : "";
+      });
+      setLogoTransform("scale(" + (1 + Math.sin(p * Math.PI) * .07) + ")", null);
+    } else if (fxActive.id === "droplet") {
+      var swell = seg(p, 0, .55), burst = seg(p, .55, .62);
+      if (p < .58) {
+        setLogoTransform("scale(" + (1 - swell * .55) + "," + (1 + swell * .3) + ")",
+                         1 - swell * .55);
+        fxCtx.fillStyle = "rgba(170,215,245," + (0.25 + swell * .5) + ")";
+        fxCtx.beginPath();
+        fxCtx.ellipse(c.x, c.y, 16 + swell * 30, 22 + swell * 42, 0, 0, 6.283);
+        fxCtx.fill();
+        fxCtx.fillStyle = "rgba(255,255,255,.75)";
+        fxCtx.beginPath();
+        fxCtx.ellipse(c.x - 8 - swell * 10, c.y - 12 - swell * 16, 4, 7, -.5, 0, 6.283);
+        fxCtx.fill();
+      } else {
+        setLogoTransform("scale(.6)", seg(p, .8, 1));
+        var bp = seg(p, .58, 1);
+        fxParts.forEach(function (pt) {
+          var px = pt.x + pt.vx * bp * .9, py = pt.y + pt.vy * bp * .9 + bp * bp * 90;
+          fxCtx.globalAlpha = pt.o * (1 - bp);
+          fxCtx.fillStyle = "#eef3fa";
+          fxCtx.beginPath(); fxCtx.arc(px, py, pt.s * (1 - bp * .5), 0, 6.283); fxCtx.fill();
+        });
+        fxCtx.globalAlpha = 1;
+      }
+    }
+    if (p >= 1) { endLogoEffect(); return; }
+    fxRaf = requestAnimationFrame(fxFrame);
+  }
+  function logoTap() {
+    if (fxActive) return; /* pointerdown already handled the tap */
+    if (performance.now() - fxHandledAt < 500) return; /* tap just ended it */
+    if (performance.now() < fxCooldownUntil) { /* 7s rest: tiny press only */
+      blip("click");
+      setLogoTransform("scale(.96)", null);
+      setTimeout(function () { if (!fxActive) setLogoTransform("", null); }, 160);
+      return;
+    }
+    startLogoEffect();
   }
   logoBtn.addEventListener("click", function () {
-    if (suppressClick) { suppressClick = false; return; } // long-press already acted
-    if (document.body.classList.contains("logo-show")) endLogoShow();
-    else startLogoShow();
+    if (suppressClick) { suppressClick = false; return; }
+    logoTap();
   });
-  /* any tap during the show ends it gracefully */
+  if (brandBtn) brandBtn.addEventListener("click", function (e) {
+    e.preventDefault(); /* logo tap = effect, not scroll-to-top */
+    logoTap();
+  });
+  /* tap during an effect */
   document.addEventListener("pointerdown", function (e) {
-    if (!document.body.classList.contains("logo-show")) return;
-    if (e.target && e.target.closest && e.target.closest("#logoBtn")) return;
-    endLogoShow();
+    if (!fxActive) return;
+    fxHandledAt = performance.now();
+    if (fxActive.id === "water") { /* droplet ripple where he taps */
+      fxRipples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+      blip("click");
+    } else if (fxActive.id === "galaxy") { /* skip to the return */
+      var dur = prefs.reduceMotion ? 900 : fxActive.dur;
+      fxStart = Math.min(fxStart, performance.now() - dur * .86);
+      blip("close");
+    } else endLogoEffect(); /* graceful end, then 7s rest */
   }, true);
 
   /* ---------- hidden space mode (fullscreen immersive sky) ---------- */
@@ -1907,8 +2194,16 @@
     window.NG7.closeCard = closeCard;
     window.NG7.isCardExpanded = function () { return !!expandedCard; };
     window.NG7.expandMs = EXPAND_MS;
-    window.NG7.isLogoShow = function () { return document.body.classList.contains("logo-show"); };
-    window.NG7.startLogoShow = startLogoShow; window.NG7.endLogoShow = endLogoShow;
+    window.NG7.logoFx = function () {
+      return { order: LOGO_FX.map(function (f) { return f.id; }),
+               durations: LOGO_FX.map(function (f) { return f.dur; }),
+               next: LOGO_FX[fxIndex % LOGO_FX.length].id,
+               active: fxActive ? fxActive.id : null,
+               cooldownMs: LOGO_COOLDOWN,
+               cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - performance.now())) };
+    };
+    window.NG7.logoTap = logoTap;
+    window.NG7.endLogoEffect = endLogoEffect;
   }
 
   render();
