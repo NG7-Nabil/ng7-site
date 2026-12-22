@@ -856,12 +856,26 @@
        sooner, so the whole sky glides and settles late like a real
        world behind the glass), size, alpha and idle drift. */
     var LAYERS = [
-      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 0,  weight: 0.34 },
-      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 0,  weight: 0.27 },
-      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 0,  weight: 0.19 },
-      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 0,  weight: 0.12 },
-      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 0, weight: 0.08 }
+      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 0,  weight: 0.34, mouse: 4 },
+      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 0,  weight: 0.27, mouse: 8 },
+      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 0,  weight: 0.19, mouse: 14 },
+      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 0,  weight: 0.12, mouse: 22 },
+      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 0, weight: 0.08, mouse: 34 }
     ];
+    /* v15: PC mouse-follow stars — fine-pointer (mouse) devices only.
+       Each depth layer leans toward the mouse by its own amount
+       (far 4px .. near 34px), smoothed with per-layer inertia so it
+       glides and settles late, then stays perfectly still. Touch /
+       no-hover devices never get this: sky stays static, meteors only. */
+    var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+    var mouseTarget = { x: 0, y: 0 };            /* normalized -1..1 */
+    var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
+    function mouseOffsets() {
+      return LAYERS.map(function (L, i) {
+        return { x: mouseSmooth[i].x * L.mouse * parAmt,
+                 y: mouseSmooth[i].y * L.mouse * parAmt };
+      });
+    }
     /* Realistic star sprites: a bright round core dissolving through a
        soft radial halo. Pre-rendered once per colour temperature and
        drawn scaled, so hundreds of glowing stars stay cheap. */
@@ -963,16 +977,18 @@
     function buildLayers() {
       layerCanvases = LAYERS.map(function () {
         var c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(W * curDpr));
-        c.height = Math.max(1, Math.round((H + 8) * curDpr));
+        /* +80px margin each axis so mouse-follow offsets (max 34px)
+           never expose an edge; stars are drawn shifted by +40. */
+        c.width = Math.max(1, Math.round((W + 80) * curDpr));
+        c.height = Math.max(1, Math.round((H + 88) * curDpr));
         return c;
       });
       var bright = (CONFIG.appearance.starBrightness || 1);
       stars.forEach(function (s) {
         var g = layerCanvases[s.layer].getContext("2d");
         g.setTransform(curDpr, 0, 0, curDpr, 0, 0);
-        var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4;
-        var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4;
+        var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4 + 40;
+        var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4 + 40;
         var size = s.r * (s.hero ? 13 : 7.5);
         g.globalAlpha = Math.min(1, s.a * bright) * (isLight ? 0.5 : 1);
         g.drawImage(isLight ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
@@ -1023,6 +1039,20 @@
         if (staticFrame) smoothScroll[li] = target;
         else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
       }
+      /* mouse inertia: far layers trail, near layers catch up sooner */
+      var mouseSettled = true;
+      for (var mi = 0; mi < LAYERS.length; mi++) {
+        if (staticFrame) { mouseSmooth[mi].x = mouseTarget.x; mouseSmooth[mi].y = mouseTarget.y; }
+        else {
+          var mk = 1 - Math.exp(-dt / (LAYERS[mi].tau * 0.9));
+          mouseSmooth[mi].x += (mouseTarget.x - mouseSmooth[mi].x) * mk;
+          mouseSmooth[mi].y += (mouseTarget.y - mouseSmooth[mi].y) * mk;
+        }
+        if (Math.abs(mouseTarget.x - mouseSmooth[mi].x) <= 0.002) mouseSmooth[mi].x = mouseTarget.x;
+        if (Math.abs(mouseTarget.y - mouseSmooth[mi].y) <= 0.002) mouseSmooth[mi].y = mouseTarget.y;
+        if (mouseSmooth[mi].x !== mouseTarget.x || mouseSmooth[mi].y !== mouseTarget.y) mouseSettled = false;
+      }
+      var mOff = mouseOffsets();
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
 
@@ -1041,16 +1071,17 @@
           /* fast path: 5 pre-rendered layers, tiled vertically */
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
-            sctx.drawImage(layerCanvases[li2], 0, off - (H + 8) - 4, W, H + 8);
-            sctx.drawImage(layerCanvases[li2], 0, off - 4, W, H + 8);
+            var dx = mOff[li2].x - 40, dy = mOff[li2].y - 40;
+            sctx.drawImage(layerCanvases[li2], dx, off - (H + 8) - 4 + dy, W + 80, H + 88);
+            sctx.drawImage(layerCanvases[li2], dx, off - 4 + dy, W + 80, H + 88);
           }
         } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
           /* STILL when untouched: position depends ONLY on smoothed
              scroll (depth parallax + inertia) and the logo-show burst.
-             No idle drift, no twinkle, no pointer parallax. */
-          var x = wrap(s.x, W + 8) - 4;
-          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt, H + 8) - 4;
+             No idle drift, no twinkle; PC mouse-follow only (v15). */
+          var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4;
+          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4;
           if (burst) {
             var bx = x - W / 2, by = y - H / 2, bd = Math.hypot(bx, by) || 1;
             x += bx / bd * burst * (0.25 + depth);
@@ -1099,7 +1130,7 @@
       /* v12 idle sleep: untouched + settled + no meteors => stop rAF
          entirely. A timer wakes us for the next meteor; scroll wakes
          us instantly. Zero redraw cost while he just looks at it. */
-      if (!staticFrame && !showering && !burstStart && meteors.length === 0 &&
+      if (!staticFrame && !showering && !burstStart && meteors.length === 0 && mouseSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -1121,6 +1152,22 @@
       if (sleeping && showStars && prefs.stars && !prefs.reduceMotion) start();
     }
     window.addEventListener("scroll", wakeOnScroll, { passive: true });
+    /* v15: mouse-follow, fine-pointer only. Moving the mouse sets the
+       target and wakes the sky; once settled it sleeps again and the
+       stars stay exactly where they settled (no drift back). */
+    window.addEventListener("pointermove", function (e) {
+      if (!finePointer.matches || prefs.reduceMotion || !prefs.stars || !showStars) return;
+      if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      mouseTarget.x = Math.max(-1, Math.min(1, (e.clientX / Math.max(W, 1)) * 2 - 1));
+      mouseTarget.y = Math.max(-1, Math.min(1, (e.clientY / Math.max(H, 1)) * 2 - 1));
+      if (!running && !document.hidden) start();
+    }, { passive: true });
+    if (finePointer.addEventListener) finePointer.addEventListener("change", function () {
+      if (!finePointer.matches) { /* became touch: recenter once, then static */
+        mouseTarget.x = 0; mouseTarget.y = 0;
+        if (!running && showStars && prefs.stars && !prefs.reduceMotion) start();
+      }
+    });
     document.addEventListener("scroll", wakeOnScroll, { passive: true, capture: true });
     function drawStatic() { // one frame for reduce-motion / stars-on-but-still
       if (running) return; /* never cancel the live idle loop (v10 bug fix) */
@@ -1171,7 +1218,10 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, burst: !!burstStart, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
+          idleStatic: true, burst: !!burstStart,
+          mouse: { fine: !!finePointer.matches,
+                   target: { x: mouseTarget.x, y: mouseTarget.y },
+                   offsets: mouseOffsets() }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
           samplePositions: stars.slice(0, 12).map(function (st) {
             return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];

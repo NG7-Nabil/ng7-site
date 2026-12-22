@@ -225,3 +225,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v14 (EN)
 - Desktop polish: 1920px glass letters with smoothed alpha edges, 1100px content cap, 2-column cards, transparent glass dock pill (no white blob), labels above pill. SW ng7-v17.
+
+## v15
+- في البيسي: خلفية النجوم تتبع الماوس — كل طبقة عمق تتحرك بمقدار مختلف (البعيدة قليل، القريبة أكثر) بانزلاق ناعم وتتوقف ثابتة. الهاتف/اللمس بدون أي تغيير: سماء ثابتة وشهب بس. SW ng7-v18.
+
+## v15 (EN)
+- PC mouse-follow stars: fine-pointer only, each depth layer leans toward the mouse by a different amount (far 4px .. near 34px) with smooth inertia, then settles perfectly still. Touch/no-hover unchanged: static sky, meteors only. SW ng7-v18.
