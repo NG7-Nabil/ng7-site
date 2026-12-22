@@ -140,9 +140,7 @@ body.screensaver-on header.topbar,body.screensaver-on main,body.screensaver-on f
 #screensaver{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:22px;opacity:0;pointer-events:none;transition:opacity 1.1s ease}
 body.screensaver-on #screensaver{opacity:1;pointer-events:auto}
 .ss-clock{text-align:center;padding:44px 54px;border-radius:44px;overflow:hidden}
-.ss-time{font-size:clamp(64px,16vw,132px);font-weight:800;line-height:1;letter-spacing:.02em;font-variant-numeric:tabular-nums;position:relative;background:linear-gradient(180deg,#fff,#c9ccd4 55%,#7d8089);-webkit-background-clip:text;background-clip:text;color:transparent}
-html[data-theme="light"] .ss-time{background:linear-gradient(180deg,#3a3d45,#101113 60%,#555963);-webkit-background-clip:text;background-clip:text}
-.ss-date{margin-top:10px;color:var(--muted);font-size:clamp(15px,2.6vw,20px);font-weight:600;position:relative}
+html[data-theme="light"] .ss-date{margin-top:10px;color:var(--muted);font-size:clamp(15px,2.6vw,20px);font-weight:600;position:relative}
 .ss-mark{margin-top:26px;position:relative}
 #spaceHint{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));inset-inline:0;z-index:71;display:flex;justify-content:center;opacity:0;pointer-events:none;transition:opacity .8s ease .4s}
 #spaceHint span{padding:10px 20px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -535,3 +533,34 @@ footer .brand{letter-spacing:.22em}
 .topbar nav a{letter-spacing:.06em;font-size:13px;font-weight:600}
 .lang-pill button{letter-spacing:.05em}
 @media(max-width:640px){.section{padding-block:76px 28px}.section-head{margin-bottom:40px;padding-top:22px}}
+
+/* v37 cards 3D: direct follow, no rebound; specular tracks finger */
+.card.liquid-on{transition:box-shadow .35s var(--lux),opacity .25s ease;will-change:transform}
+.card.liquid-on::after{opacity:1;background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.20),rgba(255,255,255,.05) 42%,transparent 66%),linear-gradient(105deg,transparent 38%,rgba(255,255,255,.10) 50%,transparent 62%)}
+.card.liquid-on>.liquid-glow{background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.22),rgba(255,255,255,.05) 45%,transparent 68%)}
+/* v37 analog luxury space clock: hands, fine marks, no numerals */
+.ss-clock{position:relative;width:min(88vw,460px);padding:52px 34px 38px;border-radius:50% 50% 46px 46px/38% 38% 46px 46px}
+.ss-face{position:relative;width:min(72vw,330px);aspect-ratio:1;margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 42%,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(0,0,0,.35));border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 0 60px rgba(255,255,255,.05),0 30px 80px rgba(0,0,0,.65),0 0 70px rgba(215,220,230,.10)}
+.ss-face::before{content:"";position:absolute;inset:7%;border-radius:50%;border:1px solid rgba(255,255,255,.10)}
+.ss-face::after{content:"";position:absolute;inset:16%;border-radius:50%;border:1px dashed rgba(255,255,255,.07)}
+.ss-tick{position:absolute;left:50%;top:50%;width:1px;height:50%;transform-origin:50% 0;pointer-events:none}
+.ss-tick::before{content:"";position:absolute;left:-.5px;bottom:3%;width:1px;height:9px;background:rgba(255,255,255,.34);border-radius:2px}
+.ss-tick-hour::before{left:-1px;width:2px;height:18px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));box-shadow:0 0 8px rgba(255,255,255,.45)}
+.ss-hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:99px;pointer-events:none}
+.ss-hour{width:5px;height:26%;margin-left:-2.5px;background:linear-gradient(180deg,#fff,#aeb4c0);box-shadow:0 0 14px rgba(255,255,255,.35)}
+.ss-minute{width:3px;height:38%;margin-left:-1.5px;background:linear-gradient(180deg,#fff,#c7ccd6);box-shadow:0 0 12px rgba(255,255,255,.30)}
+.ss-second{width:1px;height:43%;margin-left:-.5px;background:rgba(255,255,255,.75);box-shadow:0 0 8px rgba(255,255,255,.5)}
+.ss-second::after{content:"";position:absolute;left:50%;bottom:-16%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa1ae 70%);box-shadow:0 0 10px rgba(255,255,255,.55)}
+.ss-center{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8f96a3 75%);box-shadow:0 0 16px rgba(255,255,255,.6),inset 0 0 3px rgba(0,0,0,.35);z-index:2}
+.ss-orbit{position:absolute;left:50%;top:44%;width:min(94vw,430px);aspect-ratio:1;margin-left:calc(min(94vw,430px)/-2);transform:translateY(-50%) rotateX(68deg);border:1px solid rgba(255,255,255,.16);border-radius:50%;pointer-events:none;animation:ssOrbit 26s linear infinite}
+.ss-planet{position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#a7adba 65%,#565c68);box-shadow:0 0 16px rgba(255,255,255,.65)}
+@keyframes ssOrbit{from{transform:translateY(-50%) rotateX(68deg) rotateZ(0)}to{transform:translateY(-50%) rotateX(68deg) rotateZ(360deg)}}
+.ss-date{margin-top:26px;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(12px,2.4vw,15px)}
+.ss-mark{width:min(170px,44vw);margin-top:16px;opacity:.85}
+html.reduce-motion .ss-orbit{animation:none}
+@media(prefers-reduced-motion:reduce){.ss-orbit{animation:none}}
+/* v37 clock liquid glass: transparent disc, shiny rim, reflection, stars through */
+.ss-clock{background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 48%,rgba(0,0,0,.10))!important;border:1px solid rgba(255,255,255,.26);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.16),inset 1px 0 0 rgba(255,255,255,.34),inset -1px 0 0 rgba(255,255,255,.14),inset 0 0 54px rgba(255,255,255,.045),0 34px 90px rgba(0,0,0,.55)}
+.ss-clock::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.13),transparent 22%),linear-gradient(115deg,rgba(255,255,255,.08),transparent 42%),radial-gradient(70% 42% at 50% -6%,rgba(255,255,255,.12),transparent 62%)}
+.ss-face{background:radial-gradient(circle at 50% 38%,rgba(255,255,255,.055),rgba(255,255,255,.008) 58%,rgba(0,0,0,.14));border-color:rgba(255,255,255,.34);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.18),inset 1px 0 0 rgba(255,255,255,.36),inset -1px 0 0 rgba(255,255,255,.15),inset 0 0 64px rgba(255,255,255,.04),0 26px 70px rgba(0,0,0,.5),0 0 64px rgba(215,220,230,.10)}
+.ss-face .ss-glass-shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 28%,transparent 46%),radial-gradient(55% 30% at 50% 0%,rgba(255,255,255,.14),transparent 70%);z-index:1}

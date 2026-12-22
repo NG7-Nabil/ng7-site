@@ -561,7 +561,17 @@
     }, true);
     function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
     var SEL = ".card,.dock,.brand-glass";
-    var tracked = new Map(), glowRaf = 0;
+    var tracked = new Map(), glowRaf = 0, scrolling = false, scrollEnd = null;
+    addEventListener("scroll", function () {
+      scrolling = true;
+      document.querySelectorAll(".card.liquid-on").forEach(release);
+      clearTimeout(scrollEnd);
+      scrollEnd = setTimeout(function () { scrolling = false; }, 140);
+    }, { passive: true });
+    function detailOpen() {
+      var m = document.getElementById("modalBack");
+      return !!(m && m.classList.contains("open"));
+    }
     function ensureGlow(el) {
       if (el.classList.contains("dock") || el.classList.contains("modal")) return;
       if (!el.querySelector(":scope > .liquid-glow")) {
@@ -578,9 +588,9 @@
         st.y += (st.ty - st.y) * 0.18;
         el.style.setProperty("--mx", (st.x * 100) + "%");
         el.style.setProperty("--my", (st.y * 100) + "%");
-        if (el.classList.contains("card") && (st.held || st.hover)) {
-          el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - st.y) * 6) +
-            "deg) rotateY(" + ((st.x - 0.5) * 8) + "deg) translateY(-3px) scale(1.012)";
+        if (el.classList.contains("card") && (st.held || st.hover) && !scrolling && !detailOpen()) {
+          el.style.transform = "perspective(1000px) rotateX(" + ((0.5 - st.y) * 7) +
+            "deg) rotateY(" + ((st.x - 0.5) * 9) + "deg) translateY(-4px) scale(1.014)";
         }
         if (Math.abs(st.tx - st.x) > 0.001 || Math.abs(st.ty - st.y) > 0.001) active = true;
       });
@@ -622,13 +632,14 @@
       return e.target && e.target.closest ? e.target.closest(SEL) : null;
     }
     document.addEventListener("pointermove", function (e) {
-      if (reduced()) return;
+      if (reduced() || scrolling) return;
       var el = surfaceOf(e);
-      if (el) track(el, e, e.buttons > 0);
+      if (el && !(el.classList.contains("card") && detailOpen())) track(el, e, e.buttons > 0);
     }, { passive: true });
     document.addEventListener("pointerdown", function (e) {
-      if (reduced()) return;
+      if (reduced() || scrolling) return;
       var el = surfaceOf(e);
+      if (el && el.classList.contains("card") && detailOpen()) return;
       if (el) { track(el, e, true); ripple(el, e); }
     }, { passive: true });
     ["pointerup", "pointercancel"].forEach(function (ev) {
@@ -978,10 +989,13 @@
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     var mouseTarget = { x: 0, y: 0 };
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
+    /* space-mode tilt (deviceorientation / drag): depth offsets only in space */
+    var tiltTarget = { x: 0, y: 0 };
+    var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
-        return { x: mouseSmooth[i].x * L.mouse * parAmt,
-                 y: mouseSmooth[i].y * L.mouse * parAmt };
+        return { x: (mouseSmooth[i].x + tiltSmooth[i].x * 1.7) * L.mouse * parAmt,
+                 y: (mouseSmooth[i].y + tiltSmooth[i].y * 1.7) * L.mouse * parAmt };
       });
     }
     function makeStarSprite(rgb) {
@@ -1135,6 +1149,12 @@
         if (Math.abs(mouseTarget.x - mouseSmooth[mi].x) <= 0.002) mouseSmooth[mi].x = mouseTarget.x;
         if (Math.abs(mouseTarget.y - mouseSmooth[mi].y) <= 0.002) mouseSmooth[mi].y = mouseTarget.y;
         if (mouseSmooth[mi].x !== mouseTarget.x || mouseSmooth[mi].y !== mouseTarget.y) mouseSettled = false;
+        var tk = 1 - Math.exp(-dt / (LAYERS[mi].tau * 1.1));
+        tiltSmooth[mi].x += (tiltTarget.x - tiltSmooth[mi].x) * tk;
+        tiltSmooth[mi].y += (tiltTarget.y - tiltSmooth[mi].y) * tk;
+        if (Math.abs(tiltTarget.x - tiltSmooth[mi].x) <= 0.002) tiltSmooth[mi].x = tiltTarget.x;
+        if (Math.abs(tiltTarget.y - tiltSmooth[mi].y) <= 0.002) tiltSmooth[mi].y = tiltTarget.y;
+        if (tiltSmooth[mi].x !== tiltTarget.x || tiltSmooth[mi].y !== tiltTarget.y) mouseSettled = false;
       }
       var mOff = mouseOffsets();
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
@@ -1263,6 +1283,11 @@
         else if (showStars) start();
       },
       isSpaceMode: function () { return spaceMode; },
+      setTilt: function (x, y) {
+        tiltTarget.x = Math.max(-1, Math.min(1, x || 0));
+        tiltTarget.y = Math.max(-1, Math.min(1, y || 0));
+        if (!running && !paused && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion) start();
+      },
       debugState: function () {
         return {
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
@@ -1276,7 +1301,7 @@
             return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];
           }),
-          starCount: stars.length, spaceMode: spaceMode,
+          starCount: stars.length, spaceMode: spaceMode, tilt: { x: tiltTarget.x, y: tiltTarget.y },
           starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
         };
       }
@@ -1294,7 +1319,7 @@
       longPressFired = true; suppressClick = true;
       endLogoEffect(true);
       enterSpaceMode();
-    }, 800);
+    }, 1000);
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
     logoBtn.addEventListener(ev, cancelPress);
@@ -1784,11 +1809,23 @@
     blip("close");
   }, true);
   var spaceActive = false;
+  var tiltBase = null, spaceDrag = null, spaceDragged = false;
+  function onDeviceTilt(e) {
+    if (!spaceActive || e.gamma == null || e.beta == null) return;
+    if (!tiltBase) tiltBase = { gamma: e.gamma, beta: e.beta };
+    Sky.setTilt((e.gamma - tiltBase.gamma) / 28, (e.beta - tiltBase.beta) / 28);
+  }
   function enterSpaceMode() {
     if (spaceActive) return;
     spaceActive = true;
     document.body.classList.add("space-mode");
     Sky.setSpaceMode(true);
+    tiltBase = null; Sky.setTilt(0, 0);
+    try {
+      if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission)
+        DeviceOrientationEvent.requestPermission().catch(function () {   });
+    } catch (e) {   }
+    addEventListener("deviceorientation", onDeviceTilt);
     blip("open");
     try {
       var el = document.documentElement;
@@ -1802,6 +1839,8 @@
     if (!spaceActive) return;
     spaceActive = false;
     document.body.classList.remove("space-mode");
+    removeEventListener("deviceorientation", onDeviceTilt);
+    tiltBase = null; spaceDrag = null; Sky.setTilt(0, 0);
     Sky.setSpaceMode(false);
     applyPrefs();
     blip("close");
@@ -1810,7 +1849,17 @@
     } catch (e) {   }
   }
   document.getElementById("spaceHint").addEventListener("click", exitSpaceMode);
+  document.addEventListener("pointerdown", function (e) {
+    if (spaceActive) { spaceDrag = { x: e.clientX, y: e.clientY }; spaceDragged = false; }
+  }, { passive: true });
+  document.addEventListener("pointermove", function (e) {
+    if (!spaceActive || !spaceDrag || !(e.buttons > 0)) return;
+    var dx = e.clientX - spaceDrag.x, dy = e.clientY - spaceDrag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 14) spaceDragged = true;
+    if (spaceDragged) Sky.setTilt(dx / Math.max(innerWidth, 1) * 2.4, dy / Math.max(innerHeight, 1) * 2.4);
+  }, { passive: true });
   document.addEventListener("click", function (e) {
+    if (spaceDragged) { spaceDragged = false; spaceDrag = null; return; }
     if (spaceActive && e.target && e.target.id !== "logoBtn" &&
         !(e.target.closest && e.target.closest("#logoBtn"))) exitSpaceMode();
   }, true);
@@ -1818,32 +1867,40 @@
     if (!document.fullscreenElement && spaceActive) exitSpaceMode();
   });
   var ssEl = document.getElementById("screensaver");
-  var ssTime = document.getElementById("ssTime");
   var ssDate = document.getElementById("ssDate");
+  var ssFace = document.getElementById("ssFace");
+  var ssHour = document.getElementById("ssHour");
+  var ssMinute = document.getElementById("ssMinute");
+  var ssSecond = document.getElementById("ssSecond");
+  /* analog face: 60 fine ticks, 12 longer hour marks, no numerals */
+  if (ssFace) for (var ti = 0; ti < 60; ti++) {
+    var tick = document.createElement("i");
+    tick.className = "ss-tick" + (ti % 5 === 0 ? " ss-tick-hour" : "");
+    tick.style.transform = "rotate(" + (ti * 6) + "deg)";
+    ssFace.appendChild(tick);
+  }
   var idleTimer = null, clockTimer = null, ssActive = false;
   var inPreview = false;
   try { inPreview = window.self !== window.top; } catch (e) { inPreview = true; }
-  function ssDelayMs() {
-    var s = Number(CONFIG.appearance.screensaverDelay);
-    if (!isFinite(s) || s < 5) s = 60;
-    return s * 1000;
-  }
+  function ssDelayMs() { return 30000; } /* exactly 30s without touch */
   function updateClock() {
     var now = new Date();
+    var sec = now.getSeconds() + now.getMilliseconds() / 1000;
+    var min = now.getMinutes() + sec / 60;
+    var hr = (now.getHours() % 12) + min / 60;
+    if (ssHour) ssHour.style.transform = "rotate(" + (hr * 30) + "deg)";
+    if (ssMinute) ssMinute.style.transform = "rotate(" + (min * 6) + "deg)";
+    if (ssSecond) ssSecond.style.transform = "rotate(" + (sec * 6) + "deg)";
+    if (ssFace) ssFace.setAttribute("aria-label",
+      String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"));
     var loc = lang === "ar" ? "ar" : lang === "fr" ? "fr-FR" : "en-GB";
     try {
-      ssTime.textContent = new Intl.DateTimeFormat(loc,
-        { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
       ssDate.textContent = new Intl.DateTimeFormat(loc,
         { weekday: "long", day: "numeric", month: "long" }).format(now);
-    } catch (e) {
-      ssTime.textContent = String(now.getHours()).padStart(2, "0") + ":" +
-                           String(now.getMinutes()).padStart(2, "0");
-      ssDate.textContent = now.toDateString();
-    }
+    } catch (e) { ssDate.textContent = now.toDateString(); }
   }
   function ssBlocked() {
-    return inPreview || document.hidden || spaceActive ||
+    return inPreview || document.hidden || spaceActive || !!fxActive ||
            modalBack.classList.contains("open") || dock.classList.contains("open");
   }
   function showScreensaver() {
@@ -1852,7 +1909,7 @@
     updateClock();
     document.body.classList.add("screensaver-on");
     ssEl.setAttribute("aria-hidden", "false");
-    clockTimer = setInterval(updateClock, 1000);
+    clockTimer = setInterval(updateClock, 200);
   }
   function hideScreensaver() {
     if (!ssActive) return;
@@ -1876,13 +1933,14 @@
     }
     scheduleIdle();
   }
-  ["pointerdown", "pointermove", "keydown", "scroll", "touchstart", "wheel"].forEach(function (ev) {
+  ["pointerdown", "pointermove", "pointerup", "keydown", "scroll", "touchstart", "touchmove", "wheel"].forEach(function (ev) {
     addEventListener(ev, onActivity, { passive: true });
   });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { hideScreensaver(); if (idleTimer) clearTimeout(idleTimer); }
     else scheduleIdle();
   });
+  scheduleIdle();
   window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },

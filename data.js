@@ -167,7 +167,7 @@ window.NG7_DEFAULTS = {
     reduceMotion: false,
     sound: false,
     screensaver: true,
-    screensaverDelay: 60,
+    screensaverDelay: 30,
     intro: true,
     introIntensity: 1
   },

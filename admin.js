@@ -28,7 +28,7 @@
       footerLine:"Footer line", footerRights:"Footer rights",
       aboutKicker:"About kicker", aboutTitle:"About title (name)", aboutBody:"About text",
       aboutFact1:"About fact 1", aboutFact2:"About fact 2", aboutFact3:"About fact 3", aboutFact4:"About fact 4",
-      screensaver:"Space screensaver", screensaverDelay:"Screensaver delay (seconds)",
+      screensaver:"Space screensaver",
       lockTitle:"NG7 Admin", createPinSub:"Create your owner PIN for this device (at least 6 characters). You will enter it every time you open Admin here.",
       enterPinSub:"Enter your owner PIN to open Admin.", changePinSub:"Enter your current PIN, then choose a new one.",
       pinLabel:"PIN", confirmPin:"Confirm PIN", currentPin:"Current PIN", newPin:"New PIN",
@@ -81,7 +81,7 @@
       footerLine:"Ligne de pied de page", footerRights:"Droits (pied de page)",
       aboutKicker:"Sur-titre à propos", aboutTitle:"Titre à propos (nom)", aboutBody:"Texte à propos",
       aboutFact1:"Fait 1", aboutFact2:"Fait 2", aboutFact3:"Fait 3", aboutFact4:"Fait 4",
-      screensaver:"Écran de veille spatial", screensaverDelay:"Délai de l’écran de veille (secondes)",
+      screensaver:"Écran de veille spatial",
       lockTitle:"NG7 Admin", createPinSub:"Créez votre code PIN propriétaire pour cet appareil (au moins 6 caractères). Vous le saisirez à chaque ouverture de l’Admin ici.",
       enterPinSub:"Entrez votre code PIN propriétaire pour ouvrir l’Admin.", changePinSub:"Entrez votre PIN actuel, puis choisissez-en un nouveau.",
       pinLabel:"Code PIN", confirmPin:"Confirmer le PIN", currentPin:"PIN actuel", newPin:"Nouveau PIN",
@@ -134,7 +134,7 @@
       footerLine:"سطر التذييل", footerRights:"حقوق التذييل",
       aboutKicker:"عنوان قسم عنّي الصغير", aboutTitle:"عنوان عنّي (الاسم)", aboutBody:"نص عنّي",
       aboutFact1:"معلومة 1", aboutFact2:"معلومة 2", aboutFact3:"معلومة 3", aboutFact4:"معلومة 4",
-      screensaver:"شاشة التوقف الفضائية", screensaverDelay:"مهلة شاشة التوقف (ثوانٍ)",
+      screensaver:"شاشة التوقف الفضائية",
       lockTitle:"لوحة تحكم NG7", createPinSub:"أنشئ رمز PIN الخاص بك لهذا الجهاز (6 أحرف على الأقل). ستكتبه كل مرة تفتح فيها لوحة التحكم هنا.",
       enterPinSub:"اكتب رمز PIN لفتح لوحة التحكم.", changePinSub:"اكتب رمزك الحالي، ثم اختر رمزًا جديدًا.",
       pinLabel:"رمز PIN", confirmPin:"تأكيد الرمز", currentPin:"الرمز الحالي", newPin:"الرمز الجديد",
@@ -362,11 +362,7 @@
       switchRow("appearance.parallax", "parallax") +
       switchRow("appearance.glow", "glow") +
       switchRow("appearance.reduceMotion", "reduceMotion") +
-      switchRow("appearance.screensaver", "screensaver") +
-      '<div class="set-row"><label>' + esc(a("screensaverDelay")) + '</label>' +
-      '<input type="number" data-number="appearance.screensaverDelay" min="5" max="1800" step="5" ' +
-      'value="' + esc(cfg.appearance.screensaverDelay == null ? 60 : cfg.appearance.screensaverDelay) + '" ' +
-      'style="width:96px;text-align:center"></div></section>';
+      switchRow("appearance.screensaver", "screensaver") + '</section>';
     document.getElementById("editor").innerHTML = html;
     bind();
     showPage(currentPage, false);
