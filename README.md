@@ -378,3 +378,17 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - Galaxy rebuilt like Nabil's reference: glowing sun at left, 8 planets aligned in a row over a dusty protoplanetary disk, long shadows, slow camera drift, then the site returns. Tap skips to the return.
 - Water gained surface sheen and caustic light; glass wave softer with refraction highlight.
 - SW ng7-v34.
+
+## v32 — مجرة وماء أفخم
+- بحث فخامة سينمائي طُبّق: ضبط وفراغ، إضاءة واحدة قوية، حركة بطيئة، تفاصيل صغيرة صحيحة بدل زخرفة كثيرة.
+- المجرة: شمس بكورونا وأشعة خفيفة وحبيبات سطح ولمعة أفقية، كواكب بتفاصيل إجرائية (فوهات، سحاب زهرة، قارات وسحاب وقطبين للأرض، بقعة المشتري وأحزمته، حلقات زحل بفجوات، بقع نبتون)، حدّ ليل/نهار منحني، إضاءة حافة جوية بلون كل كوكب من جهة الشمس، غبار قرص بثلاث طبقات عمق (قريبة ناعمة ضبابية)، ظلال طويلة ناعمة متدرجة، كاميرا تدفع ببطء مع انحراف خفيف، تدرّج لوني دافئ، فينييت، حبيبات فيلم خفيفة جدًا، شريطا سينما واسم صغير متباعد الحروف يظهر ويختفي بهدوء.
+- الماء بنفس المستوى: عمق لوني يمتص الضوء نحو الأسفل، خطوط ضوء (caustics) بطبقتين تتحركان بعكس بعض، أشعة ضوء قطرية ناعمة، فقاعات واقعية (حافة، لمعة، انعكاس سفلي، تموّج شكل أثناء الصعود، عمق شفافية)، جزيئات عائمة، لمعات سطح، لمعة فريسنل علوية، حافة سطح مضيئة، وتموّجات ضغط بخط ظل وخط ضوء مع قطرة تقفز في الوسط.
+- الأداء: كل التفاصيل مرسومة مسبقًا كصور (sprites/tiles) تُبنى وقت الخمول قبل أول ضغطة، فلا تعليق عند بدء الحركة ولا رسم ثقيل كل إطار.
+- المدد والراحة والعشوائية كما هي: ماء/مجرة 10 ثواني، موجة 2.6، راحة 7 ثواني، بدون تكرار مرتين. SW ng7-v35.
+
+## v32 (EN)
+- Cinematic-luxury research applied: restraint, one strong light source, slow motion, small correct details over decoration.
+- Galaxy: sun with corona, subtle rays, surface granulation and anamorphic streak; procedurally detailed planets (craters, Venus swirls, Earth continents/clouds/poles, Jupiter bands + Great Red Spot, Saturn ring bands with gaps, Neptune spot), curved terminator, per-planet atmospheric rim light from the sun side, three depth layers of disk dust (near layer soft/blurred), long soft tapered shadows, slow camera push-in with gentle drift, warm color grade, vignette, very subtle film grain, cinematic bars and a quiet tracked micro-label that fades in/out.
+- Water at the same level: depth absorption grade, two counter-moving caustics layers, soft diagonal light rays, realistic bubbles (rim, highlight, lower reflection, shape wobble while rising, depth alpha), marine snow, surface sparkles, Fresnel top sheen, lit surface edge, and tap ripples as shadow/highlight ring pairs with a droplet hop in the center.
+- Performance: all detail pre-rendered as sprites/tiles built at idle before the first tap — no hitch at effect start, no heavy per-frame drawing.
+- Durations/rest/random unchanged: water/galaxy 10s, wave 2.6s, 7s rest, never same twice. SW ng7-v35.
