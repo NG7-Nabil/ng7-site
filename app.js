@@ -953,83 +953,146 @@
       return audioCtx;
     } catch (e) { return null; }
   }
-  /* Water-drop sounds (Nabil: «صوت قطرة ماء او صوت مائي»): a sine
-     whose pitch falls fast (~900 -> 400Hz) with a resonant soft
-     harmonic and a gentle decay — a droplet plink, synthesized, no
-     files. Variants: tap = one small drop, open = rising droplet
-     pair, close = falling droplet, language = two drops, logo =
-     droplet arpeggio. Master volume low; OFF by default (toggle). */
-  var masterGain = null;
-  function drop(ctx, fromHz, toHz, at, peak, dur) {
-    if (!masterGain) {
-      masterGain = ctx.createGain(); masterGain.gain.value = 0.22;
-      masterGain.connect(ctx.destination);
-    }
+  /* Watery sounds v22 (Nabil: «الصوت ما صار ماء، خلي الصوت مائي»):
+     unmistakably water, synthesized, no files. The classic droplet
+     "plip": sine pitch sweeps UP fast (500 -> 1400Hz in ~45ms, the
+     cavity collapsing) then falls back (1400 -> 700Hz), through a
+     resonant bandpass formant, plus a tiny lowpassed splash-noise
+     burst, bubble blips (short pitch-up chirps) and a wet feedback-
+     delay echo like drops in a cave. Every variant is water-family.
+     Master volume low; OFF by default (toggle preserved). */
+  var waterBus = null;
+  function ensureWaterBus(ctx) {
+    if (waterBus) return waterBus;
+    var master = ctx.createGain(); master.gain.value = 0.22;
+    master.connect(ctx.destination);
+    /* wet cave echo: feedback delay, lowpassed so repeats get darker */
+    var delay = ctx.createDelay(1); delay.delayTime.value = 0.17;
+    var feedback = ctx.createGain(); feedback.gain.value = 0.34;
+    var damp = ctx.createBiquadFilter(); damp.type = "lowpass";
+    damp.frequency.value = 1700;
+    var wet = ctx.createGain(); wet.gain.value = 0.2;
+    delay.connect(damp).connect(feedback).connect(delay);
+    delay.connect(wet).connect(master);
+    waterBus = { master: master, echo: delay };
+    return waterBus;
+  }
+  function voiceOut(ctx, node) {           /* dry + wet echo send */
+    var bus = ensureWaterBus(ctx);
+    node.connect(bus.master); node.connect(bus.echo);
+  }
+  /* One droplet plip. peakHz = top of the up-sweep (the "plip" pitch);
+     contour: peakHz*0.36 -> peakHz in 45ms -> peakHz*0.5 by 120ms,
+     then a gentle resonant tail for `dur`. */
+  function plip(ctx, peakHz, at, peak, dur) {
     var t0 = ctx.currentTime + at;
-    [[1, 1], [2.02, .28], [3.9, .07]].forEach(function (h) {
+    var formant = ctx.createBiquadFilter();
+    formant.type = "bandpass"; formant.Q.value = 2.2;
+    formant.frequency.setValueAtTime(peakHz * 0.9, t0);
+    formant.frequency.exponentialRampToValueAtTime(peakHz * 1.25, t0 + 0.045);
+    formant.frequency.exponentialRampToValueAtTime(peakHz * 0.7, t0 + 0.14);
+    var out = ctx.createGain(); out.gain.value = 1;
+    formant.connect(out); voiceOut(ctx, out);
+    [[1, 1], [2.76, .12]].forEach(function (h) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
-      o.frequency.setValueAtTime(fromHz * h[0], t0);
-      o.frequency.exponentialRampToValueAtTime(Math.max(60, toHz * h[0]), t0 + dur * .55);
+      o.frequency.setValueAtTime(peakHz * 0.36 * h[0], t0);
+      o.frequency.exponentialRampToValueAtTime(peakHz * h[0], t0 + 0.045);
+      o.frequency.exponentialRampToValueAtTime(peakHz * 0.5 * h[0], t0 + 0.12);
+      o.frequency.exponentialRampToValueAtTime(peakHz * 0.44 * h[0], t0 + dur);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak * h[1], t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(peak * h[1], t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(peak * h[1] * .35, t0 + 0.13);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g).connect(masterGain);
+      o.connect(g).connect(formant);
       o.start(t0); o.stop(t0 + dur + 0.05);
     });
-    /* tiny surface "bloop": filtered noise tick at the drop's birth */
-    var sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * .05), sr);
+    splash(ctx, at, peak * .5);
+  }
+  /* Tiny splash: short noise burst, lowpass sweeping down — the
+     surface breaking as the drop lands. */
+  function splash(ctx, at, peak) {
+    var t0 = ctx.currentTime + at, sr = ctx.sampleRate;
+    var buf = ctx.createBuffer(1, Math.round(sr * .07), sr);
     var data = buf.getChannelData(0);
     for (var i = 0; i < data.length; i++)
-      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.6);
     var src = ctx.createBufferSource(); src.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 6;
-    f.frequency.setValueAtTime(fromHz * 1.6, t0);
-    f.frequency.exponentialRampToValueAtTime(toHz * 1.6, t0 + .05);
-    var ng = ctx.createGain();
-    ng.gain.setValueAtTime(peak * .35, t0);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + .05);
-    src.connect(f).connect(ng).connect(masterGain);
+    var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = .7;
+    f.frequency.setValueAtTime(2600, t0);
+    f.frequency.exponentialRampToValueAtTime(550, t0 + .07);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(peak, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + .07);
+    src.connect(f).connect(g); voiceOut(ctx, g);
     src.start(t0);
+  }
+  /* Bubble blip: very short pitch-up chirp through a narrow bandpass —
+     air escaping under water. */
+  function bubble(ctx, fromHz, at, peak) {
+    var t0 = ctx.currentTime + at;
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    var f = ctx.createBiquadFilter();
+    f.type = "bandpass"; f.Q.value = 5;
+    o.type = "sine";
+    o.frequency.setValueAtTime(fromHz, t0);
+    o.frequency.exponentialRampToValueAtTime(fromHz * 2.1, t0 + 0.045);
+    f.frequency.setValueAtTime(fromHz * 1.4, t0);
+    f.frequency.exponentialRampToValueAtTime(fromHz * 2.6, t0 + 0.045);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+    o.connect(f).connect(g); voiceOut(ctx, g);
+    o.start(t0); o.stop(t0 + 0.12);
   }
   function blip(kind) {
     var ctx = ensureAudio();
     if (!ctx) return;
     try {
-      if (kind === "open") {          /* rising droplet pair */
-        drop(ctx, 620, 380, 0, .5, .42);
-        drop(ctx, 920, 520, .09, .42, .5);
-      } else if (kind === "close") {  /* one falling droplet */
-        drop(ctx, 980, 340, 0, .45, .5);
+      if (kind === "open") {          /* two rising plips + bubble */
+        plip(ctx, 1150, 0, .5, .45);
+        plip(ctx, 1500, .1, .44, .55);
+        bubble(ctx, 700, .2, .12);
+      } else if (kind === "close") {  /* one deep plip, bubbles sink */
+        plip(ctx, 950, 0, .48, .55);
+        bubble(ctx, 560, .14, .1); bubble(ctx, 430, .24, .08);
       } else if (kind === "language") {
-        drop(ctx, 760, 430, 0, .4, .38);
-        drop(ctx, 1080, 560, .11, .36, .44);
-      } else if (kind === "fx-heartbeat") { /* two deep drops x3 feel */
-        drop(ctx, 520, 260, 0, .5, .5); drop(ctx, 460, 230, .16, .42, .5);
-        drop(ctx, 520, 260, .8, .5, .5); drop(ctx, 460, 230, .96, .42, .5);
-        drop(ctx, 520, 260, 1.6, .5, .55); drop(ctx, 460, 230, 1.76, .42, .55);
-      } else if (kind === "fx-water") { /* slow rising water */
-        drop(ctx, 500, 300, 0, .45, .7); drop(ctx, 700, 400, .25, .4, .7);
-        drop(ctx, 950, 520, .5, .38, .8);
-      } else if (kind === "fx-galaxy") { /* distant slow drops */
-        drop(ctx, 1400, 900, 0, .3, 1.1); drop(ctx, 1050, 650, .45, .3, 1.1);
-        drop(ctx, 780, 460, .9, .32, 1.2);
-      } else if (kind === "fx-melt") { /* dripping down */
-        drop(ctx, 900, 380, 0, .42, .5); drop(ctx, 820, 340, .35, .4, .5);
-        drop(ctx, 740, 300, .7, .38, .55); drop(ctx, 1100, 560, 1.5, .4, .6);
-      } else if (kind === "fx-attract") { /* gathering then burst */
-        drop(ctx, 600, 900, 0, .35, .8); drop(ctx, 1500, 700, 1.7, .45, .7);
-      } else if (kind === "fx-wave") {
-        drop(ctx, 800, 420, 0, .45, .8); drop(ctx, 600, 340, .3, .35, .9);
-      } else if (kind === "fx-droplet") { /* swell then pop */
-        drop(ctx, 500, 800, 0, .4, .9); drop(ctx, 1600, 800, 1.55, .45, .6);
+        plip(ctx, 1250, 0, .42, .42);
+        plip(ctx, 1650, .12, .38, .5);
+      } else if (kind === "fx-heartbeat") { /* deep double plips x3 */
+        [0, .8, 1.6].forEach(function (t) {
+          plip(ctx, 720, t, .52, .55); plip(ctx, 610, t + .17, .44, .55);
+        });
+      } else if (kind === "fx-water") { /* flood: plips + bubble stream */
+        plip(ctx, 900, 0, .46, .7); plip(ctx, 1200, .28, .42, .7);
+        plip(ctx, 1450, .56, .4, .85);
+        bubble(ctx, 520, .15, .12); bubble(ctx, 640, .42, .12);
+        bubble(ctx, 780, .72, .11); bubble(ctx, 600, 1.05, .1);
+      } else if (kind === "fx-galaxy") { /* distant cave drops */
+        plip(ctx, 1750, 0, .3, 1.2); plip(ctx, 1350, .5, .3, 1.2);
+        plip(ctx, 1000, 1, .32, 1.3);
+      } else if (kind === "fx-melt") { /* drips falling, then a plip up */
+        plip(ctx, 1300, 0, .42, .5); plip(ctx, 1150, .36, .4, .5);
+        plip(ctx, 1000, .72, .38, .55); plip(ctx, 1600, 1.55, .4, .65);
+        bubble(ctx, 500, 1.1, .09);
+      } else if (kind === "fx-attract") { /* bubbles gather, big plip */
+        bubble(ctx, 420, 0, .12); bubble(ctx, 560, .3, .12);
+        bubble(ctx, 740, .6, .13); bubble(ctx, 980, .95, .14);
+        plip(ctx, 1900, 1.7, .46, .8); splash(ctx, 1.7, .2);
+      } else if (kind === "fx-wave") { /* wave of plips rolling out */
+        plip(ctx, 1100, 0, .45, .7); plip(ctx, 900, .22, .36, .8);
+        plip(ctx, 720, .46, .28, .9);
+      } else if (kind === "fx-droplet") { /* swell of bubbles, pop plip */
+        bubble(ctx, 480, 0, .12); bubble(ctx, 650, .4, .13);
+        bubble(ctx, 880, .85, .14);
+        plip(ctx, 2100, 1.55, .46, .7); splash(ctx, 1.55, .22);
       } else if (kind === "logo") {   /* droplet arpeggio */
-        drop(ctx, 620, 380, 0, .42, .5);
-        drop(ctx, 830, 470, .1, .42, .55);
-        drop(ctx, 1100, 600, .2, .4, .65);
-        drop(ctx, 1480, 820, .32, .34, .8);
-      } else {                        /* tap / click: small drop */
-        drop(ctx, 900, 420, 0, .38, .36);
+        plip(ctx, 1050, 0, .42, .5);
+        plip(ctx, 1300, .11, .42, .55);
+        plip(ctx, 1600, .22, .4, .65);
+        plip(ctx, 1950, .35, .34, .85);
+      } else {                        /* tap / click: one clear plip */
+        plip(ctx, 1400, 0, .4, .42);
       }
     } catch (e) { /* no audio */ }
   }

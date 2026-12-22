@@ -276,3 +276,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v21 (EN)
 - Logo-tap effect cycle: each tap on the topbar or hero logo plays a different effect in order, then repeats: 1 heartbeat (logo + stars pulse x3), 2 water flood 10s (everything floats, tap = droplet ripple, logo sucks the water back), 3 galaxy + solar system 10s (site fades out, camera rotates, returns), 4 melt/drip/re-gather, 5 stars attract to logo then explode, 6 glass wave with card ripple, 7 droplet burst into stars. 7s rest after each effect; tap during ends it (water: ripple, galaxy: skip to return). Droplet sound per effect. SW ng7-v24.
+
+## v22
+- الصوت صار مائي فعلًا: قطرة «بليب» كلاسيكية (النغمة تصعد بسرعة ثم تنزل مثل قطرة تنزل في الماء) مع رنين وطرطشة خفيفة وفقاعات وصدى رطب مثل قطرات في كهف. كل الأصوات من عائلة الماء (ضغط/فتح/إغلاق/لغة/تأثيرات اللوغو)، صوت منخفض ومقفل افتراضيًا، بدون ملفات صوت. SW ng7-v25.
+
+## v22 (EN)
+- Truly watery sound: classic droplet "plip" (pitch sweeps up fast then falls, like a drop hitting water) with resonant formant, tiny splash noise, bubble blips and a wet feedback-delay cave echo. All variants water-family (tap/open/close/language/logo effects), low volume, off by default, no audio files. SW ng7-v25.
