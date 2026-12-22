@@ -211,3 +211,11 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - Performance purge: backdrop blur only on dock/topbar/card layer; cards transparent tint + shiny rim, no blur.
 - Pre-rendered star layers (5 drawImage/frame); sky sleeps with zero redraw when untouched, wakes on scroll/meteor.
 - Infinite animations, huge shadows and heavy filters removed. SW ng7-v15.
+
+## v13
+- تنظيف الكود: دمج طبقات CSS المتراكمة (v4–v12) في ملف واحد منظم، حذف القواعد الميتة/المُستبدَلة وحركات warp القديمة من JS — الشكل والسلوك بدون أي تغيير (تحقق بمقارنة computed styles واختبارات jsdom).
+- الأحجام: styles.css ‏65.5KB ← 48.2KB، app.js ‏76.4KB ← 74.0KB، admin.css ‏9.1KB ← 8.3KB. SW ng7-v16.
+
+## v13 (EN)
+- Clean-code refactor: v4–v12 CSS override layers consolidated into one organized stylesheet; dead/overridden rules and old warp code removed. Look and behavior unchanged (computed-style comparison + jsdom regression verified).
+- Sizes: styles.css 65.5KB -> 48.2KB, app.js 76.4KB -> 74.0KB, admin.css 9.1KB -> 8.3KB. SW ng7-v16.

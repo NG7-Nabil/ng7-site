@@ -1397,23 +1397,23 @@
   });
 
   /* =====================================================================
-     Cinematic entrance: black -> star warp -> NG7 reveal with light sweep
-     + orbital ring -> slogan stagger -> hero/cards cascade -> dock zoom.
+     Cinematic entrance (aperture): black -> silver line -> glass iris
+     opens -> glass letters -> kinetic slogan -> cascade -> dock zoom.
      Full animation on EVERY entry (first visit and every reopen).
      Tap/key does NOT skip/cut: it smoothly fast-forwards the SAME
      sequence (speed ramps to ~2.75x, a second tap to ~4x), so every
      element still appears in order, just faster — per Nabil:
      «مو دايركت كل شي يرسبن، بس اذا ضغط يسرعها و تقعد سلسة».
-     One virtual clock drives CSS animations (WAAPI playbackRate),
-     the canvas warp and the finish time, so everything accelerates
+     One virtual clock drives CSS animations (WAAPI playbackRate)
+     and the finish time, so everything accelerates
      consistently. Failsafe: a real-time timeout always removes the
      intro classes, and without JS the overlay never activates.
      ===================================================================== */
   var introEl = document.getElementById("intro");
   var introPlaying = false, introTimers = [], introRaf = 0;
   var introElapsed = 0, introTotal = 0, introLastTs = null;
-  var introSpeed = 1, introTargetSpeed = 1, introWarpDraw = null;
-  var INTRO_ANIM_NAMES = ["introOut", "lineDraw", "irisOpen", "ringIn", "ringSweep", "markIn", "letterUp", "dollySettle",
+  var introSpeed = 1, introTargetSpeed = 1;
+  var INTRO_ANIM_NAMES = ["introOut", "lineDraw", "irisOpen", "ringSweep", "markIn", "letterUp", "dollySettle",
     "sweep", "wordIn", "introDrop", "introRise", "introCard",
     "dockZoom", "introFadeIn"];
   function introFrame(cb) {
@@ -1440,7 +1440,6 @@
       clearTimeout(introRaf);
       introRaf = 0;
     }
-    introWarpDraw = null;
     document.body.classList.remove("intro-playing", "intro-fade");
     if (introEl) introEl.classList.remove("active");
     removeEventListener("pointerdown", speedUpIntro, true);
@@ -1465,7 +1464,6 @@
     var virtualDt = realDt * introSpeed;
     introElapsed += virtualDt;
     applyIntroSpeed();
-    if (introWarpDraw) introWarpDraw(introElapsed, virtualDt);
     if (introElapsed >= introTotal) { finishIntro(); return; }
     introRaf = introFrame(introClock);
   }
@@ -1478,53 +1476,6 @@
     introRaf = introFrame(introClock);
     // Real-time failsafe: never trap content, even if rAF stalls.
     introTimers.push(setTimeout(finishIntro, totalMs + 900));
-  }
-  function warpStars(durationMs, intensity) {
-    var canvas = document.getElementById("warpCanvas");
-    if (!canvas || !canvas.getContext) return null;
-    var ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    var W = innerWidth, H = innerHeight;
-    var dpr = Math.min(devicePixelRatio || 1, 1.5);
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // auto-quality: fewer streaks on small / low-core devices
-    var weak = Math.min(W, H) < 500 || (navigator.hardwareConcurrency || 8) <= 4;
-    var count = Math.round((weak ? 90 : 170) * intensity);
-    var cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy);
-    var stars = [];
-    for (var i = 0; i < count; i++) {
-      stars.push({ a: Math.random() * Math.PI * 2,
-                   r: Math.random() * maxR * 0.25,
-                   sp: (0.55 + Math.random() * 0.9) * intensity });
-    }
-    var cleared = false;
-    // Driven by the intro virtual clock: elapsed/virtualDt already
-    // include the fast-forward speed, so the warp accelerates smoothly
-    // in step with the CSS sequence.
-    return function drawWarp(elapsed, virtualDt) {
-      var t = elapsed / durationMs;
-      if (t >= 1) {
-        if (!cleared) { ctx.clearRect(0, 0, W, H); cleared = true; }
-        return;
-      }
-      ctx.clearRect(0, 0, W, H);
-      ctx.lineCap = "round";
-      var accel = 1 + t * t * 5; // warp acceleration toward viewer
-      var step = Math.min(5, Math.max(0.2, virtualDt / 16.667));
-      stars.forEach(function (s) {
-        var prev = s.r;
-        s.r += s.sp * accel * (4 + s.r * 0.045) * step;
-        if (s.r > maxR) { s.r = Math.random() * 30; s.a = Math.random() * Math.PI * 2; return; }
-        var fade = Math.min(1, s.r / (maxR * 0.35)) * (1 - t * 0.55);
-        ctx.strokeStyle = "rgba(232,236,244," + (0.85 * fade) + ")";
-        ctx.lineWidth = 0.6 + (s.r / maxR) * 2.1;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(s.a) * prev, cy + Math.sin(s.a) * prev);
-        ctx.lineTo(cx + Math.cos(s.a) * s.r, cy + Math.sin(s.a) * s.r);
-        ctx.stroke();
-      });
-    };
   }
   function playIntro() {
     if (!introEl || prefs.intro === false) return;
@@ -1554,7 +1505,6 @@
     // cascade animation (4th card: 1.86s delay + 0.9s) so cleanup only
     // happens after the sequence has finished naturally — nothing snaps.
     document.body.classList.add("intro-playing");
-    introWarpDraw = null; /* v10: aperture intro, no warp */
     startIntroClock(2250);
   }
   if (window.NG7) {
