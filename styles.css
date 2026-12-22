@@ -707,3 +707,125 @@ html.reduce-motion .liquid-ripple,html.reduce-motion .liquid-glow{display:none}
 html.reduce-motion .liquid-wobble{animation:none}
 @media(prefers-reduced-motion:reduce){
   .liquid-ripple,.liquid-glow{display:none}.liquid-wobble{animation:none}}
+
+/* ---------- v9: transparent WATER glass, no milky white, no selection ----------
+   Nabil: cards had a white colour; he wants them transparent with glassy/
+   watery iOS edges, stars visible through, and «اللون الابيض سيء» — no
+   white/milky fills anywhere (ONE IDENTITY card + inner logo plate too).
+   Only text and thin silver rim highlights may be white. Fills are now
+   rgba(255,255,255,.03-.06) over a faint dark tint for readability. */
+
+/* Long-press must never select a word or summon Google lens/search. */
+html,body,body *{
+  -webkit-user-select:none!important;user-select:none!important;
+  -webkit-touch-callout:none!important}
+img{-webkit-user-drag:none;user-drag:none}
+::selection{background:transparent;color:inherit}
+
+:root{
+  --glass-bg:rgba(255,255,255,calc(.035*var(--glass)));
+  --glass-bg-strong:rgba(255,255,255,calc(.055*var(--glass)));
+  --glass-border:rgba(255,255,255,calc(.20*var(--glass)));
+  --specular:rgba(255,255,255,.55)}
+html[data-theme="light"]{
+  --glass-bg:rgba(255,255,255,calc(.05*var(--glass)));
+  --glass-bg-strong:rgba(255,255,255,calc(.06*var(--glass)));
+  --glass-border:rgba(20,22,28,calc(.20*var(--glass)));
+  --specular:rgba(255,255,255,.55)}
+
+/* every big surface: clear water over the stars, shiny rim only */
+.glass,.card,.about,.eco,.modal,.dock,.topbar-inner,.ss-clock,.toast{
+  background:linear-gradient(160deg,
+    rgba(255,255,255,.055),rgba(255,255,255,.025) 46%,rgba(0,0,0,.18));
+  -webkit-backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);
+  backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 30px 70px rgba(0,0,0,.55),
+    inset 0 1.5px 0 rgba(255,255,255,.75),
+    inset 0 -1px 0 rgba(255,255,255,.13),
+    inset 1px 0 0 rgba(255,255,255,.26),
+    inset -1px 0 0 rgba(255,255,255,.09),
+    inset 0 0 36px rgba(255,255,255,.03)}
+html[data-theme="light"] .glass,html[data-theme="light"] .card,
+html[data-theme="light"] .about,html[data-theme="light"] .eco,
+html[data-theme="light"] .modal,html[data-theme="light"] .dock,
+html[data-theme="light"] .topbar-inner,html[data-theme="light"] .ss-clock{
+  background:linear-gradient(160deg,
+    rgba(255,255,255,.06),rgba(255,255,255,.03) 46%,rgba(0,0,0,.05));
+  border-color:rgba(20,22,28,.18)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .glass,.card,.about,.eco,.modal,.dock,.topbar-inner{background:rgba(8,9,11,.55)}
+  html[data-theme="light"] .glass{background:rgba(255,255,255,.18)}}
+
+/* sheen: a whisper, not a white wash */
+.glass::before,.card::before,.about::before,.eco::before,.modal::before{
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.10),transparent 20%),
+    linear-gradient(115deg,rgba(255,255,255,.06),transparent 40%),
+    radial-gradient(90% 55% at 50% -8%,rgba(255,255,255,.07),transparent 60%),
+    radial-gradient(46% 30% at 0% 0%,rgba(255,255,255,.09),transparent 70%),
+    radial-gradient(46% 30% at 100% 0%,rgba(255,255,255,.06),transparent 70%);
+  opacity:1}
+.glass::after,.card::after,.about::after,.eco::after,.modal::after{
+  background:
+    radial-gradient(460px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.10),transparent 60%),
+    linear-gradient(105deg,transparent 40%,rgba(255,255,255,.07) 50%,transparent 60%)}
+.card .glow-orb,.about .glow-orb{opacity:.4}
+.liquid-glow{background:radial-gradient(200px circle at var(--mx,50%) var(--my,50%),
+  rgba(255,255,255,.14),rgba(255,255,255,.04) 45%,transparent 68%)}
+
+/* ONE IDENTITY: no milky card, no white logo plate — letters float */
+.eco-identity{background:none}
+.logo-frame{background:linear-gradient(160deg,
+    rgba(255,255,255,.05),rgba(255,255,255,.02) 50%,rgba(0,0,0,.16));
+  -webkit-backdrop-filter:blur(18px) saturate(1.6) brightness(1.02);
+  backdrop-filter:blur(18px) saturate(1.6) brightness(1.02);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 22px 50px rgba(0,0,0,.5),
+    inset 0 1.5px 0 rgba(255,255,255,.7),
+    inset 0 -1px 0 rgba(255,255,255,.12),
+    inset 1px 0 0 rgba(255,255,255,.24),
+    inset -1px 0 0 rgba(255,255,255,.08)}
+.logo-frame img{background:transparent}
+
+/* small surfaces + rows: clear water, rim highlight only */
+.chip,.btn-glass,.card-arrow,.eco-row,.lang-pill,.seg,.modal-close,
+#spaceHint span,.about-facts .chip,.eco-list a,.eco-list .eco-soon{
+  background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.02) 55%,rgba(0,0,0,.14));
+  -webkit-backdrop-filter:blur(16px) saturate(1.6) brightness(1.02);
+  backdrop-filter:blur(16px) saturate(1.6) brightness(1.02);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(255,255,255,.10),0 8px 22px rgba(0,0,0,.32)}
+.eco-row{border-left:0;border-right:0;border-radius:0;
+  border-top:1px solid rgba(255,255,255,.10);background:none;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+a.eco-row:hover{background:rgba(255,255,255,.04)}
+.topbar nav a:hover{background:rgba(255,255,255,.05)}
+
+/* primary button + pills/thumbs: glass, not white slabs */
+.btn-primary{background:linear-gradient(160deg,
+    rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));
+  -webkit-backdrop-filter:blur(16px) saturate(1.6);
+  backdrop-filter:blur(16px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.38);color:var(--fg);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8),
+    inset 0 -1px 0 rgba(255,255,255,.14),0 10px 26px rgba(0,0,0,.4)}
+html[data-theme="light"] .btn-primary{color:#141519;
+  background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(0,0,0,.08));
+  border-color:rgba(20,22,28,.3)}
+.dock-pill,.lang-thumb{
+  background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.07) 55%,rgba(0,0,0,.12));
+  -webkit-backdrop-filter:blur(12px) saturate(1.7);
+  backdrop-filter:blur(12px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.36);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.85),
+    inset 0 -1px 0 rgba(255,255,255,.14),0 8px 22px rgba(0,0,0,.38)}
+.lang-pill button[aria-pressed="true"],.seg button[aria-pressed="true"]{
+  background:transparent;color:var(--fg)}
+.has-lang-thumb button[aria-pressed="true"]{background:transparent}
+.switch{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.20)}
+.switch[aria-checked="true"]{background:rgba(255,255,255,.22)}
+.switch::after{background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.16));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(0,0,0,.35)}
+.dock-bar .menu-btn{background:transparent;box-shadow:none}

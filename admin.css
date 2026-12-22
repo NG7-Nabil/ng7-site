@@ -114,3 +114,20 @@ html.reduce-motion button,html.reduce-motion a,html.reduce-motion .lang-thumb{tr
 .lock-mark{width:min(300px,72vw);height:auto;border-radius:0;box-shadow:none;
   filter:drop-shadow(0 10px 26px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(232,234,239,.14))}
 html[data-theme="light"] .lock-mark{filter:invert(.88) drop-shadow(0 8px 20px rgba(30,32,60,.25))}
+
+/* v9: transparent water glass in Admin too; inputs stay selectable */
+html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{
+  -webkit-user-select:text!important;user-select:text!important;
+  -webkit-touch-callout:default!important}
+.panel,.lock-card,.preview-frame,.admin-top,.project-box,.admin-note,
+.lang-pill,.seg,.chip,.btn,.field input,.field textarea,.field select,
+.lock-card input[type="password"]{
+  background:linear-gradient(160deg,
+    rgba(255,255,255,.055),rgba(255,255,255,.025) 50%,rgba(0,0,0,.18));
+  -webkit-backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);
+  backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);
+  border:1px solid rgba(255,255,255,.22)}
+.btn-primary{background:linear-gradient(160deg,
+    rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));
+  border:1px solid rgba(255,255,255,.38);color:var(--fg)}

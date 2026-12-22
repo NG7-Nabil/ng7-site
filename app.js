@@ -60,6 +60,28 @@
       live:"مباشر", beta:"تجريبي", active:"نشط", soon:"قريبًا" }
   };
 
+  /* ---------- no text selection / no long-press Google lens ----------
+     Long-pressing a word must never select text or summon the Google
+     search/lens bar. CSS kills selection + touch callout everywhere;
+     these guards kill the context menu, selection start and image drag.
+     (Admin is a separate page: its inputs stay selectable/editable.) */
+  ["contextmenu", "selectstart", "dragstart"].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
+  });
+  if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (err) {} }
+
+  /* Physical (direction-proof) geometry: positions measured from the
+     bar's own left edge via getBoundingClientRect. offsetLeft and
+     inset-inline-start flip meaning in RTL — never use them for pills. */
+  function physLeft(el, bar) {
+    return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+  }
+  function physCenter(el, bar) { return physLeft(el, bar) + el.offsetWidth / 2; }
+  function pillSuppressed(bar) {
+    return !!(bar && (bar.dataset.liquidDrag ||
+      Date.now() < (parseInt(bar.dataset.liquidSuppress || "0", 10) || 0)));
+  }
+
   /* ---------- language + prefs ---------- */
   function detectLang() {
     var saved = localStorage.getItem("ng7-lang");
@@ -77,7 +99,7 @@
   var langAnimTimer = null;
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
-      if (pill.dataset.liquidDrag) return;
+      if (pillSuppressed(pill)) return;
       var thumb = pill.querySelector(".lang-thumb");
       if (!thumb) {
         thumb = document.createElement("span");
@@ -88,7 +110,8 @@
       var active = pill.querySelector('button[aria-pressed="true"]');
       if (!active) return;
       thumb.style.width = active.offsetWidth + "px";
-      thumb.style.transform = "translateX(" + active.offsetLeft + "px)";
+      thumb.style.left = "0";
+      thumb.style.transform = "translateX(" + physLeft(active, pill) + "px)";
     });
   }
   function animateLangSwitch() {
@@ -366,12 +389,15 @@
   var dockBar = document.getElementById("dockBar");
   var dockPill = document.getElementById("dockPill");
   var dockItems = dockBar ? Array.prototype.slice.call(dockBar.querySelectorAll("a,button")) : [];
-  function movePill(el) {
+  function movePill(el, force) {
     if (!dockPill || !el) return;
-    if (dockBar && dockBar.dataset.liquidDrag) return;
+    /* Scroll-spy / hash / resize must never fight a drag or the snap
+       that follows it; only an explicit snap/tap may move the pill. */
+    if (!force && pillSuppressed(dockBar)) return;
     dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
     dockPill.style.width = el.offsetWidth + "px";
-    dockPill.style.transform = "translateX(" + el.offsetLeft + "px)";
+    dockPill.style.left = "0";
+    dockPill.style.transform = "translateX(" + physLeft(el, dockBar) + "px)";
     dockPill.classList.add("on");
   }
   function pillForHash() {
@@ -379,7 +405,7 @@
     var el = dockItems.filter(function (i) { return i.getAttribute("href") === h; })[0] || dockItems[0];
     movePill(el);
   }
-  dockItems.forEach(function (i) { i.addEventListener("click", function () { movePill(i); }); });
+  dockItems.forEach(function (i) { i.addEventListener("click", function () { movePill(i, true); }); });
   addEventListener("resize", pillForHash);
   addEventListener("hashchange", pillForHash);
   if ("IntersectionObserver" in window) {
@@ -503,7 +529,8 @@
     function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap) {
       if (!bar || !items.length) return null;
       var st = { id: null, dragging: false, startX: 0, startY: 0, lastX: 0, lastT: 0,
-                 cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [] };
+                 cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [],
+                 startCenter: 0, lo: 0, hi: 0 };
       function nearest(x) {
         var best = 0, bd = Infinity;
         st.centers.forEach(function (c, i) {
@@ -536,9 +563,15 @@
         st.id = e.pointerId;
         st.startX = st.lastX = e.clientX; st.startY = e.clientY;
         st.lastT = performance.now(); st.vel = 0; st.dragging = false;
-        st.centers = items.map(function (i) { return i.offsetLeft + i.offsetWidth / 2; });
+        /* Physical centers from the bar's left edge. In RTL the DOM
+           order runs right-to-left, so centers[0] is the LARGEST x —
+           clamp bounds must be sorted, never centers[0]..centers[last]
+           (that inverted clamp pinned the pill in Arabic). */
+        st.centers = items.map(function (i) { return physCenter(i, bar); });
+        st.lo = Math.min.apply(null, st.centers);
+        st.hi = Math.max.apply(null, st.centers);
         var idx = Math.max(0, getActive());
-        st.cur = st.target = st.centers[idx] || 0;
+        st.cur = st.target = st.startCenter = st.centers[idx] || 0;
         st.width = st.targetWidth = items[idx] ? items[idx].offsetWidth : 0;
       });
       bar.addEventListener("pointermove", function (e) {
@@ -556,9 +589,10 @@
         var now = performance.now(), dt = Math.max(now - st.lastT, 1);
         st.vel = st.vel * 0.6 + ((e.clientX - st.lastX) / dt * 16.7) * 0.4;
         st.lastX = e.clientX; st.lastT = now;
-        var rect = bar.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        x = Math.max(st.centers[0], Math.min(st.centers[st.centers.length - 1], x));
+        /* 1:1 with the finger, physical direction only: drag right =>
+           pill moves right by exactly dx, in RTL and LTR alike. */
+        var x = st.startCenter + dx;
+        x = Math.max(st.lo, Math.min(st.hi, x));
         st.target = x;
         var idx = nearest(x);
         st.targetWidth = items[idx].offsetWidth * 1.07;
@@ -574,12 +608,14 @@
         if (!st.dragging) return;
         st.dragging = false;
         delete bar.dataset.liquidDrag;
+        bar.dataset.liquidSuppress = String(Date.now() + 800);
         var pill = pillOf();
         var idx = nearest(st.target), item = items[idx];
         if (pill) {
           pill.classList.remove("dragging");
           pill.style.width = item.offsetWidth + "px";
-          pill.style.transform = "translateX(" + item.offsetLeft + "px) scale(1,1)";
+          pill.style.left = "0";
+          pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
           pill.classList.remove("liquid-wobble");
           void pill.offsetWidth;
           pill.classList.add("liquid-wobble");
@@ -611,7 +647,7 @@
           var href = item.getAttribute("href");
           if (href) location.hash = href;
         }
-        movePill(item);
+        movePill(item, true);
       });
 
     var langDrags = [];
@@ -634,6 +670,9 @@
       debugState: function () {
         return {
           dockDragging: !!(dockDrag && dockDrag.dragging),
+          dockCur: dockDrag ? dockDrag.cur : 0,
+          dockTarget: dockDrag ? dockDrag.target : 0,
+          langTargets: langDrags.map(function (d) { return d ? d.target : 0; }),
           pillTransform: dockPill ? dockPill.style.transform : "",
           pillWidth: dockPill ? dockPill.style.width : "",
           trackedSurfaces: tracked.size
