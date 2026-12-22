@@ -282,3 +282,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v22 (EN)
 - Truly watery sound: classic droplet "plip" (pitch sweeps up fast then falls, like a drop hitting water) with resonant formant, tiny splash noise, bubble blips and a wet feedback-delay cave echo. All variants water-family (tap/open/close/language/logo effects), low volume, off by default, no audio files. SW ng7-v25.
+
+## v23
+- إصلاح دورة اللوغو: العرض الفخم القديم رجع كأول تأثير في الدورة (حلقات تتوسع وتلف، لمعة، تكبير وتوهج، انفجار نجوم ثم استقرار، مطر شهب، لمعان الشعار ~3 ثواني)، وبعده النبضة والماء والمجرة والذوبان والجذب والموجة والقطرة. راحة 7 ثواني صلبة بعد انتهاء كل تأثير: الضغط أثناءها ما يبدأ أي تأثير وما يقدّم الدورة ولا يصفّرها، والفهرس والراحة محفوظان حتى بعد إعادة التحميل/تغيير اللغة، فكل ضغطة تأثير مختلف. SW ng7-v26.
+
+## v23 (EN)
+- Logo cycle correction: the old luxury show is restored as the FIRST effect in the cycle (expanding/rotating rings, light sweep, logo scale/glow, star burst then settle, meteor shower, slogan shimmer ~3s), followed by heartbeat, water, galaxy, melt, attract, wave, droplet. Hard 7s cooldown after each effect ends: taps during it never start an effect and never advance/reset the cycle; index + cooldown persist across reload/language/scroll, so every tap is a different effect. SW ng7-v26.

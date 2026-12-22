@@ -1059,6 +1059,9 @@
       } else if (kind === "language") {
         plip(ctx, 1250, 0, .42, .42);
         plip(ctx, 1650, .12, .38, .5);
+      } else if (kind === "fx-classic") { /* old luxury show: droplet arpeggio */
+        plip(ctx, 1050, 0, .42, .6); plip(ctx, 1400, .16, .42, .7);
+        plip(ctx, 1850, .34, .4, .9); bubble(ctx, 700, .55, .1);
       } else if (kind === "fx-heartbeat") { /* deep double plips x3 */
         [0, .8, 1.6].forEach(function (t) {
           plip(ctx, 720, t, .52, .55); plip(ctx, 610, t + .17, .44, .55);
@@ -1467,6 +1470,7 @@
         showStars = show;
         if (animate) start(); else { stop(); drawStatic(); }
       },
+      shower: function (n) { for (var i=0;i<(n||8);i++) spawnMeteor(true); if (showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start(); },
       fxStarSet: function (mode, v, x, y) {
         fxStar.mode = mode || ""; fxStar.v = v || 0;
         if (x != null) { fxStar.x = x; fxStar.y = y; }
@@ -1510,10 +1514,12 @@
   window.NG7Sky = Sky;
 
   /* ---------- logo: tap = effect cycle, long-press = space mode ----------
-     v21 (Nabil): every tap does a DIFFERENT effect, in this order,
-     then repeats, with a 7s rest after each effect ends:
-     1 heartbeat  2 water flood 10s  3 galaxy 10s  4 melt
-     5 stars attract+explode  6 glass wave  7 droplet burst.
+     v23 (Nabil): every tap does a DIFFERENT effect, in this order,
+     then repeats, with a HARD 7s rest after each effect ends
+     (cooldown taps never start/advance/reset anything):
+     1 classic luxury show (the old one, restored)  2 heartbeat
+     3 water flood 10s  4 galaxy 10s  5 melt
+     6 stars attract+explode  7 glass wave  8 droplet burst.
      Topbar logo and hero logo share the cycle. Tap during an effect
      ends it gracefully — except water (tap = droplet ripple) and
      galaxy (tap = skip to the return). Direct motion, no overshoot;
@@ -1538,6 +1544,7 @@
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   var LOGO_FX = [
+    { id: "classic",   dur: 3000 },
     { id: "heartbeat", dur: 2400 },
     { id: "water",     dur: 10000 },
     { id: "galaxy",    dur: 10000 },
@@ -1547,8 +1554,21 @@
     { id: "droplet",   dur: 2800 }
   ];
   var LOGO_COOLDOWN = 7000;
-  var fxIndex = 0, fxActive = null, fxStart = 0, fxRaf = 0;
-  var fxCooldownUntil = 0, fxHandledAt = 0, fxRipples = [], fxParts = [];
+  var fxActive = null, fxStart = 0, fxRaf = 0, fxShowerDone = false;
+  var fxHandledAt = 0, fxRipples = [], fxParts = [];
+  /* Persisted cycle state: index + cooldown (wall clock) survive
+     reloads, language switches and scroll — nothing resets them. */
+  var fxIndex = 0, fxCooldownUntil = 0;
+  try {
+    fxIndex = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10) || 0;
+    fxCooldownUntil = parseInt(localStorage.getItem("ng7-logo-fx-cooldown"), 10) || 0;
+  } catch (e) { /* private mode: in-memory state still works */ }
+  function fxPersist() {
+    try {
+      localStorage.setItem("ng7-logo-fx-index", String(fxIndex));
+      localStorage.setItem("ng7-logo-fx-cooldown", String(fxCooldownUntil));
+    } catch (e) { /* ignore */ }
+  }
   var fxCanvas = document.createElement("canvas");
   fxCanvas.className = "logo-fx";
   fxCanvas.setAttribute("aria-hidden", "true");
@@ -1589,9 +1609,10 @@
   function seg(p, a, b) { return easeIO(clamp01((p - a) / (b - a))); }
 
   function startLogoEffect() {
-    var fx = LOGO_FX[fxIndex % LOGO_FX.length];
-    fxIndex++;
+    if (fxActive || Date.now() < fxCooldownUntil) return false;
+    var fx = LOGO_FX[((fxIndex % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length];
     fxActive = fx; fxStart = performance.now(); fxRipples = []; fxParts = [];
+    fxShowerDone = false;
     document.body.classList.add("fx-on", "fx-" + fx.id);
     if (fx.id === "droplet") {
       var c = logoCenter();
@@ -1604,18 +1625,23 @@
     blip("fx-" + fx.id);
     cancelAnimationFrame(fxRaf);
     fxRaf = requestAnimationFrame(fxFrame);
+    return true;
   }
   function endLogoEffect(instant) {
     if (!fxActive) return;
     fxActive = null;
     cancelAnimationFrame(fxRaf);
     fxCtx.clearRect(0, 0, innerWidth, innerHeight);
-    document.body.classList.remove("fx-on", "fx-heartbeat", "fx-water",
+    document.body.classList.remove("fx-on", "fx-classic", "fx-heartbeat", "fx-water",
       "fx-galaxy", "fx-melt", "fx-attract", "fx-wave", "fx-droplet");
     setLogoTransform("", null);
     Sky.fxStarSet("", 0);
     document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
-    fxCooldownUntil = performance.now() + LOGO_COOLDOWN; /* 7s rest */
+    /* advance exactly once per completed effect, then HARD 7s rest:
+       taps during rest never start, advance or reset the cycle */
+    fxIndex = (fxIndex + 1) % LOGO_FX.length;
+    fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
+    fxPersist();
   }
   function fxFrame(now) {
     if (!fxActive) return;
@@ -1625,6 +1651,31 @@
     fxCtx.clearRect(0, 0, W, H);
     if (prefs.reduceMotion) { /* fade only */
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
+    } else if (fxActive.id === "classic") {
+      /* the OLD luxury show, restored: rings expand/rotate, light
+         sweep, logo scale/glow, star burst then settle, meteor
+         shower, slogan shimmer (CSS body.fx-classic) ~3s */
+      var grow = seg(p, 0, .35) * (1 - seg(p, .78, 1));
+      setLogoTransform("scale(" + (1 + grow * .13) + ")", null);
+      Sky.fxStarSet(p < .55 ? "explode" : "pulse",
+                    p < .55 ? seg(p, .15, .55) : (1 - seg(p, .55, 1)) * .7, c.x, c.y);
+      if (!fxShowerDone && p > .22) { fxShowerDone = true; Sky.shower(9); }
+      for (var ri = 0; ri < 3; ri++) {
+        var rp2 = clamp01(p * 1.25 - ri * .14); if (!rp2) continue;
+        fxCtx.strokeStyle = "rgba(232,236,244," + (0.4 * (1 - rp2)) + ")";
+        fxCtx.lineWidth = 1.4;
+        fxCtx.beginPath();
+        fxCtx.ellipse(c.x, c.y, 40 + rp2 * Math.min(W, H) * .62,
+                      (40 + rp2 * Math.min(W, H) * .62) * .42, p * .9 + ri, 0, 6.283);
+        fxCtx.stroke();
+      }
+      var sweep = seg(p, .18, .72);
+      var sg2 = fxCtx.createLinearGradient(c.x - c.w, 0, c.x + c.w, 0);
+      sg2.addColorStop(Math.max(0, sweep - .18), "rgba(255,255,255,0)");
+      sg2.addColorStop(sweep, "rgba(255,255,255," + (0.20 * grow) + ")");
+      sg2.addColorStop(Math.min(1, sweep + .18), "rgba(255,255,255,0)");
+      fxCtx.fillStyle = sg2;
+      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 60 + grow * 150, 0, 6.283); fxCtx.fill();
     } else if (fxActive.id === "heartbeat") {
       var beat = Math.pow(Math.abs(Math.sin(p * Math.PI * 3)), 1.6) * (1 - p * .25);
       setLogoTransform("scale(" + (1 + beat * 0.09) + ")", null);
@@ -1798,7 +1849,7 @@
   function logoTap() {
     if (fxActive) return; /* pointerdown already handled the tap */
     if (performance.now() - fxHandledAt < 500) return; /* tap just ended it */
-    if (performance.now() < fxCooldownUntil) { /* 7s rest: tiny press only */
+    if (Date.now() < fxCooldownUntil) { /* HARD 7s rest: tiny press only, no advance */
       blip("click");
       setLogoTransform("scale(.96)", null);
       setTimeout(function () { if (!fxActive) setLogoTransform("", null); }, 160);
@@ -2263,7 +2314,7 @@
                next: LOGO_FX[fxIndex % LOGO_FX.length].id,
                active: fxActive ? fxActive.id : null,
                cooldownMs: LOGO_COOLDOWN,
-               cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - performance.now())) };
+               cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - Date.now())), index: fxIndex };
     };
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
