@@ -530,3 +530,10 @@ body.intro-playing .intro-mark{animation:markIn12 1.15s var(--lux) .42s both}
 /* Card detail layer: darker glass backing, above topbar(40)/dock(50) */
 .modal-back{z-index:60;background:rgba(0,0,0,.78)}
 .modal{position:relative;z-index:61;background:linear-gradient(160deg,rgba(16,17,21,.94),rgba(8,9,12,.96) 55%,rgba(0,0,0,.97));border:1px solid rgba(255,255,255,.20)}
+
+/* v17 detail layer: true FLIP out of the card itself */
+html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
+.modal-back{background:rgba(0,0,0,.78);transition:none;touch-action:none}
+.modal{position:fixed;margin:0;transform-origin:0 0;overflow-y:auto;overscroll-behavior:contain}
+.card.detail-source{opacity:0;transition:opacity .18s ease}
+.card{transition:transform .8s var(--lux),box-shadow .8s var(--lux),opacity .25s ease}

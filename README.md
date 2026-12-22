@@ -234,3 +234,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v16
 - Fixed section overlaps on phone (removed content-visibility wrong-height placeholders), transparent dock pill (no white blob over the label), darker glass card-detail layer above dock/topbar. SW ng7-v19.
+
+## v17
+- إعادة بناء فتح التفاصيل: الطبقة تطلع من البطاقة نفسها بالضبط (نفس المكان والحجم) وتكبر بسلاسة للوسط، المحتوى يظهر بعد 40% بدون نص مزدوج، البطاقة الأصلية تختفي مؤقتًا، والإغلاق يرجع داخل البطاقة. قفل تمرير أثناء الفتح. SW ng7-v20.
+
+## v17 (EN)
+- Detail-opening redesign: true FLIP — layer starts exactly at the tapped card rect, grows smoothly to center, content fades in after 40% (no ghost/double text), source card hidden meanwhile, close reverses back into the card; scroll locked while open. SW ng7-v20.

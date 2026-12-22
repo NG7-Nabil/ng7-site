@@ -220,7 +220,7 @@
         toggleCard(card);
       });
     });
-    expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; } modalBack.classList.remove("open","flip-open","flip-done","flip-closing"); modalBack.setAttribute("aria-hidden","true");
+    expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; } modalBack.classList.remove("open","flip-done"); document.documentElement.classList.remove("detail-lock"); modalBack.setAttribute("aria-hidden","true");
     attachTilt();
     splitSlogan();
     moveLangThumbs();
@@ -246,9 +246,7 @@
     if (!expandedCard && !modalBack.classList.contains("open")) return;
     expandedCard = null;
     if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
-    closeDetail();
-    if (restore && Math.abs(window.scrollY - expandScrollY) < 480)
-      window.scrollTo(0, expandScrollY);
+    closeDetail(); /* scroll locked while open: position never moved */
   }
   function openCard(card) {
     if (!card) return;
@@ -268,13 +266,40 @@
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
   var modalEl = modalBack.querySelector(".modal");
-  var flipSource = null, flipAnim = null;
+  var flipSource = null, flipAnim = null, bodyAnim = null, backAnim = null;
+  var detailState = "closed", detailEnd = null, detailStart = null;
+  function clampRect(r) {
+    var vw = innerWidth || 400, vh = innerHeight || 800;
+    var left = Math.max(0, Math.min(r.left, vw - 40));
+    var top = Math.max(0, Math.min(r.top, vh - 40));
+    var right = Math.max(left + 40, Math.min(r.left + r.width, vw));
+    var bottom = Math.max(top + 40, Math.min(r.top + r.height, vh));
+    return { left: left, top: top, width: right - left, height: bottom - top };
+  }
+  function endRect() {
+    var vw = innerWidth || 400, vh = innerHeight || 800;
+    var w = Math.min(680, vw - 32);
+    modalEl.style.width = w + "px"; modalEl.style.height = "auto";
+    modalEl.style.maxHeight = Math.round(vh * .88) + "px";
+    var h = Math.min(modalEl.scrollHeight || modalEl.offsetHeight || 320, vh * .88);
+    return { left: (vw - w) / 2, top: Math.max(16, (vh - h) / 2), width: w, height: h };
+  }
+  function placeModal(r) {
+    modalEl.style.left = r.left + "px"; modalEl.style.top = r.top + "px";
+    modalEl.style.width = r.width + "px"; modalEl.style.height = r.height + "px";
+  }
   function flipTransform(from, to) {
-    var sx = Math.max(from.width, 1) / Math.max(to.width, 1);
-    var sy = Math.max(from.height, 1) / Math.max(to.height, 1);
-    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
-    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
-    return "translate(" + dx + "px," + dy + "px) scale(" + sx + "," + sy + ")";
+    /* origin 0 0: layer box IS the end rect; this maps it exactly onto
+       the card rect (same left/top/width/height), nothing elsewhere. */
+    return "translate(" + (from.left - to.left) + "px," + (from.top - to.top) +
+      "px) scale(" + (from.width / to.width) + "," + (from.height / to.height) + ")";
+  }
+  function cancelAnims() {
+    [flipAnim, bodyAnim, backAnim].forEach(function (a) { if (a) try { a.cancel(); } catch (e) {} });
+    flipAnim = bodyAnim = backAnim = null;
+  }
+  function setSourceHidden(on) {
+    if (flipSource) flipSource.classList.toggle("detail-source", !!on);
   }
   function openDetail(id, sourceEl) {
     var p = CONFIG.projects.filter(function (x) { return x.id === id; })[0];
@@ -294,55 +319,75 @@
       (isReady(p) && p.url
         ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
+    cancelAnims();
     flipSource = sourceEl || null;
-    var from = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
+    var raw = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
+    detailStart = raw && raw.width > 4 ? clampRect(raw) : null;
+    document.documentElement.classList.add("detail-lock");
     modalBack.classList.add("open");
-    blip("open");
     modalBack.setAttribute("aria-hidden", "false");
-    /* Shared-element FLIP: the detail panel grows out of the tapped card
-       itself (never a bottom sheet). Reduce-motion / no WAAPI = fade. */
-    if (from && from.width > 4 && !prefs.reduceMotion && modalEl.animate) {
-      var to = modalEl.getBoundingClientRect();
-      modalBack.classList.add("flip-open");
-      if (flipAnim) flipAnim.cancel();
+    blip("open");
+    detailEnd = endRect(); placeModal(detailEnd);
+    detailState = "open";
+    if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd, state: detailState };
+    if (detailStart && !prefs.reduceMotion && modalEl.animate) {
+      setSourceHidden(true); /* no ghost duplicate behind the layer */
+      modalEl.style.willChange = "transform";
       flipAnim = modalEl.animate([
-        { transform: flipTransform(from, to), borderRadius: "30px", opacity: .92 },
-        { transform: "none", borderRadius: "36px", opacity: 1 }
-      ], { duration: 470, easing: "cubic-bezier(.22,1.18,.36,1)", fill: "both" });
-      modalBody.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1 }],
-        { duration: 470, easing: "ease", fill: "both" });
+        { transform: flipTransform(detailStart, detailEnd), borderRadius: "30px" },
+        { transform: "none", borderRadius: "36px" }
+      ], { duration: 550, easing: "cubic-bezier(.22,1.12,.36,1)", fill: "both" });
+      /* content only after 40%: never double/ghost text while growing */
+      bodyAnim = modalBody.animate(
+        [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }],
+        { duration: 550, easing: "ease", fill: "both" });
+      backAnim = modalBack.animate(
+        [{ backgroundColor: "rgba(0,0,0,0)" }, { backgroundColor: "rgba(0,0,0,.78)" }],
+        { duration: 550, easing: "ease", fill: "both" });
       flipAnim.onfinish = function () {
-        modalBack.classList.remove("flip-open"); modalBack.classList.add("flip-done");
+        modalEl.style.willChange = ""; modalBack.classList.add("flip-done");
       };
     } else {
-      modalBack.classList.add("flip-done");
+      setSourceHidden(true); modalBack.classList.add("flip-done");
     }
     try { document.getElementById("modalClose").focus({ preventScroll: true }); } catch (e) {}
   }
   function closeDetail() {
-    if (!modalBack.classList.contains("open")) return;
+    if (!modalBack.classList.contains("open") || detailState === "closing") return;
+    detailState = "closing";
     var finish = function () {
-      modalBack.classList.remove("open", "flip-open", "flip-done");
+      cancelAnims();
+      modalBack.classList.remove("open", "flip-done");
       modalBack.setAttribute("aria-hidden", "true");
-      flipSource = null;
+      document.documentElement.classList.remove("detail-lock");
+      setSourceHidden(false); /* card fades back exactly as layer lands */
+      modalEl.style.cssText = ""; modalBody.style.opacity = "";
+      flipSource = null; detailState = "closed";
+      if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd, state: detailState };
     };
-    var to = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
-    if (to && to.width > 4 && !prefs.reduceMotion && modalEl.animate &&
-        to.bottom > 0 && to.top < innerHeight) {
-      var from = modalEl.getBoundingClientRect();
-      modalBack.classList.add("flip-closing");
-      if (flipAnim) flipAnim.cancel();
+    var raw = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
+    var to = raw && raw.width > 4 ? clampRect(raw) : null;
+    if (to && detailEnd && !prefs.reduceMotion && modalEl.animate) {
+      modalEl.style.willChange = "transform";
+      bodyAnim = modalBody.animate([{ opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 }],
+        { duration: 460, easing: "ease", fill: "both" });
+      backAnim = modalBack.animate(
+        [{ backgroundColor: "rgba(0,0,0,.78)" }, { backgroundColor: "rgba(0,0,0,0)" }],
+        { duration: 460, easing: "ease", fill: "both" });
       flipAnim = modalEl.animate([
-        { transform: "none", opacity: 1 },
-        { transform: flipTransform(to, from), opacity: .92 }
-      ], { duration: 400, easing: "cubic-bezier(.4,0,.2,1)", fill: "both" });
-      modalBody.animate([{ opacity: 1 }, { opacity: 0 }],
-        { duration: 220, easing: "ease", fill: "both" });
-      flipAnim.onfinish = function () { modalBack.classList.remove("flip-closing"); finish(); };
-      setTimeout(function () { if (modalBack.classList.contains("flip-closing")) {
-        modalBack.classList.remove("flip-closing"); finish(); } }, 650);
+        { transform: "none", borderRadius: "36px" },
+        { transform: flipTransform(to, detailEnd), borderRadius: "30px" }
+      ], { duration: 460, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+      flipAnim.onfinish = finish;
+      setTimeout(function () { if (detailState === "closing") finish(); }, 700);
     } else finish();
   }
+  addEventListener("resize", function () {
+    if (detailState !== "open") return;
+    cancelAnims(); detailEnd = endRect(); placeModal(detailEnd);
+    modalEl.style.transform = "none"; modalBody.style.opacity = "1";
+    modalBack.classList.add("flip-done");
+  });
   document.getElementById("modalClose").addEventListener("click", function () { closeCard(true); });
   modalBack.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("a")) return; /* Visit works, never closes */
