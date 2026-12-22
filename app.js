@@ -849,9 +849,9 @@
       return audioCtx;
     } catch (e) { return null; }
   }
-  var waterBus = null;
-  function ensureWaterBus(ctx) {
-    if (waterBus) return waterBus;
+  var soundBus = null;
+  function ensureSoundBus(ctx) {
+    if (soundBus) return soundBus;
     var master = ctx.createGain(); master.gain.value = 0.22;
     master.connect(ctx.destination);
     var delay = ctx.createDelay(1); delay.delayTime.value = 0.17;
@@ -861,11 +861,11 @@
     var wet = ctx.createGain(); wet.gain.value = 0.2;
     delay.connect(damp).connect(feedback).connect(delay);
     delay.connect(wet).connect(master);
-    waterBus = { master: master, echo: delay };
-    return waterBus;
+    soundBus = { master: master, echo: delay };
+    return soundBus;
   }
   function voiceOut(ctx, node) {
-    var bus = ensureWaterBus(ctx);
+    var bus = ensureSoundBus(ctx);
     node.connect(bus.master); node.connect(bus.echo);
   }
   function plip(ctx, peakHz, at, peak, dur) {
@@ -909,22 +909,6 @@
     src.connect(f).connect(g); voiceOut(ctx, g);
     src.start(t0);
   }
-  function bubble(ctx, fromHz, at, peak) {
-    var t0 = ctx.currentTime + at;
-    var o = ctx.createOscillator(), g = ctx.createGain();
-    var f = ctx.createBiquadFilter();
-    f.type = "bandpass"; f.Q.value = 5;
-    o.type = "sine";
-    o.frequency.setValueAtTime(fromHz, t0);
-    o.frequency.exponentialRampToValueAtTime(fromHz * 2.1, t0 + 0.045);
-    f.frequency.setValueAtTime(fromHz * 1.4, t0);
-    f.frequency.exponentialRampToValueAtTime(fromHz * 2.6, t0 + 0.045);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
-    o.connect(f).connect(g); voiceOut(ctx, g);
-    o.start(t0); o.stop(t0 + 0.12);
-  }
   var dropBuffer = null, dropLoading = false, dropFailed = false;
   function loadDrop(ctx) {
     if (dropBuffer || dropLoading || dropFailed || !window.fetch) return;
@@ -964,13 +948,7 @@
       else if (kind === "close") seq = [[.8, 0, .9], [.65, .14, .5]];
       else if (kind === "language") seq = [[1.1, 0, .8], [1.4, .12, .75]];
       else if (kind === "logo") seq = [[.95, 0, .8], [1.15, .11, .8], [1.35, .22, .78], [1.6, .35, .7]];
-      else if (kind === "fx-water") {
-        seq = [[.85, 0, .85], [1.05, .28, .8], [1.25, .56, .75]];
-        bubble(ctx, 520, .15, .12); bubble(ctx, 640, .42, .12);
-        bubble(ctx, 780, .72, .11); bubble(ctx, 600, 1.05, .1);
-      }
       else if (kind === "fx-galaxy") seq = [[1.4, 0, .55], [1.1, .5, .55], [.85, 1, .6]];
-      else if (kind === "fx-wave") seq = [[1, 0, .85], [.85, .22, .65], [.7, .46, .5]];
       else seq = [[1, 0, .9]];
       seq.forEach(function (n) { dropNote(ctx, n[0], n[1], n[2]); });
     } catch (e) {   }
@@ -1322,33 +1300,19 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  var LOGO_FX = [
-    { id: "water",  dur: 10000 },
-    { id: "galaxy", dur: 10000 },
-    { id: "wave",   dur: 2600 }
-  ];
+  /* one logo effect only: the space / planets scene (10s), 7s rest after */
+  var LOGO_FX = [{ id: "galaxy", dur: 10000 }];
   var LOGO_COOLDOWN = 7000;
   var fxActive = null, fxStart = 0, fxRaf = 0;
-  var fxHandledAt = -1000, fxRipples = [];
-  var fxLast = "", fxCooldownUntil = 0;
+  var fxHandledAt = -1000, fxCooldownUntil = 0;
   try {
-    fxLast = store.get("ng7-logo-fx-last") || "";
-    if (!fxLast) {
-      var oldIdx = parseInt(store.get("ng7-logo-fx-index"), 10);
-      if (!isNaN(oldIdx)) fxLast = LOGO_FX[(((oldIdx - 1) % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length].id;
-    }
-    if (!LOGO_FX.some(function (f) { return f.id === fxLast; })) fxLast = "";
     fxCooldownUntil = parseInt(store.get("ng7-logo-fx-cooldown"), 10) || 0;
+    store.remove("ng7-logo-fx-last");
+    store.remove("ng7-logo-fx-index");
   } catch (e) {   }
   function fxPersist() {
-    try {
-      store.set("ng7-logo-fx-last", fxLast);
-      store.set("ng7-logo-fx-cooldown", String(fxCooldownUntil));
-    } catch (e) {   }
-  }
-  function fxPick() {
-    var pool = LOGO_FX.filter(function (f) { return f.id !== fxLast; });
-    return pool[Math.floor(Math.random() * pool.length)];
+    try { store.set("ng7-logo-fx-cooldown", String(fxCooldownUntil)); }
+    catch (e) {   }
   }
   var fxCanvas = document.createElement("canvas");
   fxCanvas.className = "logo-fx";
@@ -1598,51 +1562,6 @@
     galKey = key;
     return galArt;
   }
-  var waterArt = null;
-  function buildWaterArt() {
-    if (waterArt) return waterArt;
-    var rnd = galSeed(31337), i;
-    var tile = galCanvas(256, 256), g = tile.getContext("2d");
-    for (i = 0; i < 90; i++) {
-      var cx = rnd() * 256, cy = rnd() * 256;
-      var rx = 14 + rnd() * 46, ry = rx * (.35 + rnd() * .4), rot = rnd() * 3.14;
-      [2.6, 1.3].forEach(function (lw, j) {
-        g.strokeStyle = "rgba(190,235,255," + (j ? .20 : .07) + ")";
-        g.lineWidth = lw;
-        [-256, 0, 256].forEach(function (ox) {
-          [-256, 0, 256].forEach(function (oy) {
-            g.beginPath(); g.ellipse(cx + ox, cy + oy, rx, ry, rot, 0, 6.283); g.stroke();
-          });
-        });
-      });
-    }
-    var bub = galCanvas(72, 72), b = bub.getContext("2d");
-    var bg = b.createRadialGradient(26, 24, 4, 36, 36, 34);
-    bg.addColorStop(0, "rgba(255,255,255,.30)");
-    bg.addColorStop(.55, "rgba(190,228,255,.06)");
-    bg.addColorStop(.88, "rgba(170,220,255,.16)");
-    bg.addColorStop(1, "rgba(220,245,255,.55)");
-    b.fillStyle = bg; b.beginPath(); b.arc(36, 36, 33, 0, 6.283); b.fill();
-    b.strokeStyle = "rgba(235,250,255,.85)"; b.lineWidth = 1.6;
-    b.beginPath(); b.arc(36, 36, 32.4, Math.PI * .75, Math.PI * 1.45); b.stroke();
-    b.strokeStyle = "rgba(170,220,255,.4)"; b.lineWidth = 2.4;
-    b.beginPath(); b.arc(36, 36, 31.5, Math.PI * .12, Math.PI * .62); b.stroke();
-    b.fillStyle = "rgba(255,255,255,.95)";
-    b.beginPath(); b.ellipse(24, 21, 6.5, 3.6, -.7, 0, 6.283); b.fill();
-    b.fillStyle = "rgba(255,255,255,.55)";
-    b.beginPath(); b.arc(47, 50, 2.4, 0, 6.283); b.fill();
-    var bubbles = [], snow = [], sparkles = [];
-    for (i = 0; i < 36; i++)
-      bubbles.push({ x: rnd(), off: rnd(), r: 2.5 + Math.pow(rnd(), 1.6) * 13,
-                     sp: .55 + rnd() * .9, ph: rnd() * 6.283, depth: rnd() });
-    for (i = 0; i < 80; i++)
-      snow.push({ x: rnd(), y: rnd(), r: .5 + rnd() * 1.5, ph: rnd() * 6.283, o: .12 + rnd() * .4 });
-    for (i = 0; i < 46; i++)
-      sparkles.push({ x: rnd(), y: Math.pow(rnd(), 1.7) * .55, ph: rnd() * 6.283, s: .8 + rnd() * 1.8 });
-    waterArt = { caustics: fxCtx.createPattern(tile, "repeat"), bubble: bub,
-                 bubbles: bubbles, snow: snow, sparkles: sparkles };
-    return waterArt;
-  }
   function fxResize() {
     var dpr = Math.min(devicePixelRatio || 1, 1.5);
     fxCanvas.width = Math.round(innerWidth * dpr);
@@ -1655,13 +1574,8 @@
       buildGalaxyArt(innerWidth, innerHeight);
     } catch (e) {   }
   }
-  function prebuildFx() { prebuildGalaxy(); try { buildWaterArt(); } catch (e) {   } }
-  if (window.requestIdleCallback) requestIdleCallback(prebuildFx, { timeout: 2500 });
-  else setTimeout(prebuildFx, 1400);
-  function logoCenter(el) {
-    var r = (el || logoBtn).getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
-  }
+  if (window.requestIdleCallback) requestIdleCallback(prebuildGalaxy, { timeout: 2500 });
+  else setTimeout(prebuildGalaxy, 1400);
   function setLogoTransform(t, o) {
     [logoBtn].forEach(function (el) {
       if (!el) return;
@@ -1674,23 +1588,20 @@
   function seg(p, a, b) { return easeIO(clamp01((p - a) / (b - a))); }
   function startLogoEffect() {
     if (fxActive || Date.now() < fxCooldownUntil) return false;
-    var fx = fxPick();
-    fxActive = fx; fxStart = performance.now(); fxRipples = [];
-    document.body.classList.add("fx-on", "fx-" + fx.id);
-    blip("fx-" + fx.id);
+    fxActive = LOGO_FX[0]; fxStart = performance.now();
+    document.body.classList.add("fx-on", "fx-galaxy");
+    blip("fx-galaxy");
     cancelAnimationFrame(fxRaf);
     fxRaf = requestAnimationFrame(fxFrame);
     return true;
   }
   function endLogoEffect(instant) {
     if (!fxActive) return;
-    fxLast = fxActive.id;
     fxActive = null;
     cancelAnimationFrame(fxRaf);
     fxCtx.clearRect(0, 0, innerWidth, innerHeight);
-    document.body.classList.remove("fx-on", "fx-water", "fx-galaxy", "fx-wave");
+    document.body.classList.remove("fx-on", "fx-galaxy");
     setLogoTransform("", null);
-    document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
   }
@@ -1698,107 +1609,11 @@
     if (!fxActive) return;
     var dur = prefs.reduceMotion ? 900 : fxActive.dur;
     var p = clamp01((now - fxStart) / dur);
-    var W = innerWidth, H = innerHeight, c = logoCenter();
+    var W = innerWidth, H = innerHeight;
     fxCtx.clearRect(0, 0, W, H);
     if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
-    } else if (fxActive.id === "water") {
-      var flood = seg(p, 0, .18) * (1 - seg(p, .86, 1));
-      var R = Math.hypot(W, H) * flood;
-      var wa = buildWaterArt();
-      var depth = fxCtx.createLinearGradient(0, 0, 0, H);
-      depth.addColorStop(0, "rgba(150,205,238,.26)");
-      depth.addColorStop(.38, "rgba(80,150,205,.22)");
-      depth.addColorStop(.78, "rgba(28,84,140,.30)");
-      depth.addColorStop(1, "rgba(10,48,92,.42)");
-      fxCtx.save();
-      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, Math.max(R, 1), 0, 6.283); fxCtx.clip();
-      fxCtx.globalAlpha = flood;
-      fxCtx.fillStyle = depth; fxCtx.fillRect(0, 0, W, H);
-      for (var ray = 0; ray < 5; ray++) {
-        var rayX = W * (.08 + ray * .21) + Math.sin(now * .00021 + ray * 1.9) * 26;
-        var rayA = .028 + .02 * (0.5 + 0.5 * Math.sin(now * .00034 + ray * 2.4));
-        var rg = fxCtx.createLinearGradient(rayX, 0, rayX + W * .16, H);
-        rg.addColorStop(0, "rgba(215,242,255," + rayA + ")");
-        rg.addColorStop(1, "rgba(215,242,255,0)");
-        fxCtx.fillStyle = rg;
-        fxCtx.beginPath();
-        fxCtx.moveTo(rayX, -10); fxCtx.lineTo(rayX + W * .075, -10);
-        fxCtx.lineTo(rayX + W * .30, H + 10); fxCtx.lineTo(rayX + W * .10, H + 10);
-        fxCtx.closePath(); fxCtx.fill();
-      }
-      fxCtx.globalCompositeOperation = "lighter";
-      [[1, now * .012, now * .007, .50], [1.7, -now * .008, now * .005, .34]].forEach(function (L) {
-        fxCtx.save();
-        fxCtx.globalAlpha = flood * L[3] * seg(p, .05, .3);
-        fxCtx.translate(-(L[1] % 256), -(L[2] % 256));
-        fxCtx.scale(L[0], L[0]);
-        fxCtx.fillStyle = wa.caustics;
-        fxCtx.fillRect(0, 0, (W + 300) / L[0], (H + 300) / L[0]);
-        fxCtx.restore();
-      });
-      fxCtx.globalCompositeOperation = "source-over";
-      wa.snow.forEach(function (sn) {
-        var sx = (sn.x * W + Math.sin(now * .0003 + sn.ph) * 9 + W) % W;
-        var sy = (sn.y * H + now * .004 * (0.5 + sn.r * .3)) % H;
-        fxCtx.globalAlpha = flood * sn.o;
-        fxCtx.fillStyle = "#dff2ff";
-        fxCtx.beginPath(); fxCtx.arc(sx, sy, sn.r, 0, 6.283); fxCtx.fill();
-      });
-      wa.bubbles.forEach(function (bb) {
-        var rise = (bb.off + now * .000016 * bb.sp * (0.6 + bb.r * .05)) % 1.08;
-        var by = H * (1.04 - rise);
-        var bx = bb.x * W + Math.sin(now * .0016 * bb.sp + bb.ph) * (3 + bb.r * .45);
-        var wob = 1 + Math.sin(now * .006 + bb.ph) * .07;
-        fxCtx.globalAlpha = flood * (.34 + bb.depth * .6);
-        fxCtx.drawImage(wa.bubble, bx - bb.r * wob, by - bb.r / wob,
-                        bb.r * 2 * wob, bb.r * 2 / wob);
-      });
-      wa.sparkles.forEach(function (sp2) {
-        var tw2 = Math.pow(0.5 + 0.5 * Math.sin(now * .0022 + sp2.ph), 6);
-        if (tw2 < .04) return;
-        fxCtx.globalAlpha = flood * tw2 * .85;
-        fxCtx.fillStyle = "#ffffff";
-        fxCtx.beginPath();
-        fxCtx.arc(sp2.x * W, sp2.y * H, sp2.s * (0.6 + tw2), 0, 6.283); fxCtx.fill();
-      });
-      var fresnel = fxCtx.createLinearGradient(0, 0, 0, H * .34);
-      fresnel.addColorStop(0, "rgba(235,250,255,.30)");
-      fresnel.addColorStop(1, "rgba(235,250,255,0)");
-      fxCtx.globalAlpha = flood;
-      fxCtx.fillStyle = fresnel; fxCtx.fillRect(0, 0, W, H * .34);
-      fxCtx.restore();
-      fxCtx.globalAlpha = flood * .8;
-      fxCtx.strokeStyle = "rgba(225,246,255,.75)"; fxCtx.lineWidth = 1.6;
-      fxCtx.beginPath();
-      fxCtx.arc(c.x, c.y, Math.max(R - 1, 1), Math.PI * 1.05, Math.PI * 1.95); fxCtx.stroke();
-      fxCtx.globalAlpha = flood * .28;
-      fxCtx.strokeStyle = "rgba(120,190,235,.8)"; fxCtx.lineWidth = 5;
-      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, Math.max(R - 4, 1), 0, 6.283); fxCtx.stroke();
-      fxCtx.globalAlpha = 1;
-      fxRipples = fxRipples.filter(function (r) { return now - r.t < 1600; });
-      fxRipples.forEach(function (r) {
-        var rp = (now - r.t) / 1600;
-        [0, .16, .34].forEach(function (off) {
-          var q = clamp01(rp - off); if (!q) return;
-          var rw = 10 + q * 175;
-          fxCtx.strokeStyle = "rgba(8,44,80," + (0.34 * (1 - q)) + ")";
-          fxCtx.lineWidth = 2.6;
-          fxCtx.beginPath(); fxCtx.ellipse(r.x, r.y + 2.5, rw, rw * .40, 0, 0, 6.283); fxCtx.stroke();
-          fxCtx.strokeStyle = "rgba(230,248,255," + (0.72 * (1 - q)) + ")";
-          fxCtx.lineWidth = 1.5;
-          fxCtx.beginPath(); fxCtx.ellipse(r.x, r.y, rw, rw * .40, 0, 0, 6.283); fxCtx.stroke();
-        });
-        if (rp < .5) {
-          var hop = Math.sin(rp * 2 * Math.PI) * 15 * (1 - rp * 2);
-          fxCtx.globalAlpha = .9;
-          fxCtx.drawImage(wa.bubble, r.x - 6, r.y - 12 - hop, 12, 12);
-          fxCtx.globalAlpha = 1;
-        }
-      });
-      var suck = seg(p, .86, 1);
-      setLogoTransform("scale(" + (1 + flood * .06 - suck * .1) + ")", null);
-    } else if (fxActive.id === "galaxy") {
+    } else {
       /* reel recreation: Sun near center, planets on tilted elliptical
          orbits over a Milky Way band, camera drifts + zooms toward Earth */
       var fadeIn = seg(p, 0, .14), fadeOut = 1 - seg(p, .86, 1);
@@ -1923,30 +1738,6 @@
       fxCtx.fillStyle = art.grain;
       fxCtx.fillRect(0, 0, W + 140, H + 140);
       fxCtx.restore();
-    } else if (fxActive.id === "wave") {
-      var wr = seg(p, 0, .85) * Math.hypot(W, H);
-      [0, 46, 92].forEach(function (off, i) {
-        if (wr - off <= 0) return;
-        fxCtx.strokeStyle = "rgba(160,210,240," + (0.16 - i * .04) * (1 - p) + ")";
-        fxCtx.lineWidth = 15 - i * 4;
-        fxCtx.beginPath(); fxCtx.arc(c.x, c.y, wr - off, 0, 6.283); fxCtx.stroke();
-        fxCtx.strokeStyle = "rgba(225,244,255," + (0.55 - i * .15) * (1 - p) + ")";
-        fxCtx.lineWidth = 1.8 - i * .35;
-        fxCtx.beginPath(); fxCtx.arc(c.x, c.y, wr - off, 0, 6.283); fxCtx.stroke();
-        fxCtx.strokeStyle = "rgba(255,255,255," + (0.75 - i * .2) * (1 - p) + ")";
-        fxCtx.lineWidth = 2.4 - i * .5;
-        fxCtx.beginPath();
-        fxCtx.arc(c.x, c.y, wr - off, Math.PI * 1.08, Math.PI * 1.52);
-        fxCtx.stroke();
-      });
-      document.querySelectorAll(".card").forEach(function (card) {
-        var r = card.getBoundingClientRect();
-        var d = Math.hypot(r.left + r.width / 2 - c.x, r.top + r.height / 2 - c.y);
-        var hit = Math.max(0, 1 - Math.abs(d - wr) / 130);
-        card.style.transform = hit ? "scale(" + (1 + hit * .035) + ") translateY(" +
-          (-hit * 5) + "px)" : "";
-      });
-      setLogoTransform("scale(" + (1 + Math.sin(p * Math.PI) * .07) + ")", null);
     }
     if (p >= 1) { endLogoEffect(); return; }
     fxRaf = requestAnimationFrame(fxFrame);
@@ -1988,14 +1779,9 @@
   document.addEventListener("pointerdown", function (e) {
     if (!fxActive) return;
     fxHandledAt = performance.now();
-    if (fxActive.id === "water") {
-      fxRipples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-      blip("click");
-    } else if (fxActive.id === "galaxy") {
-      var dur = prefs.reduceMotion ? 900 : fxActive.dur;
-      fxStart = Math.min(fxStart, performance.now() - dur * .86);
-      blip("close");
-    } else endLogoEffect();
+    var dur = prefs.reduceMotion ? 900 : fxActive.dur;
+    fxStart = Math.min(fxStart, performance.now() - dur * .86);
+    blip("close");
   }, true);
   var spaceActive = false;
   function enterSpaceMode() {
@@ -2340,7 +2126,6 @@
     window.NG7.logoFx = function () {
       return { order: LOGO_FX.map(function (f) { return f.id; }),
                durations: LOGO_FX.map(function (f) { return f.dur; }),
-               random: true, last: fxLast,
                active: fxActive ? fxActive.id : null,
                cooldownMs: LOGO_COOLDOWN,
                cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - Date.now())) };

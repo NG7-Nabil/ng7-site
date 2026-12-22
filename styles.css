@@ -501,16 +501,8 @@ body.glass-cursor,body.glass-cursor a,body.glass-cursor button,body.glass-cursor
 html[data-theme="light"] .footer-giant{-webkit-text-stroke-color:rgba(20,22,28,.22)}
 html.reduce-motion .cursor-dot,html.reduce-motion .cursor-ring{display:none}
 .logo-fx{position:fixed;inset:0;z-index:44;pointer-events:none}
-body.fx-water main,body.fx-water .topbar,body.fx-water .dock-wrap,body.fx-water footer{animation:fxFloat 3.4s ease-in-out infinite}
-body.fx-water .card{animation:fxBob 2.8s ease-in-out infinite!important}
-body.fx-water .card:nth-child(2){animation-delay:.35s!important}
-body.fx-water .card:nth-child(3){animation-delay:.7s!important}
-body.fx-water .card:nth-child(4){animation-delay:1.05s!important}
-@keyframes fxFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(.12deg)}}
-@keyframes fxBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 body.fx-galaxy main,body.fx-galaxy .topbar,body.fx-galaxy .dock-wrap,body.fx-galaxy footer{opacity:0;transition:opacity 1.3s ease;pointer-events:none}
 main,.topbar,.dock-wrap,footer{transition:opacity 1.1s ease}
-html.reduce-motion body.fx-water main,html.reduce-motion body.fx-water .card,html.reduce-motion body.fx-water .topbar,html.reduce-motion body.fx-water .dock-wrap{animation:none!important}
 
 [data-text],[data-ui]{unicode-bidi:plaintext}
 .section-head{position:relative;z-index:1}
