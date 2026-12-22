@@ -649,3 +649,61 @@ html.reduce-motion .dock,html.reduce-motion .dock-pill,html.reduce-motion .lang-
   transition-duration:.01s!important}
 @media(prefers-reduced-motion:reduce){
   button,a,.card,.dock,.dock-pill,.lang-thumb{transition-duration:.01s!important}}
+
+/* ---------- v7: transparent logo (no square possible) + liquid finger glass ---------- */
+.logo-btn img,.intro-mark img{
+  width:min(88vw,620px);height:auto;
+  mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none;
+  filter:drop-shadow(0 14px 34px rgba(0,0,0,.55)) drop-shadow(0 0 22px rgba(232,234,239,.14))}
+.intro-mark img{width:min(82vw,540px)}
+.ss-mark{width:min(210px,52vw);height:auto;border-radius:0;box-shadow:none;
+  filter:drop-shadow(0 8px 22px rgba(0,0,0,.5))}
+.logo-frame{padding:22px 26px;background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
+  -webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7)}
+.logo-frame img{width:min(210px,46vw);height:auto}
+html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
+html[data-theme="light"] .ss-mark,html[data-theme="light"] .logo-frame img{
+  mix-blend-mode:normal;filter:invert(.88) drop-shadow(0 10px 24px rgba(30,32,60,.25))}
+@media(max-width:640px){.logo-btn img{width:min(92vw,440px)}}
+
+/* dock pill: grab it and play left/right like water */
+.dock-bar{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.dock-bar:active{cursor:grabbing}
+.dock-pill{transform-origin:50% 50%;will-change:transform,width;overflow:hidden}
+.dock-pill::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(90px circle at var(--mx,50%) 30%,rgba(255,255,255,.55),transparent 65%)}
+.dock-pill.dragging{transition:none;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.2),
+    0 14px 34px rgba(0,0,0,.5),0 0 34px rgba(232,234,239,.28)}
+.lang-pill,.lang-seg{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.lang-thumb{transform-origin:50% 50%;will-change:transform,width;overflow:hidden}
+.lang-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(60px circle at var(--mx,50%) 30%,rgba(255,255,255,.7),transparent 65%)}
+.lang-thumb.dragging{transition:none;
+  box-shadow:inset 0 1px 0 #fff,0 8px 22px rgba(0,0,0,.45),0 0 24px rgba(232,234,239,.35)}
+@keyframes liquidWobble{
+  0%{scale:1.16 .84}38%{scale:.94 1.07}68%{scale:1.045 .965}100%{scale:1 1}}
+.liquid-wobble{animation:liquidWobble .55s cubic-bezier(.34,1.45,.4,1)}
+
+/* finger-tracked specular glow on every glass surface */
+.btn,.chip,.card-arrow,.eco-row,.topbar-inner{position:relative;overflow:hidden}
+.liquid-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+  background:radial-gradient(200px circle at var(--mx,50%) var(--my,50%),
+    rgba(255,255,255,.30),rgba(255,255,255,.08) 45%,transparent 68%);
+  opacity:0;transition:opacity .3s ease}
+.liquid-on>.liquid-glow{opacity:1}
+.card.liquid-on,.about.liquid-on,.eco.liquid-on,.topbar-inner.liquid-on{
+  box-shadow:0 34px 80px rgba(0,0,0,.66),0 0 0 1px rgba(255,255,255,.32),
+    0 0 46px rgba(215,220,230,.18),inset 0 1.5px 0 rgba(255,255,255,.9),
+    inset 0 -1px 0 rgba(255,255,255,.16),inset 1px 0 0 rgba(255,255,255,.34),
+    inset -1px 0 0 rgba(255,255,255,.13),inset 0 0 48px rgba(255,255,255,.07)}
+.glass.liquid-on::after{opacity:1}
+.liquid-ripple{position:absolute;border-radius:50%;pointer-events:none;z-index:1;
+  border:1.5px solid rgba(255,255,255,.55);
+  background:radial-gradient(circle,rgba(255,255,255,.20),rgba(255,255,255,.05) 55%,transparent 72%);
+  transform:scale(.12);opacity:.95;animation:liquidRipple .68s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes liquidRipple{to{transform:scale(1);opacity:0}}
+html.reduce-motion .liquid-ripple,html.reduce-motion .liquid-glow{display:none}
+html.reduce-motion .liquid-wobble{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .liquid-ripple,.liquid-glow{display:none}.liquid-wobble{animation:none}}

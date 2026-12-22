@@ -77,6 +77,7 @@
   var langAnimTimer = null;
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
+      if (pill.dataset.liquidDrag) return;
       var thumb = pill.querySelector(".lang-thumb");
       if (!thumb) {
         thumb = document.createElement("span");
@@ -367,6 +368,7 @@
   var dockItems = dockBar ? Array.prototype.slice.call(dockBar.querySelectorAll("a,button")) : [];
   function movePill(el) {
     if (!dockPill || !el) return;
+    if (dockBar && dockBar.dataset.liquidDrag) return;
     dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
     dockPill.style.width = el.offsetWidth + "px";
     dockPill.style.transform = "translateX(" + el.offsetLeft + "px)";
@@ -395,6 +397,251 @@
   }
   requestAnimationFrame(pillForHash);
   setTimeout(pillForHash, 350);
+
+  /* =====================================================================
+     LIQUID FINGER GLASS — the glass follows his finger like water.
+     Dock + language pills are draggable left/right: they stretch and
+     squash with drag velocity, the specular highlight rides inside
+     them, and on release they spring to the nearest item with a
+     liquid wobble. Every glass surface tracks the finger with a
+     lerped specular glow, cards tilt toward the touch, and taps
+     send a water ripple. Transform/opacity/CSS-vars only, rAF lerp.
+     Vertical scrolling is never blocked: the dock uses
+     touch-action:pan-y, so a vertical gesture scrolls the page and
+     only a horizontal drag grabs the pill.
+     ===================================================================== */
+  var Liquid = (function () {
+    function reduced() { return !!prefs.reduceMotion; }
+    var suppressClickUntil = 0;
+    document.addEventListener("click", function (e) {
+      if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
+
+    /* ----- finger-tracked specular glow + tilt + ripple ----- */
+    var SEL = ".card,.eco,.about,.topbar-inner,.modal,.btn,.chip,.card-arrow,.eco-row,.dock";
+    var tracked = new Map(), glowRaf = 0;
+    function ensureGlow(el) {
+      if (el.classList.contains("dock") || el.classList.contains("modal")) return;
+      if (!el.querySelector(":scope > .liquid-glow")) {
+        var g = document.createElement("span");
+        g.className = "liquid-glow"; g.setAttribute("aria-hidden", "true");
+        el.appendChild(g);
+      }
+    }
+    function glowLoop() {
+      glowRaf = 0;
+      var active = false;
+      tracked.forEach(function (st, el) {
+        st.x += (st.tx - st.x) * 0.18;               /* water lag, no jumps */
+        st.y += (st.ty - st.y) * 0.18;
+        el.style.setProperty("--mx", (st.x * 100) + "%");
+        el.style.setProperty("--my", (st.y * 100) + "%");
+        if (el.classList.contains("card") && st.held) {
+          el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - st.y) * 6) +
+            "deg) rotateY(" + ((st.x - 0.5) * 8) + "deg) translateY(-3px) scale(1.012)";
+        }
+        if (Math.abs(st.tx - st.x) > 0.001 || Math.abs(st.ty - st.y) > 0.001) active = true;
+      });
+      if (active) glowRaf = requestAnimationFrame(glowLoop);
+    }
+    function track(el, e, held) {
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var st = tracked.get(el);
+      if (!st) { st = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, held: false }; tracked.set(el, st); }
+      st.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      st.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      if (held) st.held = true;
+      ensureGlow(el);
+      el.classList.add("liquid-on");
+      if (!glowRaf) glowRaf = requestAnimationFrame(glowLoop);
+    }
+    function release(el) {
+      el.classList.remove("liquid-on");
+      var st = tracked.get(el);
+      if (st) st.held = false;
+      if (el.classList.contains("card")) el.style.transform = "";
+    }
+    function ripple(el, e) {
+      if (el.classList.contains("dock") || el.classList.contains("modal")) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      var size = Math.max(r.width, r.height) * 1.15;
+      var s = document.createElement("span");
+      s.className = "liquid-ripple"; s.setAttribute("aria-hidden", "true");
+      s.style.width = s.style.height = size + "px";
+      s.style.left = (e.clientX - r.left - size / 2) + "px";
+      s.style.top = (e.clientY - r.top - size / 2) + "px";
+      el.appendChild(s);
+      setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 720);
+    }
+    function surfaceOf(e) {
+      return e.target && e.target.closest ? e.target.closest(SEL) : null;
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (reduced()) return;
+      var el = surfaceOf(e);
+      if (el) track(el, e, e.buttons > 0);
+    }, { passive: true });
+    document.addEventListener("pointerdown", function (e) {
+      if (reduced()) return;
+      var el = surfaceOf(e);
+      if (el) { track(el, e, true); ripple(el, e); }
+    }, { passive: true });
+    ["pointerup", "pointercancel"].forEach(function (ev) {
+      document.addEventListener(ev, function () {
+        document.querySelectorAll(".liquid-on").forEach(release);
+      }, { passive: true });
+    });
+    document.addEventListener("pointerout", function (e) {
+      var el = surfaceOf(e);
+      if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) release(el);
+    }, { passive: true });
+
+    /* ----- draggable liquid pill (dock + language) ----- */
+    function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap) {
+      if (!bar || !items.length) return null;
+      var st = { id: null, dragging: false, startX: 0, startY: 0, lastX: 0, lastT: 0,
+                 cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [] };
+      function nearest(x) {
+        var best = 0, bd = Infinity;
+        st.centers.forEach(function (c, i) {
+          var d = Math.abs(c - x); if (d < bd) { bd = d; best = i; }
+        });
+        return best;
+      }
+      function renderPill() {
+        var pill = pillOf(); if (!pill) return;
+        var stretch = Math.min(Math.abs(st.vel) / 1300, 0.34);   /* liquid stretch */
+        pill.style.width = st.width + "px";
+        pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
+          (1 + stretch) + "," + (1 - stretch * 0.55) + ")";      /* squash */
+      }
+      function loop() {
+        st.raf = 0;
+        if (!st.dragging) return;
+        st.cur += (st.target - st.cur) * 0.34;                    /* follows like water */
+        st.width += (st.targetWidth - st.width) * 0.34;
+        st.vel *= 0.85;
+        renderPill();
+        if (Math.abs(st.target - st.cur) > 0.2 || Math.abs(st.targetWidth - st.width) > 0.2 ||
+            Math.abs(st.vel) > 4)
+          st.raf = requestAnimationFrame(loop);
+        else { st.cur = st.target; st.width = st.targetWidth; renderPill(); }
+      }
+      function kick() { if (!st.raf) st.raf = requestAnimationFrame(loop); }
+      bar.addEventListener("pointerdown", function (e) {
+        if (reduced() || (e.button && e.button > 0)) return;
+        st.id = e.pointerId;
+        st.startX = st.lastX = e.clientX; st.startY = e.clientY;
+        st.lastT = performance.now(); st.vel = 0; st.dragging = false;
+        st.centers = items.map(function (i) { return i.offsetLeft + i.offsetWidth / 2; });
+        var idx = Math.max(0, getActive());
+        st.cur = st.target = st.centers[idx] || 0;
+        st.width = st.targetWidth = items[idx] ? items[idx].offsetWidth : 0;
+      });
+      bar.addEventListener("pointermove", function (e) {
+        if (st.id === null || e.pointerId !== st.id || reduced()) return;
+        var dx = e.clientX - st.startX, dy = e.clientY - st.startY;
+        if (!st.dragging) {
+          if (Math.abs(dx) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) { st.id = null; return; } /* vertical = scroll */
+          st.dragging = true;
+          bar.dataset.liquidDrag = "1";
+          var pill = pillOf(); if (pill) pill.classList.add("dragging");
+          try { bar.setPointerCapture(e.pointerId); } catch (err) { /* jsdom/old */ }
+        }
+        e.preventDefault();
+        var now = performance.now(), dt = Math.max(now - st.lastT, 1);
+        st.vel = st.vel * 0.6 + ((e.clientX - st.lastX) / dt * 16.7) * 0.4;
+        st.lastX = e.clientX; st.lastT = now;
+        var rect = bar.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        x = Math.max(st.centers[0], Math.min(st.centers[st.centers.length - 1], x));
+        st.target = x;
+        var idx = nearest(x);
+        st.targetWidth = items[idx].offsetWidth * 1.07;
+        if (setActive) setActive(idx);
+        var p = pillOf();
+        if (p) p.style.setProperty("--mx",
+          (((x - (st.cur - st.width / 2)) / Math.max(st.width, 1)) * 100) + "%");
+        kick();
+      });
+      function finish(e) {
+        if (st.id === null || (e && e.pointerId !== st.id)) return;
+        st.id = null;
+        if (!st.dragging) return;
+        st.dragging = false;
+        delete bar.dataset.liquidDrag;
+        var pill = pillOf();
+        var idx = nearest(st.target), item = items[idx];
+        if (pill) {
+          pill.classList.remove("dragging");
+          pill.style.width = item.offsetWidth + "px";
+          pill.style.transform = "translateX(" + item.offsetLeft + "px) scale(1,1)";
+          pill.classList.remove("liquid-wobble");
+          void pill.offsetWidth;
+          pill.classList.add("liquid-wobble");
+        }
+        if (setActive) setActive(idx);
+        if (onSnap) onSnap(item, idx);          /* navigate / switch language */
+        suppressNextClick();                     /* the release click is not a tap */
+      }
+      bar.addEventListener("pointerup", finish);
+      bar.addEventListener("pointercancel", finish);
+      return st;
+    }
+
+    var dockDrag = makeDraggable(dockBar,
+      function () { return dockPill; }, dockItems,
+      function () {
+        var i = dockItems.findIndex(function (x) { return x.classList.contains("active"); });
+        return i < 0 ? 0 : i;
+      },
+      function (idx) {
+        dockItems.forEach(function (x, i) { x.classList.toggle("active", i === idx); });
+      },
+      function (item) {
+        if (item === menuBtn) {
+          var opening = !dock.classList.contains("open");
+          setDock(opening); blip(opening ? "open" : "close");
+        } else {
+          setDock(false);
+          var href = item.getAttribute("href");
+          if (href) location.hash = href;
+        }
+        movePill(item);
+      });
+
+    var langDrags = [];
+    document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
+      var btns = Array.prototype.slice.call(pill.querySelectorAll("button"));
+      langDrags.push(makeDraggable(pill,
+        function () { return pill.querySelector(".lang-thumb"); }, btns,
+        function () {
+          var i = btns.findIndex(function (b) { return b.getAttribute("aria-pressed") === "true"; });
+          return i < 0 ? 0 : i;
+        },
+        null,
+        function (btn) { btn.click(); }));
+    });
+
+    return {
+      dockDrag: dockDrag,
+      langDrags: langDrags,
+      refresh: function () { /* delegation covers re-rendered cards */ },
+      debugState: function () {
+        return {
+          dockDragging: !!(dockDrag && dockDrag.dragging),
+          pillTransform: dockPill ? dockPill.style.transform : "",
+          pillWidth: dockPill ? dockPill.style.width : "",
+          trackedSurfaces: tracked.size
+        };
+      }
+    };
+  })();
+  window.NG7Liquid = Liquid;
 
   /* ---------- share / QR ---------- */
   function siteURL() { return location.href.split("#")[0].split("?")[0]; }
@@ -428,21 +675,10 @@
     else document.getElementById("copyLinkBtn").click();
   });
 
-  /* ---------- card tilt + specular tracking ---------- */
-  function attachTilt() {
-    if (prefs.reduceMotion) return;
-    document.querySelectorAll(".card,.eco,.about").forEach(function (el) {
-      el.onpointermove = function (e) {
-        var r = el.getBoundingClientRect();
-        var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-        el.style.setProperty("--mx", (px * 100) + "%");
-        el.style.setProperty("--my", (py * 100) + "%");
-        if (el.classList.contains("card") && matchMedia("(hover:hover)").matches)
-          el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - py) * 7) + "deg) rotateY(" + ((px - 0.5) * 9) + "deg) translateY(-4px)";
-      };
-      el.onpointerleave = function () { el.style.transform = ""; };
-    });
-  }
+  /* ---------- card tilt + specular tracking ----------
+     Handled by the Liquid finger-glass module above (delegated, so
+     re-rendered cards are covered); this hook stays for render(). */
+  function attachTilt() { if (window.NG7Liquid) window.NG7Liquid.refresh(); }
 
   /* ---------- cursor glow ---------- */
   var glowEl = document.getElementById("cursorGlow");

@@ -44,6 +44,8 @@
 - **وضع الفضاء المخفي**: اضغط شعار NG7 مطولًا (ثانية تقريبًا) لفضاء كامل الشاشة
   بنجوم أكثف؛ اضغط في أي مكان أو Esc للخروج. الضغطة العادية تبقى لعرض الشهب.
 
+- **لوغو شفاف + زجاج سائل يتبع الإصبع**: اللوغو صار PNG شفافًا (الأسود شفاف والحروف الكروم باقية) فلا مربع أبدًا. حبة القائمة السفلية وحبة اللغة تنسحبان يمينًا ويسارًا بالإصبع: تتمددان وتنضغطان مثل الماء حسب سرعة السحب، واللمعة تركب داخلهما، وعند الإفلات تقفزان لأقرب عنصر باهتزاز سائل وتنتقلان إليه؛ اللمسة العادية تشتغل، والنزول العمودي يمرّر الصفحة عادي. كل سطح زجاجي يتبع إصبعك بلمعة ناعمة، والبطاقات تميل نحو لمستك، والضغطة تسوي موجة ماء.
+
 ## العمل بدون إنترنت
 - بعد أول فتح على رابط HTTPS، يُخزَّن الموقع كاملًا على الجهاز (الواجهة،
   الـ Admin، الخطوط، الأيقونات، كل شيء) ويشتغل **بدون إنترنت** كواجهة رئيسية:
@@ -123,6 +125,8 @@ to edit everything.
   space; tap anywhere or press Esc to exit. A normal tap still triggers the
   meteor shower.
 
+- **Transparent logo + liquid finger glass**: the logo is now a transparent PNG (black keyed out, chrome letters kept) so no square is possible. The dock pill and language pill drag left/right with your finger: they stretch and squash like water with drag velocity, the specular highlight rides inside them, and on release they spring to the nearest item with a liquid wobble and navigate/switch; plain taps still work and vertical scrolling is never blocked. Every glass surface tracks your finger with a lerped specular glow, cards tilt toward your touch, and taps send a water ripple.
+
 ## Offline use
 - After the first load over HTTPS, the whole site is stored on the device
   (interface, admin, fonts, icons — everything) and works **fully offline**
@@ -170,3 +174,5 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - v4: original-site luxury monochrome (pure black, huge blended chrome logo with no square edges, framed logo in ecosystem, thin type, underlined explore link, large project panels with circular arrow, ecosystem list rows), no blue tap highlight anywhere, project detail expands from the tapped card (FLIP) and closes back into it. SW ng7-v7.
 - v4b: glassy cards with shiny silver rim edges (specular top edge, corner glints, inner glow, sheen sweep on hover/tap) on project/about/ecosystem cards, dock, modal, admin panels.
 - v4c: everything liquid glass + iOS spring smoothness (topbar/dock/buttons/chips/inputs/switches/pills glassy with shiny edges; spring press/slide/FLIP/language/reveal, transform/opacity only, admin too).
+
+- v7: transparent alpha logo everywhere (hero/intro/screensaver/admin lock/ecosystem frame; app icon stays the full picture) + liquid finger glass (draggable dock/language pills with velocity stretch/squash, in-pill specular, spring snap + wobble; finger-tracked glow, card tilt, tap ripples; vertical scroll untouched). SW ng7-v10.
