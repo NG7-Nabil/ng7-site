@@ -189,6 +189,13 @@
         '<div class="card-foot"><div class="card-meta"><span class="cat">' + esc(t(p.category)) + '</span>' +
         '<span class="card-status">' + esc(projectChip(p)) + '</span></div>' +
         '<button type="button" class="card-arrow" data-detail="' + esc(p.id) + '" aria-label="' + esc(ui("details")) + '">↗</button></div>' +
+        '<div class="card-detail" aria-hidden="true"><div class="card-detail-in">' +
+          '<p class="full">' + esc(t(p.full) || t(p.short)) + '</p>' +
+          (((p.features && (p.features[lang] || p.features.en)) || []).length
+            ? '<h4>' + esc(ui("features")) + '</h4><ul>' +
+              ((p.features[lang] || p.features.en)).map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("") + '</ul>' : '') +
+          '<div class="meta">' + (p.tech || []).map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join("") + '</div>' +
+        '</div></div><span class="card-progress" aria-hidden="true"></span>' +
         '<div class="card-actions">' +
           (isReady(p) && p.url
             ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
@@ -209,15 +216,18 @@
     cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
       b.addEventListener("click", function (e) {
         e.stopPropagation();
-        openDetail(b.getAttribute("data-detail"), b.closest(".card"));
+        toggleCard(b.closest(".card"));
       });
     });
     cardsEl.querySelectorAll(".card").forEach(function (card) {
       card.addEventListener("click", function (e) {
-        if (e.target.closest("a,button")) return;
-        openDetail(card.getAttribute("data-card"), card);
+        if (e.target.closest("a")) return; /* Visit never closes */
+        if (e.target.closest("button") && !e.target.closest("[data-detail]")) return;
+        if (e.target.closest("[data-detail]")) return; /* handled above */
+        toggleCard(card);
       });
     });
+    expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
     attachTilt();
     splitSlogan();
     moveLangThumbs();
@@ -231,7 +241,47 @@
     }).join(" ");
   }
 
-  /* ---------- project detail modal ---------- */
+
+  /* ---------- card expands IN PLACE, auto-returns after 10s ----------
+     Tapping a project card grows THE CARD ITSELF (full-width, details
+     unfold inside it); it returns to its place after 10 seconds, or
+     immediately on tapping it again / tapping outside / Esc. Visit
+     links stopPropagation by the click guards above and never close. */
+  var expandedCard = null, expandTimer = null, expandScrollY = 0;
+  var EXPAND_MS = 10000;
+  function closeCard(restore) {
+    if (!expandedCard) return;
+    var card = expandedCard; expandedCard = null;
+    if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
+    card.classList.remove("expanded");
+    var det = card.querySelector(".card-detail");
+    if (det) det.setAttribute("aria-hidden", "true");
+    blip("close");
+    /* scroll preserved on return, unless he scrolled away reading */
+    if (restore && Math.abs(window.scrollY - expandScrollY) < 480)
+      window.scrollTo(0, expandScrollY);
+  }
+  function openCard(card) {
+    if (!card) return;
+    if (expandedCard && expandedCard !== card) closeCard(false);
+    expandedCard = card;
+    expandScrollY = window.scrollY;
+    card.classList.add("expanded");
+    var det = card.querySelector(".card-detail");
+    if (det) det.setAttribute("aria-hidden", "false");
+    blip("open");
+    if (expandTimer) clearTimeout(expandTimer);
+    expandTimer = setTimeout(function () { closeCard(true); }, EXPAND_MS);
+  }
+  function toggleCard(card) {
+    if (!card) return;
+    if (expandedCard === card) closeCard(true); else openCard(card);
+  }
+  document.addEventListener("click", function (e) {
+    if (expandedCard && !expandedCard.contains(e.target)) closeCard(true);
+  });
+
+  /* ---------- project detail modal (legacy, kept for safety) ---------- */
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
   var modalEl = modalBack.querySelector(".modal");
@@ -263,7 +313,7 @@
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
     flipSource = sourceEl || null;
     var from = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
-    modalBack.classList.add("open");
+    modalBack.classList.add("open"); Sky.setEnabled(false, true);
     blip("open");
     modalBack.setAttribute("aria-hidden", "false");
     /* Shared-element FLIP: the detail panel grows out of the tapped card
@@ -290,6 +340,7 @@
     if (!modalBack.classList.contains("open")) return;
     var finish = function () {
       modalBack.classList.remove("open", "flip-open", "flip-done");
+      if (prefs.stars && !prefs.reduceMotion) Sky.setEnabled(true, true);
       modalBack.setAttribute("aria-hidden", "true");
       flipSource = null;
     };
@@ -314,7 +365,7 @@
   modalBack.addEventListener("click", function (e) { if (e.target === modalBack) closeDetail(); });
   addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
-      closeDetail(); setDock(false);
+      closeCard(true); closeDetail(); setDock(false);
       if (window.NG7) window.NG7.exitSpaceMode();
     }
   });
@@ -334,6 +385,7 @@
     });
     var range = document.getElementById("glassRange");
     if (range) range.value = prefs.glass || 1;
+    Sky.setLight(prefs.theme === "light");
     Sky.setEnabled(!!prefs.stars && !prefs.reduceMotion, !!prefs.stars);
   }
   document.querySelectorAll("[data-pref]").forEach(function (b) {
@@ -721,10 +773,25 @@
 
   /* ---------- cursor glow ---------- */
   var glowEl = document.getElementById("cursorGlow");
+  var glowQueued = false, glowX = 0, glowY = 0;
   addEventListener("pointermove", function (e) {
     if (!prefs.glow) return;
-    glowEl.style.left = e.clientX + "px";
-    glowEl.style.top = e.clientY + "px";
+    glowX = e.clientX; glowY = e.clientY;
+    if (glowQueued) return; glowQueued = true;
+    requestAnimationFrame(function () {
+      glowQueued = false;
+      glowEl.style.transform = "translate(" + (glowX - 260) + "px," + (glowY - 260) + "px)";
+    });
+  }, { passive: true });
+  /* cinematic hero dolly: scrollY only (no layout reads), rAF-throttled */
+  var dollyQueued = false;
+  addEventListener("scroll", function () {
+    if (dollyQueued || prefs.reduceMotion) return; dollyQueued = true;
+    requestAnimationFrame(function () {
+      dollyQueued = false;
+      var p = Math.min(1, Math.max(0, window.scrollY / 620));
+      document.documentElement.style.setProperty("--hero-p", p.toFixed(3));
+    });
   }, { passive: true });
 
   /* ---------- reveal on scroll ---------- */
@@ -819,11 +886,11 @@
        sooner, so the whole sky glides and settles late like a real
        world behind the glass), size, alpha and idle drift. */
     var LAYERS = [
-      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 1.6,  weight: 0.34 },
-      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 2.8,  weight: 0.27 },
-      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 4.8,  weight: 0.19 },
-      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 7.6,  weight: 0.12 },
-      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 11.5, weight: 0.08 }
+      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 3.0,  weight: 0.34 },
+      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 5.2,  weight: 0.27 },
+      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 8.6,  weight: 0.19 },
+      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 13.5,  weight: 0.12 },
+      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 20, weight: 0.08 }
     ];
     /* Realistic star sprites: a bright round core dissolving through a
        soft radial halo. Pre-rendered once per colour temperature and
@@ -846,24 +913,27 @@
       warm: makeStarSprite("242,227,194"),
       light: makeStarSprite("60,65,82")
     };
+    var DUST_SPRITE = makeStarSprite("196,204,218");
     var DUST = { factor: 0.05, tau: 0.45 }; // nebula: farthest, slowest
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
     var smoothDust = window.scrollY || 0;
     var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
     var showerUntil = 0, spaceMode = false;
 
-    var QUALITY = [
-      { dpr: 2,   density: 1,    meteorCap: 6 },
-      { dpr: 1.5, density: 0.7,  meteorCap: 4 },
-      { dpr: 1.25,density: 0.45, meteorCap: 3 },
-      { dpr: 1,   density: 0.28, meteorCap: 2 }
+    var QUALITY = [ /* v10 lag fix: DPR capped 1.5, leaner densities */
+      { dpr: 1.5, density: 0.8,  meteorCap: 4 },
+      { dpr: 1.25,density: 0.55, meteorCap: 3 },
+      { dpr: 1,   density: 0.38, meteorCap: 2 },
+      { dpr: 1,   density: 0.24, meteorCap: 1 }
     ];
     // start lighter on small screens / few cores / low memory
     var quality = 0;
-    if (Math.min(innerWidth, innerHeight) < 500) quality = 1;
+    if (Math.min(innerWidth, innerHeight) < 500) quality = 1; /* phones start medium */
+    if (Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcurrency || 8) <= 6) quality = 2;
     if ((navigator.hardwareConcurrency || 8) <= 4) quality = Math.max(quality, 1);
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) quality = Math.max(quality, 2);
 
+    var bgGrad = null, isLight = false;
     var fpsAcc = 0, fpsFrames = 0, fpsWindowStart = performance.now(), goodWindows = 0;
 
     function resize() {
@@ -874,12 +944,16 @@
       });
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgGrad = sctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.85);
+      bgGrad.addColorStop(0, "rgba(16,17,22,0.55)");
+      bgGrad.addColorStop(0.55, "rgba(7,7,10,0.35)");
+      bgGrad.addColorStop(1, "rgba(0,0,0,0.72)");
       seedStars();
     }
     function seedStars() {
       var base = Math.round((W * H) / 7800 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 1.9 : 1));
-      var count = Math.max(60, Math.min(spaceMode ? 620 : 340, base));
+      var count = Math.max(50, Math.min(spaceMode ? 460 : 250, base));
       stars = [];
       /* Realistic distribution: a few loose clusters (like a galactic
          band) with sparse voids between, and a magnitude curve —
@@ -910,11 +984,11 @@
           z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12, // depth 0 far .. 1 near
           a: L.a * (0.28 + mag * 0.72),
           phase: Math.random() * Math.PI * 2,
-          tw: (0.16 + layer * 0.11) * (0.6 + Math.random() * 0.8), // gentle breathing
+          tw: (0.30 + layer * 0.17) * (0.6 + Math.random() * 0.8), // gentle breathing
           vx: Math.cos(ang) * L.drift * (0.4 + Math.random() * 0.6),
           vy: Math.sin(ang) * L.drift * 0.55 * (0.4 + Math.random() * 0.6),
           temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
-          hero: (layer === 4 && Math.random() < 0.16) || (layer === 3 && Math.random() < 0.05)
+          hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03)
         });
       }
       dust = [];
@@ -968,7 +1042,7 @@
         fpsAcc = 0; fpsFrames = 0; fpsWindowStart = now;
       }
 
-      var light = document.documentElement.getAttribute("data-theme") === "light";
+      var light = isLight;
       var bright = (CONFIG.appearance.starBrightness || 1);
       parX += ((prefs.parallax ? pointerX : 0) - parX) * (1 - Math.exp(-dt / 0.18));
       parY += ((prefs.parallax ? pointerY : 0) - parY) * (1 - Math.exp(-dt / 0.18));
@@ -993,11 +1067,7 @@
       if (showStars) {
         if (!light) {
           /* deep space: near-black gradient, darker vignette at edges */
-          var bg = sctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.85);
-          bg.addColorStop(0, "rgba(16,17,22,0.55)");
-          bg.addColorStop(0.55, "rgba(7,7,10,0.35)");
-          bg.addColorStop(1, "rgba(0,0,0,0.72)");
-          sctx.fillStyle = bg;
+          sctx.fillStyle = bgGrad;
           sctx.fillRect(0, 0, W, H);
           /* silver nebula wisps + one faint galaxy: the farthest world */
           for (var di = 0; di < dust.length; di++) {
@@ -1006,20 +1076,11 @@
             var dy = wrap(d.y + driftT * d.vy - smoothDust * DUST.factor * parAmt, H + d.r * 2) - d.r;
             sctx.save();
             sctx.translate(dx, dy); sctx.rotate(d.rot); sctx.scale(1, d.squash);
-            var dg = sctx.createRadialGradient(0, 0, 0, 0, 0, d.r);
-            dg.addColorStop(0, "rgba(196,204,218," + d.a + ")");
-            dg.addColorStop(0.6, "rgba(196,204,218," + (d.a * 0.4) + ")");
-            dg.addColorStop(1, "rgba(196,204,218,0)");
-            sctx.fillStyle = dg;
-            sctx.beginPath(); sctx.arc(0, 0, d.r, 0, Math.PI * 2); sctx.fill();
-            if (d.galaxy) { // soft bright core inside the smudge
-              var cg = sctx.createRadialGradient(0, 0, 0, 0, 0, d.r * 0.32);
-              cg.addColorStop(0, "rgba(238,240,245,0.16)");
-              cg.addColorStop(1, "rgba(238,240,245,0)");
-              sctx.fillStyle = cg;
-              sctx.beginPath(); sctx.arc(0, 0, d.r * 0.32, 0, Math.PI * 2); sctx.fill();
-            }
-            sctx.restore();
+            sctx.globalAlpha = Math.min(1, d.a * 14);
+            sctx.drawImage(DUST_SPRITE, -d.r, -d.r, d.r * 2, d.r * 2);
+            if (d.galaxy) { sctx.globalAlpha = 0.5;
+              sctx.drawImage(STAR_SPRITES.white, -d.r * 0.32, -d.r * 0.32, d.r * 0.64, d.r * 0.64); }
+            sctx.restore(); sctx.globalAlpha = 1;
           }
         }
         for (var i = 0; i < stars.length; i++) {
@@ -1029,7 +1090,7 @@
           var x = wrap(s.x + driftT * s.vx + parX * 52 * depth * parAmt, W + 8) - 4;
           var y = wrap(s.y + driftT * s.vy - smoothScroll[s.layer] * L.factor * parAmt
                        + parY * 30 * depth * parAmt, H + 8) - 4;
-          var tw = 0.84 + 0.16 * Math.sin(now / 1000 * s.tw * Math.PI + s.phase);
+          var tw = 0.78 + 0.22 * Math.sin(now / 1000 * s.tw * Math.PI + s.phase);
           var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.5 : 1);
           /* round soft point: bright core, halo dissolving into black.
              Hero stars get a wider, fainter halo — never a shape.
@@ -1077,11 +1138,16 @@
     function start() { if (!running) { running = true; frame.last = 0; raf = requestAnimationFrame(frame); } }
     function stop() { running = false; cancelAnimationFrame(raf); }
     function drawStatic() { // one frame for reduce-motion / stars-on-but-still
-      var was = running; running = true; staticFrame = true;
+      if (running) return; /* never cancel the live idle loop (v10 bug fix) */
+      running = true; staticFrame = true;
       frame(performance.now());
-      staticFrame = false; running = was;
+      staticFrame = false; running = false;
       cancelAnimationFrame(raf);
     }
+    /* watchdog: the sky must keep moving while visible, untouched */
+    setInterval(function () {
+      if (!document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running) start();
+    }, 2000);
 
     addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
     addEventListener("pointermove", function (e) {
@@ -1107,6 +1173,8 @@
         for (var i = 0; i < 8; i++) spawnMeteor(true);
       },
       quality: function () { return quality; },
+      setLight: function (v) { isLight = !!v; },
+      isRunning: function () { return running; },
       setSpaceMode: function (on) {
         spaceMode = !!on;
         seedStars();
@@ -1121,7 +1189,7 @@
           dustFactor: DUST.factor,
           smoothScroll: smoothScroll.slice(),
           smoothDust: smoothDust,
-          scrollVel: scrollVel,
+          scrollVel: scrollVel, running: running, driftT: driftT, quality: quality,
           starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
         };
       }
@@ -1239,7 +1307,7 @@
   var lastMove = 0;
   function onActivity(e) {
     if (ssActive) { hideScreensaver(); scheduleIdle(); return; }
-    if (e && e.type === "pointermove") {
+    if (e && (e.type === "pointermove" || e.type === "scroll" || e.type === "wheel")) {
       var now = Date.now();
       if (now - lastMove < 400) return; // throttle move resets
       lastMove = now;
@@ -1333,7 +1401,7 @@
   var introPlaying = false, introTimers = [], introRaf = 0;
   var introElapsed = 0, introTotal = 0, introLastTs = null;
   var introSpeed = 1, introTargetSpeed = 1, introWarpDraw = null;
-  var INTRO_ANIM_NAMES = ["introOut", "ringIn", "ringSweep", "markIn",
+  var INTRO_ANIM_NAMES = ["introOut", "lineDraw", "irisOpen", "ringIn", "ringSweep", "markIn", "letterUp", "dollySettle",
     "sweep", "wordIn", "introDrop", "introRise", "introCard",
     "dockZoom", "introFadeIn"];
   function introFrame(cb) {
@@ -1453,10 +1521,12 @@
     document.documentElement.style.setProperty("--intro-intensity", intensity);
     var sloganEl = document.getElementById("introSlogan");
     if (sloganEl) {
-      sloganEl.innerHTML = t(CONFIG.texts.heroSlogan).trim().split(/\s+/)
+      var sloganTxt = t(CONFIG.texts.heroSlogan).trim();
+      sloganEl.innerHTML = (lang === "ar" ? sloganTxt.split(/\s+/) : sloganTxt.split(""))
         .map(function (w, i) {
-          return '<span class="slogan-word" style="--i:' + i + '">' + esc(w) + '</span>';
-        }).join(" ");
+          return '<span class="slogan-word"><span class="slogan-letter" style="--i:' + i + '">' +
+            esc(w === " " ? "\u00a0" : w) + '</span></span>';
+        }).join(lang === "ar" ? " " : "");
     }
     introPlaying = true;
     introEl.classList.add("active");
@@ -1472,8 +1542,8 @@
     // cascade animation (4th card: 1.86s delay + 0.9s) so cleanup only
     // happens after the sequence has finished naturally — nothing snaps.
     document.body.classList.add("intro-playing");
-    introWarpDraw = warpStars(1050, intensity);
-    startIntroClock(2800);
+    introWarpDraw = null; /* v10: aperture intro, no warp */
+    startIntroClock(2250);
   }
   if (window.NG7) {
     window.NG7.finishIntro = finishIntro;
@@ -1481,6 +1551,10 @@
     window.NG7.introSpeed = function () { return introSpeed; };
     window.NG7.introTargetSpeed = function () { return introTargetSpeed; };
     window.NG7.introElapsed = function () { return introElapsed; };
+    window.NG7.toggleCard = toggleCard;
+    window.NG7.closeCard = closeCard;
+    window.NG7.isCardExpanded = function () { return !!expandedCard; };
+    window.NG7.expandMs = EXPAND_MS;
   }
 
   render();

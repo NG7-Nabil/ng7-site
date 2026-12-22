@@ -181,3 +181,11 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - v8: star speed boost — layer parallax factors 0.15/0.35/0.65/1.05/1.55 (near layers faster than scroll itself), snappier inertia taus with late-settle glide kept, faster idle drift, velocity stretch on near stars, seamless modulo wrap; logo alpha cleaned of star-dust specks outside the letters. SW ng7-v11.
 - v9: إصلاح اتجاه سحب فقاعة القائمة واللغة في العربية (السحب يمين يحرّكها يمين 1:1، قياس فيزيائي بدون قلب RTL، ومراقب التمرير لا يقاتل السحب)، بطاقات شفافة زجاج مائي بدون أي لون أبيض/حليبي (حتى بطاقة ONE IDENTITY وإطار اللوغو الداخلي — الحروف تطفو على زجاج شفاف والنجوم تبين من وراها)، وإلغاء تحديد النص نهائيًا في الموقع الرئيسي (الضغط المطوّل على كلمة لا يجيب Google). SW ng7-v12.
 - v9 (EN): dock + language pill drag direction fixed in RTL (drag right moves right 1:1, physical geometry, scroll-spy no longer fights drag/snap); truly transparent water-glass cards with no white/milky fills anywhere including the ONE IDENTITY card and inner logo frame (letters float, stars show through); text selection fully killed on the main site (long-press never summons Google lens/search; Admin inputs stay editable). SW ng7-v12.
+
+
+## v10
+- Lag fix: smaller backdrop blur (cards/dock/modal only), content-visibility, DPR cap 1.5, leaner starfield, cached gradients/sprites, rAF-throttled glow/dolly, passive scroll.
+- Project card expands in place with details, auto-returns after 10s or on tap/outside/Esc; Visit never closes.
+- Stars drift visibly while idle (watchdog keeps loop alive).
+- New entrance: silver line, iris aperture revealing logo, kinetic slogan letters, camera dolly settle; tap fast-forwards. Subtle film grain + hero scroll dolly.
+- AR: إصلاح اللاغ، البطاقة تكبر في مكانها وترجع بعد 10 ثوانٍ، النجوم تتحرك بدون لمس، دخول جديد بعدسة زجاجية.

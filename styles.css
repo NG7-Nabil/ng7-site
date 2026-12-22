@@ -829,3 +829,81 @@ html[data-theme="light"] .btn-primary{color:#141519;
 .switch::after{background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.16));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(0,0,0,.35)}
 .dock-bar .menu-btn{background:transparent;box-shadow:none}
+
+
+/* ================= v10: lag fix + card expand + aperture intro ================= */
+:root{--blur:12px;--hero-p:0;--lux:cubic-bezier(.22,1,.36,1)}
+/* blur only where it earns it: dock/topbar/cards/modal; small things clear */
+.chip,.btn,.eco-row,.lang-pill,.seg,.card-arrow,.switch,.dock-pill,.lang-thumb{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.card,.about,.eco{-webkit-backdrop-filter:blur(10px) saturate(1.5) brightness(1.02);
+  backdrop-filter:blur(10px) saturate(1.5) brightness(1.02)}
+.topbar-inner,.dock{-webkit-backdrop-filter:blur(14px) saturate(1.6) brightness(1.02);
+  backdrop-filter:blur(14px) saturate(1.6) brightness(1.02)}
+.modal{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6)}
+.section{content-visibility:auto;contain-intrinsic-size:auto 900px}
+#collection{content-visibility:visible}
+.card,.dock-pill,.lang-thumb,.modal{will-change:auto}
+.card.expanded{will-change:transform}
+body.intro-playing .intro-mark{will-change:transform,opacity,clip-path}
+/* subtle film grain (luxury restraint) */
+body::after{content:"";position:fixed;inset:-40px;z-index:3;pointer-events:none;opacity:.032;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+/* cinematic hero dolly on scroll */
+.hero .logo-btn{transform:scale(calc(1 - var(--hero-p)*.14)) translateY(calc(var(--hero-p)*-46px));
+  opacity:calc(1 - var(--hero-p)*.55)}
+.hero .orbit{transform:scale(calc(1 + var(--hero-p)*.22));opacity:calc(1 - var(--hero-p)*.7)}
+/* card expands in place */
+.card{transition:transform .8s var(--lux),box-shadow .8s var(--lux)}
+.card-detail{display:grid;grid-template-rows:0fr;opacity:0;
+  transition:grid-template-rows .85s var(--lux),opacity .6s ease}
+.card-detail-in{overflow:hidden;min-height:0}
+.card-detail .full{color:var(--muted);margin:4px 0 10px}
+.card-detail h4{margin:12px 0 6px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.card-detail ul{margin:0;padding-inline-start:18px;color:var(--fg)}
+.card-detail .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.card.expanded{grid-column:1/-1;min-height:0;z-index:5;
+  box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(255,255,255,.14),
+    0 0 0 1px rgba(255,255,255,.22),0 30px 80px rgba(0,0,0,.6)}
+.card.expanded .card-detail{grid-template-rows:1fr;opacity:1}
+.card.expanded .card-arrow{transform:rotate(135deg)}
+.card-arrow{transition:transform .7s var(--lux)}
+.card-progress{position:absolute;top:0;inset-inline-start:0;height:2px;width:0;border-radius:2px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.85));opacity:0}
+.card.expanded .card-progress{opacity:1;animation:cardCountdown 10s linear forwards}
+@keyframes cardCountdown{from{width:0}to{width:100%}}
+html.reduce-motion .card-detail{transition:none}
+html.reduce-motion .card.expanded .card-progress{animation:none}
+/* new entrance: line -> iris aperture -> letters -> dolly settle */
+#warpCanvas{display:none}
+.intro-line{position:absolute;top:50%;left:50%;width:min(72vw,560px);height:1px;transform-origin:50% 50%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);opacity:0}
+.intro-iris{position:absolute;top:50%;left:50%;width:min(88vmin,640px);height:min(88vmin,640px);
+  border-radius:50%;border:1px solid rgba(255,255,255,.28);opacity:0;
+  box-shadow:inset 0 0 90px rgba(255,255,255,.06),0 0 70px rgba(255,255,255,.05)}
+body.intro-playing #intro{animation:introOut 2.25s ease forwards}
+@keyframes introOut{0%,76%{opacity:1}100%{opacity:0;visibility:hidden}}
+body.intro-playing .intro-line{animation:lineDraw .75s var(--lux) .08s both}
+@keyframes lineDraw{0%{opacity:0;transform:translate(-50%,-50%) scaleX(0)}
+  55%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleX(1)}}
+body.intro-playing .intro-iris{animation:irisOpen 1.25s var(--lux) .32s both}
+@keyframes irisOpen{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}
+  35%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.18)}}
+body.intro-playing .intro-ring{animation:none;opacity:0}
+body.intro-playing .intro-mark{animation:markIn 1.15s var(--lux) .42s both}
+@keyframes markIn{from{opacity:0;transform:scale(.92);clip-path:circle(4% at 50% 50%);filter:blur(10px)}
+  to{opacity:1;transform:none;clip-path:circle(75% at 50% 50%);filter:blur(0)}}
+body.intro-playing .intro-mark::after{animation:sweep .95s var(--lux) .95s both}
+.slogan-word{display:inline-block;overflow:hidden;vertical-align:bottom}
+.slogan-letter{display:inline-block}
+body.intro-playing .intro-slogan .slogan-letter{opacity:0;transform:translateY(115%);
+  animation:letterUp .8s var(--lux) calc(.95s + var(--i)*.045s) both}
+@keyframes letterUp{from{opacity:0;transform:translateY(115%)}to{opacity:1;transform:none}}
+body.intro-playing main{animation:dollySettle 1.5s var(--lux) .55s both}
+@keyframes dollySettle{from{transform:scale(1.045)}to{transform:none}}
+body.intro-playing .card{animation:introCard .9s var(--lux) 1.35s both}
+body.intro-playing .card:nth-child(2){animation-delay:1.45s}
+body.intro-playing .card:nth-child(3){animation-delay:1.55s}
+body.intro-playing .card:nth-child(4){animation-delay:1.65s}
+body.intro-playing .dock-wrap{animation:dockZoom .85s var(--lux) 1.6s both}
+.reveal{transition:opacity .9s var(--lux),transform .9s var(--lux)}
