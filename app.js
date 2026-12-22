@@ -541,12 +541,33 @@
        catch up sooner, so the whole sky glides and settles late like a
        real world behind the glass), size, alpha and idle drift. */
     var LAYERS = [
-      { factor: 0.02, tau: 0.60, r: 0.45, a: 0.30, drift: 0.6,  weight: 0.34 },
-      { factor: 0.05, tau: 0.46, r: 0.65, a: 0.45, drift: 1.1,  weight: 0.27 },
-      { factor: 0.10, tau: 0.34, r: 0.95, a: 0.62, drift: 1.9,  weight: 0.19 },
-      { factor: 0.18, tau: 0.23, r: 1.35, a: 0.82, drift: 3.0,  weight: 0.12 },
-      { factor: 0.30, tau: 0.14, r: 1.85, a: 1.00, drift: 4.6,  weight: 0.08 }
+      { factor: 0.02, tau: 0.60, r: 0.42, a: 0.30, drift: 0.6,  weight: 0.34 },
+      { factor: 0.05, tau: 0.46, r: 0.58, a: 0.45, drift: 1.1,  weight: 0.27 },
+      { factor: 0.10, tau: 0.34, r: 0.82, a: 0.62, drift: 1.9,  weight: 0.19 },
+      { factor: 0.18, tau: 0.23, r: 1.12, a: 0.82, drift: 3.0,  weight: 0.12 },
+      { factor: 0.30, tau: 0.14, r: 1.48, a: 1.00, drift: 4.6,  weight: 0.08 }
     ];
+    /* Realistic star sprites: a bright round core dissolving through a
+       soft radial halo. Pre-rendered once per colour temperature and
+       drawn scaled, so hundreds of glowing stars stay cheap. */
+    function makeStarSprite(rgb) {
+      var c = document.createElement("canvas"); c.width = c.height = 64;
+      var g = c.getContext("2d");
+      var grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(" + rgb + ",1)");
+      grad.addColorStop(0.16, "rgba(" + rgb + ",0.88)");
+      grad.addColorStop(0.34, "rgba(" + rgb + ",0.30)");
+      grad.addColorStop(0.62, "rgba(" + rgb + ",0.08)");
+      grad.addColorStop(1, "rgba(" + rgb + ",0)");
+      g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+      return c;
+    }
+    var STAR_SPRITES = {
+      silver: makeStarSprite("232,236,244"),
+      white: makeStarSprite("255,255,255"),
+      warm: makeStarSprite("242,227,194"),
+      light: makeStarSprite("60,65,82")
+    };
     var DUST = { factor: 0.012, tau: 0.85 }; // nebula: farthest, slowest
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
     var smoothDust = window.scrollY || 0;
@@ -578,26 +599,44 @@
       seedStars();
     }
     function seedStars() {
-      var base = Math.round((W * H) / 6500 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
+      var base = Math.round((W * H) / 7800 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 1.9 : 1));
-      var count = Math.max(60, Math.min(spaceMode ? 760 : 420, base));
+      var count = Math.max(60, Math.min(spaceMode ? 620 : 340, base));
       stars = [];
+      /* Realistic distribution: a few loose clusters (like a galactic
+         band) with sparse voids between, and a magnitude curve —
+         many faint stars, very few bright ones. */
+      var clusters = [];
+      for (var ci = 0; ci < 5; ci++) {
+        clusters.push({ x: Math.random() * W, y: Math.random() * H,
+                        spread: Math.max(W, H) * (0.14 + Math.random() * 0.22) });
+      }
+      function gauss() { return (Math.random() + Math.random() + Math.random()) / 1.5 - 1; }
       for (var i = 0; i < count; i++) {
         var roll = Math.random(), layer = 0, acc = 0;
         while (layer < LAYERS.length - 1 && roll > (acc += LAYERS[layer].weight)) layer++;
         var L = LAYERS[layer];
         var ang = Math.random() * Math.PI * 2;
+        var sx, sy;
+        if (Math.random() < 0.55) { // clustered along the band
+          var cl = clusters[(Math.random() * clusters.length) | 0];
+          sx = cl.x + gauss() * cl.spread;
+          sy = cl.y + gauss() * cl.spread * 0.55;
+        } else { sx = Math.random() * W; sy = Math.random() * H; }
+        var mag = Math.pow(Math.random(), 2.1); // magnitude: mostly faint
+        var temp = Math.random();
         stars.push({
-          x: Math.random() * W, y: Math.random() * H,
-          r: L.r * (0.6 + Math.random() * 0.8),
+          x: sx, y: sy,
+          r: L.r * (0.45 + mag * 0.95),
           layer: layer,
           z: layer / (LAYERS.length - 1) + (Math.random() - 0.5) * 0.12, // depth 0 far .. 1 near
-          a: L.a * (0.5 + Math.random() * 0.5),
+          a: L.a * (0.28 + mag * 0.72),
           phase: Math.random() * Math.PI * 2,
-          tw: (0.25 + layer * 0.22) * (0.6 + Math.random() * 0.9), // near stars twinkle faster
+          tw: (0.16 + layer * 0.11) * (0.6 + Math.random() * 0.8), // gentle breathing
           vx: Math.cos(ang) * L.drift * (0.4 + Math.random() * 0.6),
           vy: Math.sin(ang) * L.drift * 0.55 * (0.4 + Math.random() * 0.6),
-          warm: Math.random() < 0.12
+          temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
+          hero: (layer === 4 && Math.random() < 0.16) || (layer === 3 && Math.random() < 0.05)
         });
       }
       dust = [];
@@ -606,10 +645,19 @@
         dust.push({
           x: Math.random() * W, y: Math.random() * H,
           r: Math.max(W, H) * (0.28 + Math.random() * 0.34),
-          a: 0.028 + Math.random() * 0.035,
+          a: 0.016 + Math.random() * 0.022, // restraint: barely-there silver wisps
+          rot: Math.random() * Math.PI,
+          squash: 0.32 + Math.random() * 0.3, // elongated wisp, not a blob
           vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.2
         });
       }
+      /* one distant galaxy: a tiny, very faint elongated smudge */
+      dust.push({
+        x: W * (0.15 + Math.random() * 0.7), y: H * (0.12 + Math.random() * 0.5),
+        r: 26 + Math.random() * 30, a: 0.10,
+        rot: Math.random() * Math.PI, squash: 0.34, galaxy: true,
+        vx: 0.02, vy: 0.008
+      });
     }
     function spawnMeteor(shower) {
       var fromLeft = Math.random() < 0.5;
@@ -665,17 +713,35 @@
       function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
-        /* nebula dust: the farthest world, barely moves */
         if (!light) {
+          /* deep space: near-black gradient, darker vignette at edges */
+          var bg = sctx.createRadialGradient(W / 2, H * 0.42, 0, W / 2, H * 0.42, Math.max(W, H) * 0.85);
+          bg.addColorStop(0, "rgba(16,17,22,0.55)");
+          bg.addColorStop(0.55, "rgba(7,7,10,0.35)");
+          bg.addColorStop(1, "rgba(0,0,0,0.72)");
+          sctx.fillStyle = bg;
+          sctx.fillRect(0, 0, W, H);
+          /* silver nebula wisps + one faint galaxy: the farthest world */
           for (var di = 0; di < dust.length; di++) {
             var d = dust[di];
             var dx = wrap(d.x + driftT * d.vx, W + d.r * 2) - d.r;
             var dy = wrap(d.y + driftT * d.vy - smoothDust * DUST.factor * parAmt, H + d.r * 2) - d.r;
-            var dg = sctx.createRadialGradient(dx, dy, 0, dx, dy, d.r);
-            dg.addColorStop(0, "rgba(186,196,212," + d.a + ")");
-            dg.addColorStop(1, "rgba(186,196,212,0)");
+            sctx.save();
+            sctx.translate(dx, dy); sctx.rotate(d.rot); sctx.scale(1, d.squash);
+            var dg = sctx.createRadialGradient(0, 0, 0, 0, 0, d.r);
+            dg.addColorStop(0, "rgba(196,204,218," + d.a + ")");
+            dg.addColorStop(0.6, "rgba(196,204,218," + (d.a * 0.4) + ")");
+            dg.addColorStop(1, "rgba(196,204,218,0)");
             sctx.fillStyle = dg;
-            sctx.beginPath(); sctx.arc(dx, dy, d.r, 0, Math.PI * 2); sctx.fill();
+            sctx.beginPath(); sctx.arc(0, 0, d.r, 0, Math.PI * 2); sctx.fill();
+            if (d.galaxy) { // soft bright core inside the smudge
+              var cg = sctx.createRadialGradient(0, 0, 0, 0, 0, d.r * 0.32);
+              cg.addColorStop(0, "rgba(238,240,245,0.16)");
+              cg.addColorStop(1, "rgba(238,240,245,0)");
+              sctx.fillStyle = cg;
+              sctx.beginPath(); sctx.arc(0, 0, d.r * 0.32, 0, Math.PI * 2); sctx.fill();
+            }
+            sctx.restore();
           }
         }
         for (var i = 0; i < stars.length; i++) {
@@ -683,21 +749,14 @@
           var x = wrap(s.x + driftT * s.vx + parX * 34 * depth * parAmt, W + 8) - 4;
           var y = wrap(s.y + driftT * s.vy - smoothScroll[s.layer] * L.factor * parAmt
                        + parY * 20 * depth * parAmt, H + 8) - 4;
-          var tw = 0.72 + 0.28 * Math.sin(now / 1000 * s.tw + s.phase);
-          var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.55 : 1);
+          var tw = 0.84 + 0.16 * Math.sin(now / 1000 * s.tw * Math.PI + s.phase);
+          var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.5 : 1);
+          /* round soft point: bright core, halo dissolving into black.
+             Hero stars get a wider, fainter halo — never a shape. */
+          var size = s.r * (s.hero ? 13 : 7.5);
           sctx.globalAlpha = alpha;
-          sctx.fillStyle = light ? "#3c4152" : (s.warm ? "#f2e3c2" : "#e8ecf4");
-          /* subtle velocity stretch on near stars while the sky glides */
-          var stretch = 1 + Math.min(0.55, Math.abs(scrollVel) * L.factor * 0.0016);
-          sctx.beginPath();
-          if (stretch > 1.04 && sctx.ellipse) sctx.ellipse(x, y, s.r, s.r * stretch, 0, 0, Math.PI * 2);
-          else sctx.arc(x, y, s.r, 0, Math.PI * 2);
-          sctx.fill();
-          if (s.layer >= 3 && s.r > 1.35 && quality < 2) { // sparkle cross, near layers only
-            sctx.globalAlpha = alpha * 0.35;
-            sctx.fillRect(x - s.r * 3, y - 0.5, s.r * 6, 1);
-            sctx.fillRect(x - 0.5, y - s.r * 3, 1, s.r * 6);
-          }
+          sctx.drawImage(light ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
+                         x - size / 2, y - size / 2, size, size);
         }
         sctx.globalAlpha = 1;
       }
@@ -720,13 +779,13 @@
         var mag = Math.hypot(m.vx, m.vy) || 1;
         var tx = m.x - (m.vx / mag) * m.len, ty = m.y - (m.vy / mag) * m.len;
         var grad = mctx.createLinearGradient(m.x, m.y, tx, ty);
-        grad.addColorStop(0, "rgba(255,255,255," + (0.95 * fade) + ")");
-        grad.addColorStop(0.25, "rgba(215,220,230," + (0.45 * fade) + ")");
-        grad.addColorStop(1, "rgba(190,196,206,0)");
-        mctx.strokeStyle = grad; mctx.lineWidth = 2; mctx.lineCap = "round";
+        grad.addColorStop(0, "rgba(255,255,255," + (0.9 * fade) + ")");
+        grad.addColorStop(0.3, "rgba(222,227,236," + (0.32 * fade) + ")");
+        grad.addColorStop(1, "rgba(200,206,216,0)");
+        mctx.strokeStyle = grad; mctx.lineWidth = 1.3; mctx.lineCap = "round";
         mctx.beginPath(); mctx.moveTo(m.x, m.y); mctx.lineTo(tx, ty); mctx.stroke();
-        mctx.globalAlpha = fade; mctx.fillStyle = "#fff";
-        mctx.beginPath(); mctx.arc(m.x, m.y, 2.1, 0, Math.PI * 2); mctx.fill();
+        mctx.globalAlpha = fade;
+        mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
     }
