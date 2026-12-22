@@ -1,5 +1,23 @@
 # NG7 — الموقع الرئيسي الجديد
 
+## v30 — Admin pages (2026-12-23)
+- Admin is now organized into pages, one settings type each: Overview
+  (site name, meta description, project counts), Projects, Texts & languages,
+  Appearance & stars, Sound & motion, Security (PIN / fingerprint / lock),
+  Backup & sharing. The page you left stays open next time.
+- No control was removed: every previous setting, project field, backup,
+  QR/share and PIN/biometric action is preserved; live preview stays.
+- Regression suite grew to 111 checks incl. Admin controls/page switching/save.
+
+## v30 — صفحات Admin (2026-12-23)
+- صارت لوحة التحكم صفحات مرتبة، كل صفحة لنوع إعدادات: الرئيسية (اسم الموقع
+  ووصف البحث وعدد المشاريع)، المشاريع، النصوص واللغات، المظهر والنجوم،
+  الصوت والحركة، الأمان (PIN/البصمة/القفل)، النسخ الاحتياطي والمشاركة.
+  والصفحة اللي تركتها تبقى مفتوحة المرة الجاية.
+- ما انحذف أي إعداد: كل الإعدادات وحقول المشاريع والنسخ والـQR والمشاركة
+  والرمز والبصمة باقية، والمعاينة المباشرة باقية.
+
+
 نسخة جديدة كليًا من موقع NG7: كل شيء Liquid Glass مثل iOS، بطاقات تطفو فوق النجوم،
 قائمة سفلية تنفتح بالتكبير بسلاسة، ثلاث لغات (عربي / Français / English)،
 - انتقالات اللغة سلسة: تبديل عربي/Français/English يتحرك بتدرّج ناعم مع انزلاق مؤشر اللغة، في الموقع والـ Admin.

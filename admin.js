@@ -45,6 +45,16 @@
       bioUnavailable:"Fingerprint / face is not available here (needs HTTPS and a screen lock on the device). Use your PIN.",
       bioCancelled:"Biometric unlock cancelled — use your PIN.",
       bioFailed:"Biometric unlock failed — use your PIN.",
+      pageOverview:"Overview", pageProjects:"Projects", pageTexts:"Texts & languages",
+      pageAppearance:"Appearance & stars", pageMotion:"Sound & motion", pageSecurity:"Security", pageBackup:"Backup",
+      descOverview:"Your site at a glance. Pick a page above to edit one kind of setting.",
+      descProjects:"Add, reorder, hide and mark each project ready or not ready.",
+      descTexts:"Every site text in English, French and Arabic.",
+      descAppearance:"Theme, glass and the star sky defaults.",
+      descMotion:"Water-drop sound, entrance, screensaver and movement.",
+      descSecurity:"Owner PIN and fingerprint / face for this device.",
+      statProjects:"Projects", statReady:"Ready", statHidden:"Hidden",
+      pinRow:"Owner PIN", bioRow:"Fingerprint / face unlock", lockRow:"Lock Admin now",
       intro:"Entrance animation", introIntensity:"Entrance intensity" },
     fr: { adminTitle:"Admin", viewSite:"Voir le site", save:"Enregistrer", saved:"Enregistré ✓ — site mis à jour sur cet appareil",
       note:"Modifiez tout ici. Enregistrer applique instantanément au site principal sur cet appareil/navigateur. Pour rendre les modifications publiques, exportez la configuration et publiez-la (Muse peut le faire pour vous).",
@@ -88,6 +98,16 @@
       bioUnavailable:"Empreinte / visage indisponible ici (HTTPS et verrouillage d’écran requis). Utilisez votre PIN.",
       bioCancelled:"Déverrouillage biométrique annulé — utilisez votre PIN.",
       bioFailed:"Échec biométrique — utilisez votre PIN.",
+      pageOverview:"Aperçu", pageProjects:"Projets", pageTexts:"Textes et langues",
+      pageAppearance:"Apparence et étoiles", pageMotion:"Son et mouvement", pageSecurity:"Sécurité", pageBackup:"Sauvegarde",
+      descOverview:"Votre site en un coup d’œil. Choisissez une page ci-dessus pour un type de réglage.",
+      descProjects:"Ajoutez, réordonnez, masquez et marquez chaque projet prêt ou non.",
+      descTexts:"Tous les textes du site en anglais, français et arabe.",
+      descAppearance:"Thème, verre et ciel étoilé par défaut.",
+      descMotion:"Son de goutte d’eau, entrée, écran de veille et mouvement.",
+      descSecurity:"PIN propriétaire et empreinte / visage pour cet appareil.",
+      statProjects:"Projets", statReady:"Prêts", statHidden:"Masqués",
+      pinRow:"PIN propriétaire", bioRow:"Empreinte / visage", lockRow:"Verrouiller l’Admin",
       intro:"Animation d’entrée", introIntensity:"Intensité de l’entrée" },
     ar: { adminTitle:"لوحة التحكم", viewSite:"عرض الموقع", save:"حفظ", saved:"تم الحفظ ✓ — تحدّث الموقع على هذا الجهاز",
       note:"عدّل كل شيء هنا. الحفظ يطبق فورًا على الموقع الرئيسي في هذا الجهاز/المتصفح. لجعل التعديلات عامة للجميع، صدّر الإعدادات وانشرها (Muse يقدر يسويها لك).",
@@ -131,6 +151,16 @@
       bioUnavailable:"البصمة/الوجه غير متاحة هنا (تحتاج HTTPS وقفل شاشة على الجهاز). استخدم رمز PIN.",
       bioCancelled:"أُلغي الفتح بالبصمة — استخدم رمز PIN.",
       bioFailed:"فشل الفتح بالبصمة — استخدم رمز PIN.",
+      pageOverview:"الرئيسية", pageProjects:"المشاريع", pageTexts:"النصوص واللغات",
+      pageAppearance:"المظهر والنجوم", pageMotion:"الصوت والحركة", pageSecurity:"الأمان", pageBackup:"النسخ الاحتياطي",
+      descOverview:"موقعك بنظرة واحدة. اختر صفحة فوق لتعديل نوع واحد من الإعدادات.",
+      descProjects:"أضف ورتّب وأخفِ وحدّد كل مشروع جاهز أو مو جاهز.",
+      descTexts:"كل نصوص الموقع بالإنجليزية والفرنسية والعربية.",
+      descAppearance:"المظهر والزجاج وسماء النجوم الافتراضية.",
+      descMotion:"صوت قطرة الماء والدخول وشاشة التوقف والحركة.",
+      descSecurity:"رمز PIN والبصمة/الوجه لهذا الجهاز.",
+      statProjects:"المشاريع", statReady:"جاهز", statHidden:"مخفي",
+      pinRow:"رمز PIN", bioRow:"فتح بالبصمة/الوجه", lockRow:"قفل لوحة التحكم الآن",
       intro:"أنيميشن الدخول", introIntensity:"قوة أنيميشن الدخول" }
   };
   function deepMerge(base, over) {
@@ -152,6 +182,25 @@
   var lang = localStorage.getItem("ng7-lang");
   if (!A[lang]) { var nav = (navigator.language || "en").slice(0, 2); lang = A[nav] ? nav : "en"; }
   var langAnimTimer = null;
+  var PAGES = ["overview","projects","texts","appearance","motion","security","backup"];
+  var PAGE_LABEL = { overview:"pageOverview", projects:"pageProjects", texts:"pageTexts",
+    appearance:"pageAppearance", motion:"pageMotion", security:"pageSecurity", backup:"pageBackup" };
+  var currentPage = localStorage.getItem("ng7-admin-page");
+  if (PAGES.indexOf(currentPage) === -1) currentPage = "overview";
+  function showPage(page, scroll) {
+    if (PAGES.indexOf(page) === -1) page = "overview";
+    currentPage = page;
+    localStorage.setItem("ng7-admin-page", page);
+    document.querySelectorAll("[data-page]").forEach(function (el) {
+      el.hidden = el.getAttribute("data-page") !== page;
+    });
+    document.querySelectorAll("[data-goto]").forEach(function (b) {
+      var on = b.getAttribute("data-goto") === page;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.classList.toggle("active", on);
+    });
+    if (scroll) window.scrollTo({ top: 0, behavior: "auto" });
+  }
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill").forEach(function (pill) {
       var thumb = pill.querySelector(".lang-thumb");
@@ -172,7 +221,7 @@
       (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
     document.documentElement.classList.toggle("reduce-motion", !!reduced);
     var targets = document.querySelectorAll(
-      ".admin-brand, .admin-actions > *:not(.lang-pill), .admin-note," +
+      ".admin-brand, .admin-actions > *:not(.lang-pill), .admin-nav, .admin-note," +
       " #editor .panel, .admin-preview .panel, .lock-card > *:not(.lock-lang)");
     targets.forEach(function (el, i) {
       el.classList.remove("lang-in");
@@ -266,40 +315,56 @@
     document.querySelectorAll("[data-lang]").forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
+    var nav = document.getElementById("adminNav");
+    if (nav) nav.innerHTML = PAGES.map(function (pg) {
+      return '<button type="button" role="tab" data-goto="' + pg + '">' + esc(a(PAGE_LABEL[pg])) + '</button>';
+    }).join("");
+    var readyCount = cfg.projects.filter(function (p) { return p.ready && !p.hidden; }).length;
+    var hiddenCount = cfg.projects.filter(function (p) { return p.hidden; }).length;
+    function pageHead(pg, titleKey) {
+      return '<h2>' + esc(a(titleKey)) + '</h2><p class="hint page-desc">' + esc(a("desc" + pg.charAt(0).toUpperCase() + pg.slice(1))) + '</p>';
+    }
     var html = "";
-    html += '<section class="panel glass"><h2>' + esc(a("siteSection")) + '</h2>' +
+    html += '<section class="panel glass" data-page="overview">' + pageHead("overview", "pageOverview") +
+      '<div class="stat-grid">' +
+        '<div class="stat"><strong>' + cfg.projects.length + '</strong><span>' + esc(a("statProjects")) + '</span></div>' +
+        '<div class="stat"><strong>' + readyCount + '</strong><span>' + esc(a("statReady")) + '</span></div>' +
+        '<div class="stat"><strong>' + hiddenCount + '</strong><span>' + esc(a("statHidden")) + '</span></div>' +
+      '</div>' +
       '<div class="field"><label>' + esc(a("siteName")) + '</label>' +
       '<input type="text" data-bind="site.name" value="' + esc(cfg.site.name) + '"></div>' +
       langFields("site.metaDescription", "metaDesc", true) + '</section>';
-    html += '<section class="panel glass"><h2>' + esc(a("textsSection")) + '</h2>' +
+    html += '<section class="panel glass" data-page="texts">' + pageHead("texts", "textsSection") +
       TEXT_KEYS.map(function (k) { return langFields("texts." + k, k, !!LONG_KEYS[k]); }).join("") + '</section>';
-    html += '<section class="panel glass"><h2>' + esc(a("projectsSection")) + '</h2>' +
+    html += '<section class="panel glass" data-page="projects">' + pageHead("projects", "projectsSection") +
       cfg.projects.map(projectBox).join("") +
       '<button type="button" class="btn btn-primary" id="addProject">' + esc(a("addProject")) + '</button></section>';
-    html += '<section class="panel glass"><h2>' + esc(a("appearanceSection")) + '</h2>' +
+    html += '<section class="panel glass" data-page="appearance">' + pageHead("appearance", "appearanceSection") +
       '<div class="set-row"><label>' + esc(a("theme")) + '</label><div class="seg" id="themeSeg">' +
         '<button type="button" data-theme-val="dark" aria-pressed="' + (cfg.appearance.theme !== "light") + '">' + esc(a("dark")) + '</button>' +
         '<button type="button" data-theme-val="light" aria-pressed="' + (cfg.appearance.theme === "light") + '">' + esc(a("light")) + '</button>' +
       '</div></div>' +
       switchRow("appearance.stars", "stars") +
       rangeRow("appearance.starBrightness", "starBrightness", 0.3, 1.6, 0.05) +
+      rangeRow("appearance.glass", "glass", 0.4, 1.6, 0.05) +
+      '<h3 class="sub-head">' + esc(a("starSection")) + '</h3>' +
+      rangeRow("starfield.density", "density", 0.3, 2, 0.05) +
+      rangeRow("starfield.meteorFrequency", "meteor", 0, 3, 0.1) + '</section>';
+    html += '<section class="panel glass" data-page="motion">' + pageHead("motion", "pageMotion") +
+      switchRow("appearance.sound", "sound") +
+      switchRow("appearance.intro", "intro") +
+      rangeRow("appearance.introIntensity", "introIntensity", 0.5, 1.5, 0.05) +
       switchRow("appearance.parallax", "parallax") +
       switchRow("appearance.glow", "glow") +
-      rangeRow("appearance.glass", "glass", 0.4, 1.6, 0.05) +
       switchRow("appearance.reduceMotion", "reduceMotion") +
-      switchRow("appearance.sound", "sound") +
       switchRow("appearance.screensaver", "screensaver") +
       '<div class="set-row"><label>' + esc(a("screensaverDelay")) + '</label>' +
       '<input type="number" data-number="appearance.screensaverDelay" min="5" max="1800" step="5" ' +
       'value="' + esc(cfg.appearance.screensaverDelay == null ? 60 : cfg.appearance.screensaverDelay) + '" ' +
-      'style="width:96px;text-align:center"></div>' +
-      switchRow("appearance.intro", "intro") +
-      rangeRow("appearance.introIntensity", "introIntensity", 0.5, 1.5, 0.05) + '</section>';
-    html += '<section class="panel glass"><h2>' + esc(a("starSection")) + '</h2>' +
-      rangeRow("starfield.density", "density", 0.3, 2, 0.05) +
-      rangeRow("starfield.meteorFrequency", "meteor", 0, 3, 0.1) + '</section>';
+      'style="width:96px;text-align:center"></div></section>';
     document.getElementById("editor").innerHTML = html;
     bind();
+    showPage(currentPage, false);
     moveLangThumbs();
   }
   var previewTimer = null;
@@ -381,6 +446,9 @@
         cfg.projects.splice(+el.getAttribute("data-remove"), 1);
         render(); schedulePreview();
       });
+    });
+    document.querySelectorAll("[data-goto]").forEach(function (b) {
+      b.addEventListener("click", function () { showPage(b.getAttribute("data-goto"), true); });
     });
     var add = document.getElementById("addProject");
     if (add) add.addEventListener("click", function () {
@@ -847,6 +915,8 @@
       enrollBiometric();
     }
   });
+  window.NG7Admin = { showPage: showPage, page: function () { return currentPage; },
+    pages: PAGES.slice(), config: function () { return cfg; } };
   if (pinRecord() && sessionStorage.getItem(SESSION_KEY)) startAdmin();
   else showLock(pinRecord() ? "unlock" : "create");
 })();

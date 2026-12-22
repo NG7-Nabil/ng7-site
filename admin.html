@@ -22,19 +22,30 @@
       <button type="button" data-lang="en">EN</button>
     </div>
     <a class="btn btn-glass" href="index.html" data-a="viewSite">View site</a>
-    <button type="button" class="btn btn-glass" id="bioBtn">Fingerprint / Face</button>
-    <button type="button" class="btn btn-glass" id="changePinBtn" data-a="changePin">Change PIN</button>
-    <button type="button" class="btn btn-glass" id="lockBtn" data-a="lockBtn">Lock</button>
     <button type="button" class="btn btn-primary" id="saveBtn" data-a="save">Save</button>
   </div>
 </header>
 
 <div class="admin-layout">
   <main class="admin-main">
-    <p class="admin-note glass" data-a="note"></p>
+    <nav class="admin-nav glass" id="adminNav" aria-label="Admin pages"></nav>
+    <p class="admin-note glass" data-page="overview" data-a="note"></p>
     <div id="editor"></div>
 
-    <section class="panel glass">
+    <section class="panel glass" data-page="security">
+      <h2 data-a="pageSecurity">Security</h2>
+      <p class="hint" data-a="descSecurity"></p>
+      <div class="set-row"><label data-a="pinRow">PIN</label>
+        <button type="button" class="btn btn-glass" id="changePinBtn" data-a="changePin">Change PIN</button></div>
+      <div class="set-row"><label data-a="bioRow">Fingerprint / Face</label>
+        <button type="button" class="btn btn-glass" id="bioBtn">Fingerprint / Face</button></div>
+      <div class="set-row"><label data-a="lockRow">Lock Admin now</label>
+        <button type="button" class="btn btn-glass" id="lockBtn" data-a="lockBtn">Lock</button></div>
+      <p class="hint" data-a="lockNote"></p>
+      <p class="hint" data-a="forgotPin"></p>
+    </section>
+
+    <section class="panel glass" data-page="backup">
       <h2 data-a="backup">Backup &amp; sharing</h2>
       <div class="row wrap">
         <button type="button" class="btn btn-primary" id="exportBtn" data-a="export">Export config JSON</button>
