@@ -321,3 +321,11 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - SW network-first for code (no mixed old/new versions), cache-first assets, offline kept. Cache ng7-v29.
 - Removed unused: ng7-logo-alpha.png, ng7-logo.png, ng7-wordmark-640/1280.webp, favicon.svg. Restored full Manrope/Noto @font-face set.
 - Regression suite run after every change: `../tests/regression.js` (41 checks).
+
+## v27
+- صوت قطرة الماء صار الملف اللي أرسله نبيل نفسه (`water-droplet-drip_IQ095jI_1_p60c.mp3`) بدل ملف CC0 السابق، محفوظ بنفس الاسم `assets/water-drop.mp3` بعد قص الصمت من البداية والنهاية فقط (0.34 ثانية) بدون تغيير طابع الصوت. النسخ بسرعات مختلفة والصوت المركّب الاحتياطي والمقفل افتراضيًا كما هي. SW ng7-v30.
+
+## v27 (EN)
+- The water-drop sound is now Nabil's own uploaded file (`water-droplet-drip_IQ095jI_1_p60c.mp3`) replacing the previous CC0 sample, stored under the same name `assets/water-drop.mp3` with only leading/trailing silence trimmed (0.34s), character unchanged. Playback-rate variants, synth fallback and off-by-default kept. SW ng7-v30.
+- تأثيرات اللوغو الكبير صارت عشوائية وما تتكرر نفس الحركة مرتين ورا بعض (آخر حركة محفوظة)، والراحة 7 ثواني باقية. اللوغو الصغير فوق زجاجي مائي: ضغطته تنضغط مثل قطرة بس، بدون أي تأثير. الضغط في أي مكان يطلّع نجمة فضية أنيقة واحدة بتوهج ناعم واختفاء بطيء، بدون ما تعيق التمرير أو الأزرار.
+- Big-logo effects are now random and never repeat consecutively (last effect persisted); 7s rest kept. The small topbar logo is water glass: its tap only squashes like a droplet, no effect. Tapping anywhere shows one refined silver star with soft glow and slow fade, never blocking scroll or buttons.

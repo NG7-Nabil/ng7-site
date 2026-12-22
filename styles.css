@@ -519,3 +519,7 @@ body.fx-classic .orbit i{border-color:rgba(240,240,233,.22)}
 
 [data-text],[data-ui]{unicode-bidi:plaintext}
 .section-head{position:relative;z-index:1}
+.tap-star{position:fixed;z-index:80;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95) 0 8%,rgba(232,236,244,.55) 22%,transparent 62%);clip-path:polygon(50% 0,58% 38%,100% 50%,58% 62%,50% 100%,42% 62%,0 50%,42% 38%);filter:drop-shadow(0 0 6px rgba(232,236,244,.65));animation:tapStar 1.05s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes tapStar{0%{opacity:0;transform:scale(.35) rotate(0deg)}22%{opacity:1}100%{opacity:0;transform:scale(1.15) rotate(28deg)}}
+.topbar .brand-glass.droplet-press{animation:dropletPress .62s cubic-bezier(.22,1,.36,1)}
+@keyframes dropletPress{0%{transform:scale(1,1);border-radius:999px}32%{transform:scale(1.07,.88);border-radius:58% 58% 46% 46%/72% 72% 40% 40%}100%{transform:scale(1,1);border-radius:999px}}

@@ -1364,17 +1364,25 @@
   ];
   var LOGO_COOLDOWN = 7000;
   var fxActive = null, fxStart = 0, fxRaf = 0, fxShowerDone = false;
-  var fxHandledAt = 0, fxRipples = [], fxParts = [];
-  var fxIndex = 0, fxCooldownUntil = 0;
+  var fxHandledAt = -1000, fxRipples = [], fxParts = [];
+  var fxLast = "", fxCooldownUntil = 0;
   try {
-    fxIndex = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10) || 0;
+    fxLast = localStorage.getItem("ng7-logo-fx-last") || "";
+    if (!fxLast) {
+      var oldIdx = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10);
+      if (!isNaN(oldIdx)) fxLast = LOGO_FX[(((oldIdx - 1) % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length].id;
+    }
     fxCooldownUntil = parseInt(localStorage.getItem("ng7-logo-fx-cooldown"), 10) || 0;
   } catch (e) {   }
   function fxPersist() {
     try {
-      localStorage.setItem("ng7-logo-fx-index", String(fxIndex));
+      localStorage.setItem("ng7-logo-fx-last", fxLast);
       localStorage.setItem("ng7-logo-fx-cooldown", String(fxCooldownUntil));
     } catch (e) {   }
+  }
+  function fxPick() {
+    var pool = LOGO_FX.filter(function (f) { return f.id !== fxLast; });
+    return pool[Math.floor(Math.random() * pool.length)];
   }
   var fxCanvas = document.createElement("canvas");
   fxCanvas.className = "logo-fx";
@@ -1401,11 +1409,11 @@
   }
   addEventListener("resize", fxResize); fxResize();
   function logoCenter(el) {
-    var r = (el || brandBtn || logoBtn).getBoundingClientRect();
+    var r = (el || logoBtn).getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
   }
   function setLogoTransform(t, o) {
-    [brandBtn, logoBtn].forEach(function (el) {
+    [logoBtn].forEach(function (el) {
       if (!el) return;
       el.style.transform = t || "";
       el.style.opacity = o == null ? "" : o;
@@ -1416,7 +1424,7 @@
   function seg(p, a, b) { return easeIO(clamp01((p - a) / (b - a))); }
   function startLogoEffect() {
     if (fxActive || Date.now() < fxCooldownUntil) return false;
-    var fx = LOGO_FX[((fxIndex % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length];
+    var fx = fxPick();
     fxActive = fx; fxStart = performance.now(); fxRipples = []; fxParts = [];
     fxShowerDone = false;
     document.body.classList.add("fx-on", "fx-" + fx.id);
@@ -1435,6 +1443,7 @@
   }
   function endLogoEffect(instant) {
     if (!fxActive) return;
+    fxLast = fxActive.id;
     fxActive = null;
     cancelAnimationFrame(fxRaf);
     fxCtx.clearRect(0, 0, innerWidth, innerHeight);
@@ -1443,7 +1452,6 @@
     setLogoTransform("", null);
     Sky.fxStarSet("", 0);
     document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
-    fxIndex = (fxIndex + 1) % LOGO_FX.length;
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
   }
@@ -1658,8 +1666,23 @@
   });
   if (brandBtn) brandBtn.addEventListener("click", function (e) {
     e.preventDefault();
-    logoTap();
+    brandBtn.classList.remove("droplet-press");
+    void brandBtn.offsetWidth;
+    brandBtn.classList.add("droplet-press");
+    setTimeout(function () { brandBtn.classList.remove("droplet-press"); }, 650);
+    blip("click");
   });
+  var tapStars = 0;
+  document.addEventListener("pointerdown", function (e) {
+    if (tapStars > 6 || e.clientX == null) return;
+    tapStars++;
+    var st = document.createElement("span");
+    st.className = "tap-star";
+    st.style.left = e.clientX + "px";
+    st.style.top = e.clientY + "px";
+    document.body.appendChild(st);
+    setTimeout(function () { st.remove(); tapStars--; }, 1100);
+  }, { passive: true });
   document.addEventListener("pointerdown", function (e) {
     if (!fxActive) return;
     fxHandledAt = performance.now();
@@ -2052,10 +2075,10 @@
     window.NG7.logoFx = function () {
       return { order: LOGO_FX.map(function (f) { return f.id; }),
                durations: LOGO_FX.map(function (f) { return f.dur; }),
-               next: LOGO_FX[fxIndex % LOGO_FX.length].id,
+               random: true, last: fxLast,
                active: fxActive ? fxActive.id : null,
                cooldownMs: LOGO_COOLDOWN,
-               cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - Date.now())), index: fxIndex };
+               cooldownLeft: Math.max(0, Math.round(fxCooldownUntil - Date.now())) };
     };
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
