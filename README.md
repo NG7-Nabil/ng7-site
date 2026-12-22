@@ -240,3 +240,11 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v17 (EN)
 - Detail-opening redesign: true FLIP — layer starts exactly at the tapped card rect, grows smoothly to center, content fades in after 40% (no ghost/double text), source card hidden meanwhile, close reverses back into the card; scroll locked while open. SW ng7-v20.
+
+## v18
+- حركة مباشرة بدون ارتداد: الفقاعة وفتح/إغلاق البطاقة يروحون للمكان المضغوط مرة وحدة ويوقفون (بدون تجاوز ورجوع). فتح 420ms وإغلاق 360ms بنفس منحنى ease-out.
+- إصلاح لاغ فتح البطاقات: إزالة blur الخلفية من طبقة التفاصيل (زجاج غامق أصلًا)، ظل أصغر أثناء الحركة، إيقاف رسم النجوم أثناء الفتح/العرض، وعدم إعادة قياس البطاقة عند الإغلاق. SW ng7-v21.
+
+## v18 (EN)
+- Direct motion, no overshoot: dock/language pill snap and card detail open (420ms) / close (360ms) use one ease-out cubic-bezier(.22,1,.36,1) and land exactly on target.
+- Card-open lag fix: no backdrop blur on the detail layer/backdrop (dark glass already), smaller shadow while animating, star canvas paused while detail animates/opens, cached card rect reused on close (no re-measure). SW ng7-v21.

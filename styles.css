@@ -537,3 +537,21 @@ html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
 .modal{position:fixed;margin:0;transform-origin:0 0;overflow-y:auto;overscroll-behavior:contain}
 .card.detail-source{opacity:0;transition:opacity .18s ease}
 .card{transition:transform .8s var(--lux),box-shadow .8s var(--lux),opacity .25s ease}
+
+/* v18 direct motion + card-open lag fix (Nabil: goes/returns/goes) */
+/* No overshoot anywhere: every spring token is now a direct ease-out
+   that lands exactly on target and stops. */
+:root{--spring:cubic-bezier(.22,1,.36,1);--spring-soft:cubic-bezier(.22,1,.36,1)}
+.dock-pill,.lang-thumb{transition:transform .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+.cta{transition:transform .25s cubic-bezier(.22,1,.36,1),box-shadow .25s ease}
+.btn{transition:transform .22s cubic-bezier(.22,1,.36,1),background-color .22s ease}
+.toast{transition:opacity .3s ease,transform .3s cubic-bezier(.22,1,.36,1)}
+body.intro-playing .intro-slogan .slogan-word,
+body.intro-playing .hero-slogan .slogan-word{animation-timing-function:cubic-bezier(.22,1,.36,1)}
+/* Card-open lag: dark glass needs no backdrop blur at all (it was the
+   priciest paint during the FLIP); shadow shrinks while animating;
+   will-change only during the animation, transform only. */
+.modal,.modal-back{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.modal{will-change:auto;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 10px 26px rgba(0,0,0,.5)}
+.modal.animating{will-change:transform;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.modal::after{transition:none}

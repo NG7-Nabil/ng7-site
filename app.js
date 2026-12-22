@@ -268,6 +268,18 @@
   var modalEl = modalBack.querySelector(".modal");
   var flipSource = null, flipAnim = null, bodyAnim = null, backAnim = null;
   var detailState = "closed", detailEnd = null, detailStart = null;
+  /* v18: direct motion only — one ease-out, never overshoots past target */
+  var DETAIL_EASE = "cubic-bezier(.22,1,.36,1)";
+  var DETAIL_OPEN_MS = 420, DETAIL_CLOSE_MS = 360;
+  function setSkyPaused(on) {
+    if (typeof Sky !== "undefined" && Sky && Sky.setPaused) Sky.setPaused(on);
+  }
+  function detailDebug() {
+    if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd,
+      state: detailState, openMs: DETAIL_OPEN_MS, closeMs: DETAIL_CLOSE_MS,
+      easing: DETAIL_EASE,
+      starPaused: (typeof Sky !== "undefined" && Sky && Sky.isPaused) ? Sky.isPaused() : null };
+  }
   function clampRect(r) {
     var vw = innerWidth || 400, vh = innerHeight || 800;
     var left = Math.max(0, Math.min(r.left, vw - 40));
@@ -329,26 +341,29 @@
     blip("open");
     detailEnd = endRect(); placeModal(detailEnd);
     detailState = "open";
-    if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd, state: detailState };
+    setSkyPaused(true); /* no star redraw competing with the FLIP (v18 lag) */
+    modalEl.classList.add("animating"); /* no blur / big shadow while moving */
+    detailDebug();
     if (detailStart && !prefs.reduceMotion && modalEl.animate) {
       setSourceHidden(true); /* no ghost duplicate behind the layer */
       modalEl.style.willChange = "transform";
       flipAnim = modalEl.animate([
         { transform: flipTransform(detailStart, detailEnd), borderRadius: "30px" },
         { transform: "none", borderRadius: "36px" }
-      ], { duration: 550, easing: "cubic-bezier(.22,1.12,.36,1)", fill: "both" });
+      ], { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
       /* content only after 40%: never double/ghost text while growing */
       bodyAnim = modalBody.animate(
         [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }],
-        { duration: 550, easing: "ease", fill: "both" });
+        { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
       backAnim = modalBack.animate(
         [{ backgroundColor: "rgba(0,0,0,0)" }, { backgroundColor: "rgba(0,0,0,.78)" }],
-        { duration: 550, easing: "ease", fill: "both" });
+        { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
       flipAnim.onfinish = function () {
-        modalEl.style.willChange = ""; modalBack.classList.add("flip-done");
+        modalEl.style.willChange = ""; modalEl.classList.remove("animating");
+        modalBack.classList.add("flip-done"); detailDebug();
       };
     } else {
-      setSourceHidden(true); modalBack.classList.add("flip-done");
+      setSourceHidden(true); modalEl.classList.remove("animating"); modalBack.classList.add("flip-done"); detailDebug();
     }
     try { document.getElementById("modalClose").focus({ preventScroll: true }); } catch (e) {}
   }
@@ -363,28 +378,33 @@
       setSourceHidden(false); /* card fades back exactly as layer lands */
       modalEl.style.cssText = ""; modalBody.style.opacity = "";
       flipSource = null; detailState = "closed";
-      if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd, state: detailState };
+      modalEl.classList.remove("animating");
+      setSkyPaused(false); detailDebug();
     };
-    var raw = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
-    var to = raw && raw.width > 4 ? clampRect(raw) : null;
+    /* v18: reuse the rect cached at open (scroll is locked, card cannot
+       have moved) — zero layout measurement on the close path. */
+    var to = detailStart;
     if (to && detailEnd && !prefs.reduceMotion && modalEl.animate) {
-      modalEl.style.willChange = "transform";
+      modalEl.style.willChange = "transform"; modalEl.classList.add("animating");
       bodyAnim = modalBody.animate([{ opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 }],
-        { duration: 460, easing: "ease", fill: "both" });
+        { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
       backAnim = modalBack.animate(
         [{ backgroundColor: "rgba(0,0,0,.78)" }, { backgroundColor: "rgba(0,0,0,0)" }],
-        { duration: 460, easing: "ease", fill: "both" });
+        { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
       flipAnim = modalEl.animate([
         { transform: "none", borderRadius: "36px" },
         { transform: flipTransform(to, detailEnd), borderRadius: "30px" }
-      ], { duration: 460, easing: "cubic-bezier(.5,0,.2,1)", fill: "both" });
+      ], { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
       flipAnim.onfinish = finish;
-      setTimeout(function () { if (detailState === "closing") finish(); }, 700);
+      setTimeout(function () { if (detailState === "closing") finish(); }, DETAIL_CLOSE_MS + 240);
     } else finish();
   }
   addEventListener("resize", function () {
     if (detailState !== "open") return;
-    cancelAnims(); detailEnd = endRect(); placeModal(detailEnd);
+    cancelAnims(); modalEl.classList.remove("animating");
+    var rr = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
+    if (rr && rr.width > 4) detailStart = clampRect(rr);
+    detailEnd = endRect(); placeModal(detailEnd);
     modalEl.style.transform = "none"; modalBody.style.opacity = "1";
     modalBack.classList.add("flip-done");
   });
@@ -629,7 +649,7 @@
       }
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
-        var stretch = Math.min(Math.abs(st.vel) / 1300, 0.34);   /* liquid stretch */
+        var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16); /* v18: subtle, no bounce-back look */   /* liquid stretch */
         st.cur = clampCenter(st.cur, st.width, stretch);
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
@@ -683,7 +703,7 @@
            pill moves right by exactly dx, in RTL and LTR alike. */
         var x = st.startCenter + dx;
         x = Math.max(st.lo, Math.min(st.hi, x));
-        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07, 0.34);
+        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07, 0.16);
         st.target = x;
         var idx = nearest(x);
         st.targetWidth = items[idx].offsetWidth * 1.07;
@@ -890,6 +910,7 @@
     var mctx = meteorCanvas.getContext("2d");
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
     var parAmt = 1, staticFrame = false, burstStart = 0; /* v11: still sky */
+    var paused = false; /* v18: frozen while card detail animates/opens */
     var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0; /* v12 */
 
     /* True depth: 5 layers, far -> near. Each layer has its own scroll
@@ -1057,7 +1078,7 @@
     }
     var meteorTimer = 0;
     function frame(now) {
-      if (!running) return;
+      if (!running || paused) return;
       raf = requestAnimationFrame(frame);
       var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
       frame.last = now;
@@ -1188,6 +1209,7 @@
       }
     }
     function start() {
+      if (paused) return;
       clearTimeout(sleepTimer); sleeping = false;
       if (!running) { running = true; frame.last = 0; fpsWindowStart = performance.now();
         fpsAcc = 0; fpsFrames = 0; raf = requestAnimationFrame(frame); }
@@ -1215,7 +1237,7 @@
     });
     document.addEventListener("scroll", wakeOnScroll, { passive: true, capture: true });
     function drawStatic() { // one frame for reduce-motion / stars-on-but-still
-      if (running) return; /* never cancel the live idle loop (v10 bug fix) */
+      if (running || paused) return; /* never cancel the live idle loop (v10 bug fix) */
       running = true; staticFrame = true;
       frame(performance.now());
       staticFrame = false; running = false;
@@ -1223,7 +1245,7 @@
     }
     /* watchdog: meteors/inertia loop stays alive; stars themselves are still */
     setInterval(function () { /* watchdog only for real stalls, not idle sleep */
-      if (!document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running && !sleeping) start();
+      if (!paused && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running && !sleeping) start();
     }, 4000);
 
     addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
@@ -1250,6 +1272,12 @@
       quality: function () { return quality; },
       setLight: function (v) { if (isLight !== !!v) { isLight = !!v; buildLayers(); if (!running) drawStatic(); } },
       isRunning: function () { return running; },
+      isPaused: function () { return paused; },
+      setPaused: function (on) {
+        paused = !!on;
+        if (paused) { cancelAnimationFrame(raf); running = false; clearTimeout(sleepTimer); }
+        else if (showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start();
+      },
       setSpaceMode: function (on) {
         spaceMode = !!on;
         seedStars(); buildLayers();
@@ -1263,7 +1291,7 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, burst: !!burstStart,
+          idleStatic: true, burst: !!burstStart, paused: paused,
           mouse: { fine: !!finePointer.matches,
                    target: { x: mouseTarget.x, y: mouseTarget.y },
                    offsets: mouseOffsets() }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
