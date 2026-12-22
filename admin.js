@@ -169,28 +169,33 @@
     if (Array.isArray(over)) return over.length ? over.slice() : (Array.isArray(base) ? base.slice() : []);
     if (over && typeof over === "object") {
       var out = Array.isArray(base) ? [] : Object.assign({}, base);
-      Object.keys(over).forEach(function (k) { out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
+      Object.keys(over).forEach(function (k) { if (k === "__proto__" || k === "constructor" || k === "prototype") return; out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
       return out;
     }
     return over === undefined ? base : over;
   }
-  function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
   var cfg = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
   (cfg.projects || []).forEach(function (p) {
     if (typeof p.ready !== "boolean") p.ready = !!(p.url && p.url !== "https://");
   });
-  var lang = localStorage.getItem("ng7-lang");
+  var lang = store.get("ng7-lang");
   if (!A[lang]) { var nav = (navigator.language || "en").slice(0, 2); lang = A[nav] ? nav : "en"; }
   var langAnimTimer = null;
   var PAGES = ["overview","projects","texts","appearance","motion","security","backup"];
   var PAGE_LABEL = { overview:"pageOverview", projects:"pageProjects", texts:"pageTexts",
     appearance:"pageAppearance", motion:"pageMotion", security:"pageSecurity", backup:"pageBackup" };
-  var currentPage = localStorage.getItem("ng7-admin-page");
+  var currentPage = store.get("ng7-admin-page");
   if (PAGES.indexOf(currentPage) === -1) currentPage = "overview";
   function showPage(page, scroll) {
     if (PAGES.indexOf(page) === -1) page = "overview";
     currentPage = page;
-    localStorage.setItem("ng7-admin-page", page);
+    store.set("ng7-admin-page", page);
     document.querySelectorAll("[data-page]").forEach(function (el) {
       el.hidden = el.getAttribute("data-page") !== page;
     });
@@ -371,7 +376,7 @@
   function schedulePreview() {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(function () {
-      localStorage.setItem("ng7-config-v1", JSON.stringify(cfg));
+      store.set("ng7-config-v1", JSON.stringify(cfg));
       var f = document.getElementById("preview");
       if (f) f.src = "index.html?t=" + Date.now();
     }, 700);
@@ -472,7 +477,7 @@
     setTimeout(function () { toastEl.classList.remove("show"); }, onTap ? 9000 : 2600);
   }
   function save(showToast) {
-    localStorage.setItem("ng7-config-v1", JSON.stringify(cfg));
+    store.set("ng7-config-v1", JSON.stringify(cfg));
     var f = document.getElementById("preview");
     if (f) f.src = "index.html?t=" + Date.now();
     if (showToast) toast(a("saved"));
@@ -485,7 +490,7 @@
       if (next === lang) return;
       var y = window.scrollY;
       lang = next;
-      localStorage.setItem("ng7-lang", lang);
+      store.set("ng7-lang", lang);
       render(); drawQR(); animateLangSwitch();
       window.scrollTo(0, y);
       requestAnimationFrame(moveLangThumbs);
@@ -521,7 +526,7 @@
   });
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (!confirm(a("confirmReset"))) return;
-    localStorage.removeItem("ng7-config-v1");
+    store.remove("ng7-config-v1");
     cfg = deepMerge(window.NG7_DEFAULTS, {});
     render(); save(false);
   });
@@ -616,7 +621,7 @@
   function storePin(pin) {
     var salt = randomSalt();
     return hashPin(pin, salt).then(function (r) {
-      localStorage.setItem(PIN_KEY, JSON.stringify({ salt: salt, algo: r.algo, hash: r.hash }));
+      store.set(PIN_KEY, JSON.stringify({ salt: salt, algo: r.algo, hash: r.hash }));
     });
   }
   function verifyPin(pin) {
@@ -638,10 +643,10 @@
       var secs = Math.min(600, 30 * Math.pow(2, st.fails - 5));
       st.until = Date.now() + secs * 1000;
     }
-    localStorage.setItem(LOCK_KEY, JSON.stringify(st));
+    store.set(LOCK_KEY, JSON.stringify(st));
     return st;
   }
-  function clearFails() { localStorage.removeItem(LOCK_KEY); }
+  function clearFails() { store.remove(LOCK_KEY); }
   function showLock(mode) {
     lockMode = mode;
     document.body.classList.add("locked");
@@ -741,7 +746,7 @@
       var next = b.getAttribute("data-lock-lang");
       if (next === lang) return;
       lang = next;
-      localStorage.setItem("ng7-lang", lang);
+      store.set("ng7-lang", lang);
       showLock(lockMode); animateLangSwitch();
       requestAnimationFrame(moveLangThumbs);
     });
@@ -823,7 +828,7 @@
           }
           if (resp && resp.getPublicKeyAlgorithm) rec.alg = resp.getPublicKeyAlgorithm();
         } catch (e) {   }
-        localStorage.setItem(BIO_KEY, JSON.stringify(rec));
+        store.set(BIO_KEY, JSON.stringify(rec));
         refreshBioUI();
         toast(a("bioEnabled"));
         return true;
@@ -908,7 +913,7 @@
   document.getElementById("bioUnlockBtn").addEventListener("click", unlockWithBiometric);
   document.getElementById("bioBtn").addEventListener("click", function () {
     if (bioRecord()) {
-      localStorage.removeItem(BIO_KEY);
+      store.remove(BIO_KEY);
       refreshBioUI();
       toast(a("bioDisabled"));
     } else {

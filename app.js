@@ -6,12 +6,17 @@
     if (Array.isArray(over)) return over.length ? over.slice() : (Array.isArray(base) ? base.slice() : []);
     if (over && typeof over === "object") {
       var out = Array.isArray(base) ? [] : Object.assign({}, base);
-      Object.keys(over).forEach(function (k) { out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
+      Object.keys(over).forEach(function (k) { if (k === "__proto__" || k === "constructor" || k === "prototype") return; out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
       return out;
     }
     return over === undefined ? base : over;
   }
-  function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
   var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
   try {
     var q = new URLSearchParams(location.search).get("config");
@@ -68,7 +73,7 @@
       Date.now() < (parseInt(bar.dataset.liquidSuppress || "0", 10) || 0)));
   }
   function detectLang() {
-    var saved = localStorage.getItem("ng7-lang");
+    var saved = store.get("ng7-lang");
     if (saved && UI[saved]) return saved;
     var nav = (navigator.language || "en").slice(0, 2).toLowerCase();
     return UI[nav] ? nav : "en";
@@ -118,6 +123,7 @@
   function ui(key) { return UI[lang][key] || UI.en[key] || key; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
+  function safeUrl(u) { var s = String(u || "").trim(); return /^https?:\/\//i.test(s) ? s : ""; }
   function statusLabel(s) {
     var k = String(s || "").toLowerCase();
     return ui(k === "live" ? "live" : k === "beta" ? "beta" : k === "active" ? "active" : "soon") || s;
@@ -166,8 +172,8 @@
         '<span class="card-status">' + esc(projectChip(p)) + '</span></div>' +
         '<button type="button" class="card-arrow" data-detail="' + esc(p.id) + '" aria-label="' + esc(ui("details")) + '">↗</button></div>' +
         '<div class="card-actions">' +
-          (isReady(p) && p.url
-            ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
+          (isReady(p) && safeUrl(p.url)
+            ? '<a class="btn btn-primary" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
             : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>') +
           '<button type="button" class="btn btn-glass" data-detail="' + esc(p.id) + '">' + esc(ui("details")) + '</button>' +
         '</div></article>';
@@ -176,8 +182,8 @@
       var inner = '<span class="eco-dot" aria-hidden="true">•</span><span class="eco-num">0' + (i + 1) + '</span>' +
         '<span class="eco-name">' + esc(p.name) + '</span>' +
         '<span class="eco-state">' + esc(projectChip(p)) + '</span><span class="eco-arrow" aria-hidden="true">↗</span>';
-      return isReady(p) && p.url
-        ? '<a class="eco-row" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + inner + '</a>'
+      return isReady(p) && safeUrl(p.url)
+        ? '<a class="eco-row" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener">' + inner + '</a>'
         : '<span class="eco-row eco-soon">' + inner + '</span>';
     }).join("");
     cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
@@ -342,8 +348,8 @@
         (p.tech || []).map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join("") +
       '</div>' +
       (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') +
-      (isReady(p) && p.url
-        ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
+      (isReady(p) && safeUrl(p.url)
+        ? '<a class="btn btn-primary" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
     stopDetailAnim();
     if (flipSource && flipSource !== sourceEl) flipSource.style.opacity = "";
@@ -420,7 +426,7 @@
       if (window.NG7) window.NG7.exitSpaceMode();
     }
   });
-  function savePrefs() { localStorage.setItem("ng7-prefs-v1", JSON.stringify(prefs)); }
+  function savePrefs() { store.set("ng7-prefs-v1", JSON.stringify(prefs)); }
   function applyPrefs() {
     document.documentElement.setAttribute("data-theme", prefs.theme === "light" ? "light" : "dark");
     document.documentElement.classList.toggle("reduce-motion", !!prefs.reduceMotion);
@@ -458,7 +464,7 @@
       if (next === lang) return;
       var y = window.scrollY;
       lang = next;
-      localStorage.setItem("ng7-lang", lang);
+      store.set("ng7-lang", lang);
       render(); animateLangSwitch(); blip("language");
       window.scrollTo({ top: y, left: 0, behavior: "instant" });
       requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
@@ -1326,18 +1332,18 @@
   var fxHandledAt = -1000, fxRipples = [];
   var fxLast = "", fxCooldownUntil = 0;
   try {
-    fxLast = localStorage.getItem("ng7-logo-fx-last") || "";
+    fxLast = store.get("ng7-logo-fx-last") || "";
     if (!fxLast) {
-      var oldIdx = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10);
+      var oldIdx = parseInt(store.get("ng7-logo-fx-index"), 10);
       if (!isNaN(oldIdx)) fxLast = LOGO_FX[(((oldIdx - 1) % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length].id;
     }
     if (!LOGO_FX.some(function (f) { return f.id === fxLast; })) fxLast = "";
-    fxCooldownUntil = parseInt(localStorage.getItem("ng7-logo-fx-cooldown"), 10) || 0;
+    fxCooldownUntil = parseInt(store.get("ng7-logo-fx-cooldown"), 10) || 0;
   } catch (e) {   }
   function fxPersist() {
     try {
-      localStorage.setItem("ng7-logo-fx-last", fxLast);
-      localStorage.setItem("ng7-logo-fx-cooldown", String(fxCooldownUntil));
+      store.set("ng7-logo-fx-last", fxLast);
+      store.set("ng7-logo-fx-cooldown", String(fxCooldownUntil));
     } catch (e) {   }
   }
   function fxPick() {

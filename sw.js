@@ -1,4 +1,4 @@
-var CACHE = "ng7-v35";
+var CACHE = "ng7-v36";
 var SHELL = [
   "./",
   "./index.html",
@@ -30,7 +30,7 @@ var SHELL = [
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE)
-      .then(function (c) { return c.addAll(SHELL); })
+      .then(function (c) { return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); })); })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -53,8 +53,10 @@ self.addEventListener("fetch", function (e) {
   if (isCode) {
     e.respondWith(
       fetch(req).then(function (res) {
-        var copy = res.clone();
-        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
         return res;
       }).catch(function () {
         return caches.match(req, { ignoreSearch: true }).then(function (hit) {
