@@ -219,3 +219,9 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 ## v13 (EN)
 - Clean-code refactor: v4–v12 CSS override layers consolidated into one organized stylesheet; dead/overridden rules and old warp code removed. Look and behavior unchanged (computed-style comparison + jsdom regression verified).
 - Sizes: styles.css 65.5KB -> 48.2KB, app.js 76.4KB -> 74.0KB, admin.css 9.1KB -> 8.3KB. SW ng7-v16.
+
+## v14
+- تلميع سطح المكتب: حروف زجاجية عالية الدقة 1920px بحواف ناعمة، عرض محتوى أقصاه 1100px، بطاقات عمودين، فقاعة قائمة زجاجية شفافة بدون بقعة بيضاء. SW ng7-v17.
+
+## v14 (EN)
+- Desktop polish: 1920px glass letters with smoothed alpha edges, 1100px content cap, 2-column cards, transparent glass dock pill (no white blob), labels above pill. SW ng7-v17.
