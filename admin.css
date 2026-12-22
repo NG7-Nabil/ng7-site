@@ -1,20 +1,18 @@
-/* NG7 Admin — consolidated (v13): overridden rules removed, look unchanged. */
 .admin-top{position:sticky;top:calc(10px + env(safe-area-inset-top));z-index:40;margin:12px auto 0;width:min(1400px,calc(100% - 24px));display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 18px;border-radius:26px;flex-wrap:wrap}
 .admin-brand{display:flex;gap:10px;align-items:baseline;font-size:18px}
 .admin-brand strong{letter-spacing:.14em}
 .admin-brand span{color:var(--muted);font-weight:700}
 .admin-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .admin-layout{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;width:min(1400px,calc(100% - 24px));margin:22px auto 60px;align-items:start}
-@media(max-width:1020px){
-  .admin-layout{grid-template-columns:1fr}
-}
+@media(max-width:1020px){.admin-layout{grid-template-columns:1fr}}
 .admin-note{padding:16px 20px;color:var(--muted);margin:0 0 18px;border-radius:22px}
 .panel{padding:24px 24px 20px;margin-bottom:20px;border-radius:28px}
 .panel h2{margin:0 0 6px;font-size:21px}
 .panel .sub{color:var(--muted);margin:0 0 16px;font-size:14px}
 .field{margin:12px 0}
 .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
-.field input[type="text"],.field input[type="url"],.field textarea,.field select{width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--glass-border);background:rgba(127,127,140,.13);color:var(--fg);font:inherit;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.field input[type="text"],.field input[type="url"]{width:100%;padding:12px 14px;border-radius:16px;border:1px solid var(--glass-border);background:rgba(127,127,140,.13);color:var(--fg);font:inherit;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.field textarea,.field select{width:100%;padding:12px 14px;border-radius:16px;color:var(--fg);font:inherit}
 .field textarea{min-height:74px;resize:vertical}
 .field input:focus,.field textarea:focus,.field select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .lang-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
@@ -26,16 +24,14 @@ html[data-theme="light"] .lang-tag{color:#565b64}
 .hint{color:var(--muted);font-size:13.5px}
 .btn.small{padding:7px 14px;font-size:13px}
 .btn.danger{color:#ff9c9c}
-.project-box{border:1px solid var(--glass-border);border-radius:22px;padding:18px;margin:16px 0;background:rgba(127,127,140,.07)}
+.project-box{border-radius:22px;padding:18px;margin:16px 0}
 .project-box h3{margin:0;font-size:17px}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
 .checks label{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}
 .checks input{width:19px;height:19px;accent-color:#c9ced8}
 input[type="color"]{width:56px;height:40px;border:1px solid var(--glass-border);border-radius:12px;background:none;padding:3px;cursor:pointer}
 .admin-preview{position:sticky;top:96px}
-@media(max-width:1020px){
-  .admin-preview{position:static}
-}
+@media(max-width:1020px){.admin-preview{position:static}}
 .preview-frame{padding:14px;border-radius:30px}
 .preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:800}
 .preview-frame iframe{width:100%;height:min(72svh,760px);border:0;border-radius:22px;background:#101113}
@@ -51,17 +47,14 @@ body.locked #lockScreen{display:grid}
 .lock-sub{color:var(--muted);margin:0 0 18px;position:relative}
 .lock-lang{display:inline-flex;margin-bottom:20px;position:relative}
 .lock-label{display:block;text-align:start;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 6px;position:relative}
-.lock-card input[type="password"]{width:100%;padding:15px 18px;border-radius:18px;text-align:center;border:1px solid var(--glass-border);background:rgba(127,127,140,.13);color:var(--fg);font:inherit;font-size:20px;letter-spacing:.35em;position:relative;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.lock-card input[type="password"]{width:100%;padding:15px 18px;border-radius:18px;text-align:center;color:var(--fg);font:inherit;font-size:20px;letter-spacing:.35em;position:relative}
 .lock-card input[type="password"]:focus{outline:2px solid var(--primary);outline-offset:1px}
 .lock-error{min-height:22px;margin:12px 0 4px;color:#ff9c9c;font-weight:700;font-size:14px;position:relative}
 .lock-submit{width:100%;justify-content:center;padding:15px;font-size:16px;margin-top:8px;position:relative}
 .lock-cancel{width:100%;justify-content:center;margin-top:10px;position:relative}
 .lock-note{color:var(--muted);font-size:12.5px;line-height:1.6;margin:18px 0 0;position:relative}
 .lock-bio{width:100%;justify-content:center;padding:14px;font-size:15px;margin-top:10px;position:relative}
-@media(max-width:640px){
-  .lock-card{padding:30px 20px 24px}
-  .panel{padding:20px 16px}
-}
+@media(max-width:640px){.lock-card{padding:30px 20px 24px}.panel{padding:20px 16px}}
 *{-webkit-tap-highlight-color:transparent!important}
 a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
 a:active,button:active{outline:none}
@@ -70,9 +63,8 @@ a:active,button:active{outline:none}
 ::selection{background:#e8eaef;color:#101113}
 input,select,textarea{accent-color:#c9ced8}
 button:active,.btn:active{filter:brightness(1.14)}
-.panel,.lock-card,.preview-frame,.admin-top{border:1px solid rgba(255,255,255,.22);box-shadow:0 26px 60px rgba(0,0,0,.58),inset 0 1.5px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.13),inset 1px 0 0 rgba(255,255,255,.26), inset -1px 0 0 rgba(255,255,255,.10),inset 0 0 40px rgba(255,255,255,.05)}
 :root{--spring:cubic-bezier(.34,1.45,.4,1);--spring-soft:cubic-bezier(.22,1.18,.36,1)}
-.panel,.lock-card,.preview-frame,.admin-top,.project-box,.lang-pill,.seg,.chip,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{-webkit-backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);backdrop-filter:blur(18px) saturate(1.8) brightness(1.07);background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,.045) 52%,rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.23);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.11), inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45)}
+.panel,.lock-card,.preview-frame,.admin-top,.project-box,.lang-pill,.seg,.chip,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.11), inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45)}
 button,a,.btn,.chip,.lang-pill button,.seg button{transition:transform .38s var(--spring),background-color .3s ease,color .3s ease,box-shadow .38s ease}
 button:active,.btn:active,.chip:active{transform:scale(.94)}
 .lang-thumb{transition:transform .55s var(--spring),width .55s var(--spring)}

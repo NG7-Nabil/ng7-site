@@ -254,3 +254,19 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v19 (EN)
 - Dock pill direct-tap wobble fix (right-left-right): scroll-spy was retargeting the pill to intermediate sections during the smooth scroll to the tapped section. A tap now locks one target and transitions straight to it once; scroll-spy/hash/resize cannot retarget until scroll settles (900ms after last scroll, scrollend never unlocks earlier). Dragging stays 1:1 liquid with stretch only while dragging, never on tap; language thumb likewise one direct transition. SW ng7-v22.
+
+## v20
+- خروج سلس من التفاصيل: حركة واحدة متزامنة (الطبقة والخلفية والنص والبطاقة) ترجع بنفس طريق الفتح داخل البطاقة، بدون قفزة، والضغط أثناء الفتح يعكس الحركة من مكانها.
+- تحسين أنيميشن الدخول: خط فضي ← قزحية ← حروف زجاجية بلمعة ← كلمات الشعار ← صعود القائمة، حوالي 2.2 ثانية، والضغط يسرّعها بسلاسة.
+- لوغو القائمة الرئيسية زجاجي مائي: حروف NG7 صغيرة داخل فقاعة شفافة بحواف لمّاعة ولمعة تتبع الإصبع/الماوس.
+- تنظيف الكود القديم: إزالة التصريحات المتجاوزة والكود الميت لتخفيف اللاغ. SW ng7-v23.
+
+## v20 (EN)
+- Smooth detail close: one synchronized progress drives layer/backdrop/content/card, retracing the opening path into the card with no pop; tapping mid-open reverses from current progress.
+- Refined entry animation: silver line -> iris -> glass letters sweep -> slogan words -> dock rise, ~2.2s, tap fast-forwards smoothly.
+- Water-glass topbar logo: small NG7 letters in a transparent liquid pill, shiny rim, pointer specular, stars through.
+- Dead/overridden code cleaned for less lag. SW ng7-v23.
+- إضافات معتمدة: ميلان بطاقات 3D خفيف مع لمعة زجاج، أزرار مغناطيسية ومؤشر زجاجي وتمرير سينمائي ناعم (PC بس، اللمس ما يتأثر)، أثر نجوم خفيف ورا الماوس/الإصبع، وفوتر NG7 عملاق مفرّغ يتلاشى في الأسود.
+- الصوت صار قطرة ماء: نغمة تنزل بسرعة مع رنين ناعم، ولكل فعل قطرة مختلفة (ضغط/فتح/إغلاق/لغة/لوغو)، صوت منخفض ومقفل افتراضيًا.
+- Approved extras: subtle 3D card tilt + glass shine, magnetic buttons, custom glass cursor and cinematic wheel scroll (PC only, touch untouched), light capped star trail, giant outlined NG7 footer fading to black.
+- Water-drop sounds: fast pitch-drop droplet with soft resonant harmonic; distinct tap/open/close/language/logo droplets, low volume, off by default.

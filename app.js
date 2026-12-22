@@ -187,7 +187,6 @@
 
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
       return '<article class="card glass reveal in" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
-        '<div class="glow-orb" aria-hidden="true"></div>' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
         '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
@@ -273,18 +272,36 @@
   var modalBack = document.getElementById("modalBack");
   var modalBody = document.getElementById("modalBody");
   var modalEl = modalBack.querySelector(".modal");
-  var flipSource = null, flipAnim = null, bodyAnim = null, backAnim = null;
+  var flipSource = null;
   var detailState = "closed", detailEnd = null, detailStart = null;
-  /* v18: direct motion only — one ease-out, never overshoots past target */
-  var DETAIL_EASE = "cubic-bezier(.22,1,.36,1)";
-  var DETAIL_OPEN_MS = 420, DETAIL_CLOSE_MS = 360;
+  /* v20 container transform: ONE progress scalar (0 = exactly the card,
+     1 = fully open) drives layer transform, radius, backdrop, detail
+     content and the source card together — they can never drift apart,
+     closing retraces the opening path, and a tap mid-open reverses
+     from the current progress with no jump. Direct ease, no overshoot;
+     close slightly faster than open. */
+  var DETAIL_EASE = "cubic-bezier(.32,.72,0,1)";
+  var DETAIL_OPEN_MS = 440, DETAIL_CLOSE_MS = 380;
+  var detailProgress = 0, detailRaf = 0, detailAnim = null;
+  function detailEase(x) { /* cubic-bezier(.32,.72,0,1) solver */
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    var t = x, i, cx, d;
+    for (i = 0; i < 5; i++) {
+      cx = 3 * (1 - t) * (1 - t) * t * .32 + 3 * (1 - t) * t * t * 0 + t * t * t;
+      d = 3 * (1 - t) * (1 - t) * .32 + 6 * (1 - t) * t * (0 - .32) + 3 * t * t * (1 - 0);
+      if (Math.abs(cx - x) < 1e-4 || !d) break;
+      t -= (cx - x) / d;
+    }
+    return 3 * (1 - t) * (1 - t) * t * .72 + 3 * (1 - t) * t * t * 1 + t * t * t;
+  }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function setSkyPaused(on) {
     if (typeof Sky !== "undefined" && Sky && Sky.setPaused) Sky.setPaused(on);
   }
   function detailDebug() {
     if (window.NG7) window.NG7.detailDebug = { start: detailStart, end: detailEnd,
       state: detailState, openMs: DETAIL_OPEN_MS, closeMs: DETAIL_CLOSE_MS,
-      easing: DETAIL_EASE,
+      easing: DETAIL_EASE, progress: detailProgress,
       starPaused: (typeof Sky !== "undefined" && Sky && Sky.isPaused) ? Sky.isPaused() : null };
   }
   function clampRect(r) {
@@ -307,22 +324,64 @@
     modalEl.style.left = r.left + "px"; modalEl.style.top = r.top + "px";
     modalEl.style.width = r.width + "px"; modalEl.style.height = r.height + "px";
   }
-  function flipTransform(from, to) {
-    /* origin 0 0: layer box IS the end rect; this maps it exactly onto
-       the card rect (same left/top/width/height), nothing elsewhere. */
-    return "translate(" + (from.left - to.left) + "px," + (from.top - to.top) +
-      "px) scale(" + (from.width / to.width) + "," + (from.height / to.height) + ")";
+  /* Paint every surface from the single progress value. */
+  function applyDetail(p) {
+    detailProgress = p;
+    if (detailStart && detailEnd) {
+      var dx = (detailStart.left - detailEnd.left) * (1 - p);
+      var dy = (detailStart.top - detailEnd.top) * (1 - p);
+      var sx = detailStart.width / detailEnd.width;
+      var sy = detailStart.height / detailEnd.height;
+      modalEl.style.transform = "translate(" + dx + "px," + dy + "px) scale(" +
+        (sx + (1 - sx) * p) + "," + (sy + (1 - sy) * p) + ")";
+      modalEl.style.borderRadius = (30 + 6 * p) + "px";
+    }
+    modalBack.style.backgroundColor = "rgba(0,0,0," + (.78 * p).toFixed(3) + ")";
+    /* Content in after halfway (stagger feel), out in the first stretch
+       of closing — same mapping both ways, so no ghost/double text. */
+    var body = clamp01((p - .85) / .15);
+    modalBody.style.opacity = body.toFixed(3);
+    modalBody.style.transform = "translateY(" + ((1 - body) * 10).toFixed(1) + "px)";
+    /* Source card returns only in the last 20% as the layer lands. */
+    if (flipSource) flipSource.style.opacity = p < .2 ? ((.2 - p) / .2).toFixed(3) : "0";
+    detailDebug();
   }
-  function cancelAnims() {
-    [flipAnim, bodyAnim, backAnim].forEach(function (a) { if (a) try { a.cancel(); } catch (e) {} });
-    flipAnim = bodyAnim = backAnim = null;
+  function stopDetailAnim() {
+    if (detailRaf) { cancelAnimationFrame(detailRaf); detailRaf = 0; }
+    detailAnim = null;
   }
-  function setSourceHidden(on) {
-    if (flipSource) flipSource.classList.toggle("detail-source", !!on);
+  function animateDetail(to, fullMs, done) {
+    stopDetailAnim();
+    var from = detailProgress, dist = Math.abs(to - from);
+    if (!dist || prefs.reduceMotion || !window.requestAnimationFrame) {
+      applyDetail(to); if (done) done(); return;
+    }
+    detailAnim = { from: from, to: to, start: null,
+      dur: Math.max(60, fullMs * dist), done: done };
+    var step = function (ts) {
+      if (!detailAnim) return;
+      if (detailAnim.start === null) detailAnim.start = ts;
+      var x = clamp01((ts - detailAnim.start) / detailAnim.dur);
+      applyDetail(detailAnim.from + (detailAnim.to - detailAnim.from) * detailEase(x));
+      if (x < 1) { detailRaf = requestAnimationFrame(step); return; }
+      var cb = detailAnim.done; stopDetailAnim();
+      if (cb) cb();
+    };
+    detailRaf = requestAnimationFrame(step);
   }
   function openDetail(id, sourceEl) {
     var p = CONFIG.projects.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
+    /* Re-opening the same card mid-close: reverse from current progress. */
+    if ((detailState === "closing" || detailState === "opening") &&
+        flipSource === sourceEl && detailStart && detailEnd) {
+      detailState = "opening"; modalEl.classList.add("animating");
+      animateDetail(1, DETAIL_OPEN_MS, function () {
+        detailState = "open"; modalEl.classList.remove("animating");
+        modalBack.classList.add("flip-done"); detailDebug();
+      });
+      return;
+    }
     var feats = (p.features && (p.features[lang] || p.features.en)) || [];
     modalBody.innerHTML =
       '<span class="chip" style="--accent:' + esc(accent(p)) + '"><i></i>' + esc(projectChip(p)) + '</span>' +
@@ -338,81 +397,70 @@
       (isReady(p) && p.url
         ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
         : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
-    cancelAnims();
+    stopDetailAnim();
+    if (flipSource && flipSource !== sourceEl) flipSource.style.opacity = "";
     flipSource = sourceEl || null;
     var raw = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
     detailStart = raw && raw.width > 4 ? clampRect(raw) : null;
     document.documentElement.classList.add("detail-lock");
     modalBack.classList.add("open");
+    modalBack.classList.remove("flip-done");
     modalBack.setAttribute("aria-hidden", "false");
     blip("open");
     detailEnd = endRect(); placeModal(detailEnd);
-    detailState = "open";
-    setSkyPaused(true); /* no star redraw competing with the FLIP (v18 lag) */
-    modalEl.classList.add("animating"); /* no blur / big shadow while moving */
-    detailDebug();
-    if (detailStart && !prefs.reduceMotion && modalEl.animate) {
-      setSourceHidden(true); /* no ghost duplicate behind the layer */
+    setSkyPaused(true); /* no star redraw competing with the transform */
+    if (flipSource) flipSource.classList.add("detail-source");
+    if (detailStart && !prefs.reduceMotion) {
+      detailState = "opening";
+      modalEl.classList.add("animating"); /* no blur / big shadow while moving */
       modalEl.style.willChange = "transform";
-      flipAnim = modalEl.animate([
-        { transform: flipTransform(detailStart, detailEnd), borderRadius: "30px" },
-        { transform: "none", borderRadius: "36px" }
-      ], { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
-      /* content only after 40%: never double/ghost text while growing */
-      bodyAnim = modalBody.animate(
-        [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }],
-        { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
-      backAnim = modalBack.animate(
-        [{ backgroundColor: "rgba(0,0,0,0)" }, { backgroundColor: "rgba(0,0,0,.78)" }],
-        { duration: DETAIL_OPEN_MS, easing: DETAIL_EASE, fill: "both" });
-      flipAnim.onfinish = function () {
+      applyDetail(0); /* layer exactly on the card before first paint */
+      animateDetail(1, DETAIL_OPEN_MS, function () {
+        detailState = "open";
         modalEl.style.willChange = ""; modalEl.classList.remove("animating");
         modalBack.classList.add("flip-done"); detailDebug();
-      };
+      });
     } else {
-      setSourceHidden(true); modalEl.classList.remove("animating"); modalBack.classList.add("flip-done"); detailDebug();
+      detailState = "open"; applyDetail(1);
+      modalEl.classList.remove("animating"); modalBack.classList.add("flip-done");
     }
+    detailDebug();
     try { document.getElementById("modalClose").focus({ preventScroll: true }); } catch (e) {}
   }
   function closeDetail() {
-    if (!modalBack.classList.contains("open") || detailState === "closing") return;
+    if (!modalBack.classList.contains("open") || detailState === "closing" ||
+        detailState === "closed") return;
     detailState = "closing";
+    modalBack.classList.remove("flip-done");
     var finish = function () {
-      cancelAnims();
+      stopDetailAnim();
+      applyDetail(0); /* layer sits exactly on the card, card fully back */
       modalBack.classList.remove("open", "flip-done");
       modalBack.setAttribute("aria-hidden", "true");
       document.documentElement.classList.remove("detail-lock");
-      setSourceHidden(false); /* card fades back exactly as layer lands */
-      modalEl.style.cssText = ""; modalBody.style.opacity = "";
-      flipSource = null; detailState = "closed";
+      if (flipSource) { flipSource.classList.remove("detail-source"); flipSource.style.opacity = ""; }
+      modalEl.style.cssText = ""; modalBody.style.opacity = ""; modalBody.style.transform = "";
+      modalBack.style.backgroundColor = "";
+      flipSource = null; detailState = "closed"; detailProgress = 0;
       modalEl.classList.remove("animating");
       setSkyPaused(false); detailDebug();
     };
-    /* v18: reuse the rect cached at open (scroll is locked, card cannot
-       have moved) — zero layout measurement on the close path. */
-    var to = detailStart;
-    if (to && detailEnd && !prefs.reduceMotion && modalEl.animate) {
+    /* Rect cached at open (scroll locked, card cannot have moved):
+       zero layout measurement on the close path. */
+    if (detailStart && detailEnd && !prefs.reduceMotion) {
       modalEl.style.willChange = "transform"; modalEl.classList.add("animating");
-      bodyAnim = modalBody.animate([{ opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 }],
-        { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
-      backAnim = modalBack.animate(
-        [{ backgroundColor: "rgba(0,0,0,.78)" }, { backgroundColor: "rgba(0,0,0,0)" }],
-        { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
-      flipAnim = modalEl.animate([
-        { transform: "none", borderRadius: "36px" },
-        { transform: flipTransform(to, detailEnd), borderRadius: "30px" }
-      ], { duration: DETAIL_CLOSE_MS, easing: DETAIL_EASE, fill: "both" });
-      flipAnim.onfinish = finish;
-      setTimeout(function () { if (detailState === "closing") finish(); }, DETAIL_CLOSE_MS + 240);
+      animateDetail(0, DETAIL_CLOSE_MS, function () {
+        modalEl.style.willChange = ""; finish();
+      });
     } else finish();
   }
   addEventListener("resize", function () {
     if (detailState !== "open") return;
-    cancelAnims(); modalEl.classList.remove("animating");
+    stopDetailAnim(); modalEl.classList.remove("animating");
     var rr = flipSource && flipSource.getBoundingClientRect ? flipSource.getBoundingClientRect() : null;
     if (rr && rr.width > 4) detailStart = clampRect(rr);
     detailEnd = endRect(); placeModal(detailEnd);
-    modalEl.style.transform = "none"; modalBody.style.opacity = "1";
+    applyDetail(1);
     modalBack.classList.add("flip-done");
   });
   document.getElementById("modalClose").addEventListener("click", function () { closeCard(true); });
@@ -467,7 +515,7 @@
       var y = window.scrollY;
       lang = next;
       localStorage.setItem("ng7-lang", lang);
-      render(); animateLangSwitch(); blip();
+      render(); animateLangSwitch(); blip("language");
       window.scrollTo(0, y);
       /* v19: reposition the dock pill on its CURRENT item (label widths
          changed with the language) — never pillForHash(), which could
@@ -599,7 +647,7 @@
     function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
 
     /* ----- finger-tracked specular glow + tilt + ripple ----- */
-    var SEL = ".card,.dock"; /* v12: glow only where the finger plays */
+    var SEL = ".card,.dock,.brand-glass"; /* v12: glow only where the finger plays */
     var tracked = new Map(), glowRaf = 0;
     function ensureGlow(el) {
       if (el.classList.contains("dock") || el.classList.contains("modal")) return;
@@ -617,7 +665,7 @@
         st.y += (st.ty - st.y) * 0.18;
         el.style.setProperty("--mx", (st.x * 100) + "%");
         el.style.setProperty("--my", (st.y * 100) + "%");
-        if (el.classList.contains("card") && st.held) {
+        if (el.classList.contains("card") && (st.held || st.hover)) {
           el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - st.y) * 6) +
             "deg) rotateY(" + ((st.x - 0.5) * 8) + "deg) translateY(-3px) scale(1.012)";
         }
@@ -630,6 +678,7 @@
       if (!r.width || !r.height) return;
       var st = tracked.get(el);
       if (!st) { st = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, held: false }; tracked.set(el, st); }
+      st.hover = true;
       st.tx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
       st.ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       if (held) st.held = true;
@@ -640,7 +689,7 @@
     function release(el) {
       el.classList.remove("liquid-on");
       var st = tracked.get(el);
-      if (st) st.held = false;
+      if (st) { st.held = false; st.hover = false; }
       if (el.classList.contains("card")) el.style.transform = "";
     }
     function ripple(el, e) {
@@ -890,10 +939,9 @@
     if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
   });
 
-  /* ---------- glass sounds (WebAudio, no files, OFF by default) ----------
-     Soft glass ping for clicks, a gentle filtered-noise whoosh for the
-     dock/modal. AudioContext is created/resumed only inside a user
-     gesture (every call site is a click/tap handler), per autoplay rules. */
+  /* ---------- water-drop sounds (WebAudio, no files, OFF by default) --
+     AudioContext is created/resumed only inside a user gesture (every
+     call site is a click/tap handler), per autoplay rules. */
   var audioCtx = null;
   function ensureAudio() {
     if (!prefs.sound) return null;
@@ -905,42 +953,65 @@
       return audioCtx;
     } catch (e) { return null; }
   }
-  function glassPing(ctx, freq, at, peak, dur) {
-    [1, 2.76].forEach(function (mult, i) { // fundamental + glassy inharmonic partial
+  /* Water-drop sounds (Nabil: «صوت قطرة ماء او صوت مائي»): a sine
+     whose pitch falls fast (~900 -> 400Hz) with a resonant soft
+     harmonic and a gentle decay — a droplet plink, synthesized, no
+     files. Variants: tap = one small drop, open = rising droplet
+     pair, close = falling droplet, language = two drops, logo =
+     droplet arpeggio. Master volume low; OFF by default (toggle). */
+  var masterGain = null;
+  function drop(ctx, fromHz, toHz, at, peak, dur) {
+    if (!masterGain) {
+      masterGain = ctx.createGain(); masterGain.gain.value = 0.22;
+      masterGain.connect(ctx.destination);
+    }
+    var t0 = ctx.currentTime + at;
+    [[1, 1], [2.02, .28], [3.9, .07]].forEach(function (h) {
       var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = freq * mult;
-      var t0 = ctx.currentTime + at;
+      o.type = "sine";
+      o.frequency.setValueAtTime(fromHz * h[0], t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(60, toHz * h[0]), t0 + dur * .55);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak / (i + 1), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(peak * h[1], t0 + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g).connect(ctx.destination);
+      o.connect(g).connect(masterGain);
       o.start(t0); o.stop(t0 + dur + 0.05);
     });
-  }
-  function glassWhoosh(ctx, up) {
-    var dur = 0.32, sr = ctx.sampleRate;
-    var buf = ctx.createBuffer(1, Math.round(sr * dur), sr);
+    /* tiny surface "bloop": filtered noise tick at the drop's birth */
+    var sr = ctx.sampleRate, buf = ctx.createBuffer(1, Math.round(sr * .05), sr);
     var data = buf.getChannelData(0);
-    for (var i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    for (var i = 0; i < data.length; i++)
+      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
     var src = ctx.createBufferSource(); src.buffer = buf;
-    var filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 1.1;
-    var t0 = ctx.currentTime;
-    filter.frequency.setValueAtTime(up ? 700 : 2400, t0);
-    filter.frequency.exponentialRampToValueAtTime(up ? 2400 : 700, t0 + dur);
-    var g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.035, t0 + dur * 0.4);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(filter).connect(g).connect(ctx.destination);
+    var f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 6;
+    f.frequency.setValueAtTime(fromHz * 1.6, t0);
+    f.frequency.exponentialRampToValueAtTime(toHz * 1.6, t0 + .05);
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(peak * .35, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + .05);
+    src.connect(f).connect(ng).connect(masterGain);
     src.start(t0);
   }
   function blip(kind) {
     var ctx = ensureAudio();
     if (!ctx) return;
     try {
-      if (kind === "open") { glassWhoosh(ctx, true); glassPing(ctx, 1318, 0.05, 0.028, 0.35); }
-      else if (kind === "close") { glassWhoosh(ctx, false); glassPing(ctx, 988, 0.02, 0.022, 0.28); }
-      else glassPing(ctx, 1568, 0, 0.03, 0.3); // click
+      if (kind === "open") {          /* rising droplet pair */
+        drop(ctx, 620, 380, 0, .5, .42);
+        drop(ctx, 920, 520, .09, .42, .5);
+      } else if (kind === "close") {  /* one falling droplet */
+        drop(ctx, 980, 340, 0, .45, .5);
+      } else if (kind === "language") {
+        drop(ctx, 760, 430, 0, .4, .38);
+        drop(ctx, 1080, 560, .11, .36, .44);
+      } else if (kind === "logo") {   /* droplet arpeggio */
+        drop(ctx, 620, 380, 0, .42, .5);
+        drop(ctx, 830, 470, .1, .42, .55);
+        drop(ctx, 1100, 600, .2, .4, .65);
+        drop(ctx, 1480, 820, .32, .34, .8);
+      } else {                        /* tap / click: small drop */
+        drop(ctx, 900, 420, 0, .38, .36);
+      }
     } catch (e) { /* no audio */ }
   }
   // glass click on primary actions (detail/visit/copy/share/cta/nav)
@@ -1391,7 +1462,7 @@
     void document.body.offsetWidth;
     document.body.classList.add("logo-show");
     if (!prefs.reduceMotion) { Sky.burst(); Sky.shower(); }
-    blip("open");
+    blip("logo");
     if (logoShowTimer) clearTimeout(logoShowTimer);
     logoShowTimer = setTimeout(endLogoShow, prefs.reduceMotion ? 900 : 3000);
   }
@@ -1568,6 +1639,148 @@
     });
   }
 
+
+  /* =====================================================================
+     v20 extras (approved): magnetic buttons + custom glass cursor +
+     cinematic wheel scroll (PC/fine-pointer only), light star trail
+     (mouse + finger, capped), subtle 3D card tilt lives in Liquid.
+     Everything transform/opacity/canvas, rAF only while active,
+     reduce-motion disables all of it, touch scroll never hijacked.
+     ===================================================================== */
+  (function () {
+    var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
+    function off() { return !!prefs.reduceMotion; }
+    var debug = { magnetic: false, cursor: false, trail: 0, smoothScroll: false };
+    if (window.NG7) window.NG7.extrasDebug = debug;
+
+    /* ----- magnetic buttons (PC only) ----- */
+    var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
+    var magEl = null;
+    document.addEventListener("pointermove", function (e) {
+      if (!fine.matches || off() || e.pointerType === "touch") return;
+      var el = e.target && e.target.closest ? e.target.closest(MAG_SEL) : null;
+      if (magEl && magEl !== el) { magEl.style.transform = ""; magEl = null; }
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      var dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+      var dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+      el.style.transform = "translate(" + (dx * 7).toFixed(1) + "px," + (dy * 5).toFixed(1) + "px)";
+      magEl = el; debug.magnetic = true;
+    }, { passive: true });
+    document.addEventListener("pointerout", function (e) {
+      if (magEl && !(e.relatedTarget && magEl.contains(e.relatedTarget))) {
+        magEl.style.transform = ""; magEl = null;
+      }
+    }, { passive: true });
+
+    /* ----- custom glass cursor: dot + lagging ring (PC only) ----- */
+    var dot = null, ring = null, cx = -100, cy = -100, rx = -100, ry = -100, cursorRaf = 0;
+    function cursorLoop() {
+      cursorRaf = 0;
+      rx += (cx - rx) * .16; ry += (cy - ry) * .16;
+      if (ring) ring.style.transform = "translate(" + rx + "px," + ry + "px) translate(-50%,-50%) scale(" +
+        (ring.classList.contains("cursor-hot") ? 1.7 : 1) + ")";
+      if (Math.abs(cx - rx) > .5 || Math.abs(cy - ry) > .5)
+        cursorRaf = requestAnimationFrame(cursorLoop);
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (!fine.matches || off() || e.pointerType === "touch") return;
+      if (!dot) {
+        dot = document.createElement("div"); dot.className = "cursor-dot"; dot.setAttribute("aria-hidden", "true");
+        ring = document.createElement("div"); ring.className = "cursor-ring"; ring.setAttribute("aria-hidden", "true");
+        document.body.appendChild(ring); document.body.appendChild(dot);
+        document.body.classList.add("glass-cursor");
+        rx = e.clientX; ry = e.clientY; debug.cursor = true;
+      }
+      cx = e.clientX; cy = e.clientY;
+      dot.style.transform = "translate(" + cx + "px," + cy + "px) translate(-50%,-50%)";
+      var hot = e.target && e.target.closest &&
+        e.target.closest("a,button,.card,input,.switch");
+      ring.classList.toggle("cursor-hot", !!hot);
+      if (!cursorRaf) cursorRaf = requestAnimationFrame(cursorLoop);
+    }, { passive: true });
+    document.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "touch" && dot) { /* hide on touch */
+        dot.style.opacity = "0"; ring.style.opacity = "0";
+        document.body.classList.remove("glass-cursor");
+      } else if (dot) { dot.style.opacity = "1"; ring.style.opacity = "1"; }
+    }, { passive: true });
+
+    /* ----- light star trail behind mouse / finger (capped) ----- */
+    var trailCanvas = document.createElement("canvas");
+    trailCanvas.className = "star-trail"; trailCanvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(trailCanvas);
+    var tctx = trailCanvas.getContext("2d");
+    var points = [], trailRaf = 0, lastTX = -99, lastTY = -99;
+    function sizeTrail() {
+      trailCanvas.width = innerWidth; trailCanvas.height = innerHeight;
+    }
+    sizeTrail(); addEventListener("resize", sizeTrail);
+    function trailLoop(ts) {
+      trailRaf = 0;
+      tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+      points = points.filter(function (p) { return ts - p.t < 650; });
+      points.forEach(function (p) {
+        var a = 1 - (ts - p.t) / 650;
+        tctx.beginPath();
+        tctx.fillStyle = "rgba(232,236,244," + (a * .8).toFixed(3) + ")";
+        tctx.arc(p.x, p.y, p.r * a + .4, 0, 6.2832); tctx.fill();
+        tctx.beginPath();
+        tctx.fillStyle = "rgba(232,236,244," + (a * .18).toFixed(3) + ")";
+        tctx.arc(p.x, p.y, (p.r * a + .4) * 3, 0, 6.2832); tctx.fill();
+      });
+      debug.trail = points.length;
+      if (points.length) trailRaf = requestAnimationFrame(trailLoop);
+      else tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (off()) return;
+      if (e.pointerType === "touch" && !e.buttons) return; /* finger down only */
+      var dx = e.clientX - lastTX, dy = e.clientY - lastTY;
+      if (dx * dx + dy * dy < 180) return; /* spawn every ~13px */
+      lastTX = e.clientX; lastTY = e.clientY;
+      points.push({ x: e.clientX, y: e.clientY, r: 1 + Math.random() * 1.4,
+        t: performance.now() });
+      if (points.length > 42) points.splice(0, points.length - 42); /* capped */
+      if (!trailRaf) trailRaf = requestAnimationFrame(trailLoop);
+    }, { passive: true });
+
+    /* ----- cinematic smooth scroll: wheel lerp, PC only -----
+       Native touch/keyboard/scrollbar untouched; any of those (or an
+       anchor tap) cancels the lerp instantly — no hijack. */
+    var scrollTarget = null, scrollRaf = 0;
+    function maxScroll() {
+      return Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    }
+    function scrollLoop() {
+      scrollRaf = 0;
+      if (scrollTarget === null) return;
+      var y = window.scrollY, d = scrollTarget - y;
+      if (Math.abs(d) < .6) { window.scrollTo(0, scrollTarget); scrollTarget = null; return; }
+      window.scrollTo(0, y + d * .085); /* long cinematic glide */
+      scrollRaf = requestAnimationFrame(scrollLoop);
+    }
+    addEventListener("wheel", function (e) {
+      if (!fine.matches || off() || e.ctrlKey || e.metaKey) return;
+      if (document.documentElement.classList.contains("detail-lock")) return;
+      if (e.target && e.target.closest && e.target.closest(".modal,.dock-panel")) return;
+      var delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
+      if (scrollTarget === null) scrollTarget = window.scrollY;
+      scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget + delta));
+      debug.smoothScroll = true;
+      if (!scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);
+      e.preventDefault();
+    }, { passive: false });
+    ["touchstart", "keydown"].forEach(function (ev) {
+      addEventListener(ev, function () { scrollTarget = null; }, { passive: true });
+    });
+    document.addEventListener("click", function (e) {
+      if (e.target && e.target.closest && e.target.closest('a[href^="#"]'))
+        scrollTarget = null; /* anchors keep native smooth scroll */
+    }, true);
+  })();
+
   /* ---------- admin live-sync (same browser) ---------- */
   addEventListener("storage", function (e) {
     if (e.key === "ng7-config-v1") location.reload();
@@ -1592,7 +1805,7 @@
   var introSpeed = 1, introTargetSpeed = 1;
   var INTRO_ANIM_NAMES = ["introOut", "lineDraw", "irisOpen", "ringSweep", "markIn", "letterUp", "dollySettle",
     "sweep", "wordIn", "introDrop", "introRise", "introCard",
-    "dockZoom", "introFadeIn"];
+    "dockZoom", "introFadeIn", "markIn20", "sweep20", "dockRise20", "lineDraw20", "irisOpen20"];
   function introFrame(cb) {
     return window.requestAnimationFrame
       ? requestAnimationFrame(cb)
@@ -1682,7 +1895,7 @@
     // cascade animation (4th card: 1.86s delay + 0.9s) so cleanup only
     // happens after the sequence has finished naturally — nothing snaps.
     document.body.classList.add("intro-playing");
-    startIntroClock(2250);
+    startIntroClock(2200);
   }
   if (window.NG7) {
     window.NG7.finishIntro = finishIntro;
