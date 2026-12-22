@@ -511,9 +511,6 @@ body.fx-water .card:nth-child(4){animation-delay:1.05s!important}
 body.fx-galaxy main,body.fx-galaxy .topbar,body.fx-galaxy .dock-wrap,body.fx-galaxy footer{opacity:0;transition:opacity 1.3s ease;pointer-events:none}
 main,.topbar,.dock-wrap,footer{transition:opacity 1.1s ease}
 html.reduce-motion body.fx-water main,html.reduce-motion body.fx-water .card,html.reduce-motion body.fx-water .topbar,html.reduce-motion body.fx-water .dock-wrap{animation:none!important}
-body.fx-classic .hero-slogan{background:linear-gradient(100deg,#8d929e 20%,#fff 45%,#c9ccd4 60%,#8d929e 85%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;animation:fxShimmer 3s ease both}
-@keyframes fxShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
-body.fx-classic .orbit i{border-color:rgba(240,240,233,.22)}
 
 [data-text],[data-ui]{unicode-bidi:plaintext}
 .section-head{position:relative;z-index:1}

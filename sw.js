@@ -1,4 +1,4 @@
-var CACHE = "ng7-v33";
+var CACHE = "ng7-v34";
 var SHELL = [
   "./",
   "./index.html",

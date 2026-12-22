@@ -364,3 +364,17 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - Space mode is richer still (phone roughly 50 → 420 stars).
 - Finger/mouse trail dots removed entirely with their code; only the single elegant tap star remains.
 - Regression expanded to 58 checks. SW ng7-v32.
+
+## v31 — ثلاث حركات فقط
+- انشالت حركات اللوغو: الكلاسيكية، نبض القلب، الذوبان، الجذب، القطرة — مع كودها وأصواتها وCSS تبعها نهائيًا.
+- بقيت ثلاث: الماء (10 ثواني)، المجرة (10 ثواني)، موجة الزجاج. عشوائية بدون تكرار مرتين ورا بعض، راحة 7 ثواني، من اللوغو الكبير فقط.
+- المجرة صارت مثل مرجع نبيل: شمس متوهجة على اليسار، الكواكب الثمانية مصطفة بصف واحد فوق قرص غباري، ظلال طويلة، كاميرا تنساب ببطء، وبعدين يرجع الموقع. ضغطة أثناءها تقدّم للعودة.
+- الماء اكتسب لمعة سطح وخطوط ضوء، وموجة الزجاج صارت أنعم مع لمعة انكسار.
+- SW ng7-v34.
+
+## v31 (EN)
+- Removed logo effects: classic, heartbeat, melt, attract, droplet — code, sounds and CSS fully deleted.
+- Three remain: water flood (10s), galaxy (10s), glass wave. Random, never same twice in a row, hard 7s rest, big logo only.
+- Galaxy rebuilt like Nabil's reference: glowing sun at left, 8 planets aligned in a row over a dusty protoplanetary disk, long shadows, slow camera drift, then the site returns. Tap skips to the return.
+- Water gained surface sheen and caustic light; glass wave softer with refraction highlight.
+- SW ng7-v34.

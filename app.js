@@ -958,29 +958,13 @@
       else if (kind === "close") seq = [[.8, 0, .9], [.65, .14, .5]];
       else if (kind === "language") seq = [[1.1, 0, .8], [1.4, .12, .75]];
       else if (kind === "logo") seq = [[.95, 0, .8], [1.15, .11, .8], [1.35, .22, .78], [1.6, .35, .7]];
-      else if (kind === "fx-classic") seq = [[.9, 0, .8], [1.15, .16, .8], [1.5, .34, .75]];
-      else if (kind === "fx-heartbeat") {
-        seq = [];
-        [0, .8, 1.6].forEach(function (t) { seq.push([.65, t, 1], [.55, t + .17, .85]); });
-      }
       else if (kind === "fx-water") {
         seq = [[.85, 0, .85], [1.05, .28, .8], [1.25, .56, .75]];
         bubble(ctx, 520, .15, .12); bubble(ctx, 640, .42, .12);
         bubble(ctx, 780, .72, .11); bubble(ctx, 600, 1.05, .1);
       }
       else if (kind === "fx-galaxy") seq = [[1.4, 0, .55], [1.1, .5, .55], [.85, 1, .6]];
-      else if (kind === "fx-melt") seq = [[1.15, 0, .8], [1, .36, .75], [.88, .72, .7], [1.3, 1.55, .75]];
-      else if (kind === "fx-attract") {
-        bubble(ctx, 420, 0, .12); bubble(ctx, 560, .3, .12);
-        bubble(ctx, 740, .6, .13); bubble(ctx, 980, .95, .14);
-        seq = [[1.7, 1.7, .9]]; splash(ctx, 1.7, .2);
-      }
       else if (kind === "fx-wave") seq = [[1, 0, .85], [.85, .22, .65], [.7, .46, .5]];
-      else if (kind === "fx-droplet") {
-        bubble(ctx, 480, 0, .12); bubble(ctx, 650, .4, .13);
-        bubble(ctx, 880, .85, .14);
-        seq = [[1.85, 1.55, .9]]; splash(ctx, 1.55, .22);
-      }
       else seq = [[1, 0, .9]];
       seq.forEach(function (n) { dropNote(ctx, n[0], n[1], n[2]); });
     } catch (e) {   }
@@ -998,7 +982,6 @@
     var mctx = meteorCanvas.getContext("2d");
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
     var parAmt = 1, staticFrame = false;
-    var fxStar = { mode: "", v: 0, x: 0, y: 0 };
     var paused = false;
     var layerCanvases = [], curDpr = 1, sleeping = false, sleepTimer = 0;
     var LAYERS = [
@@ -1122,7 +1105,7 @@
         g.globalAlpha = 1;
       });
     }
-    function spawnMeteor(shower) {
+    function spawnMeteor() {
       var fromLeft = Math.random() < 0.5;
       var speed = 380 + Math.random() * 320;
       var angle = (fromLeft ? 1 : -1) * (0.42 + Math.random() * 0.25);
@@ -1132,8 +1115,7 @@
         vx: Math.cos(angle) * speed * (fromLeft ? 1 : 1) * (Math.random() < 0.5 ? 1 : -1),
         vy: Math.abs(Math.sin(angle)) * speed,
         life: 0, ttl: 0.9 + Math.random() * 0.7,
-        len: 110 + Math.random() * 130,
-        shower: !!shower
+        len: 110 + Math.random() * 130
       });
     }
     var meteorTimer = 0;
@@ -1177,7 +1159,7 @@
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
-        if (!fxStar.mode && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
+        if (Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
             var dx = mOff[li2].x - 40, dy = mOff[li2].y - 40;
@@ -1190,19 +1172,6 @@
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4;
           var alpha = Math.min(1, s.a * bright) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
-          if (fxStar.mode === "pulse") {
-            x = W / 2 + (x - W / 2) * (1 + fxStar.v * 0.035);
-            y = H / 2 + (y - H / 2) * (1 + fxStar.v * 0.035);
-            size *= 1 + fxStar.v * 0.55; alpha = Math.min(1, alpha * (1 + fxStar.v * 0.7));
-          } else if (fxStar.mode === "attract") {
-            var pull = fxStar.v * (0.35 + depth * 0.65);
-            x += (fxStar.x - x) * pull; y += (fxStar.y - y) * pull;
-            size *= 1 + fxStar.v * 0.4;
-          } else if (fxStar.mode === "explode") {
-            var bx = x - fxStar.x, by = y - fxStar.y, bd = Math.hypot(bx, by) || 1;
-            var push = fxStar.v * 190 * (0.25 + depth);
-            x += bx / bd * push; y += by / bd * push;
-          }
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
           var sw = size * (1 - stretch * 0.25), sh = size * (1 + stretch);
@@ -1217,7 +1186,7 @@
       meteorTimer -= dt;
       var cap = QUALITY[quality].meteorCap;
       if (showStars && freq > 0 && meteorTimer <= 0 && meteors.length < cap) {
-        spawnMeteor(false);
+        spawnMeteor();
         meteorTimer = (2.4 + Math.random() * 4.5) / freq / (spaceMode ? 2.2 : 1);
       }
       meteors = meteors.filter(function (m) { return m.life < m.ttl; });
@@ -1236,7 +1205,7 @@
         mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
-      if (!staticFrame && !fxStar.mode && meteors.length === 0 && mouseSettled &&
+      if (!staticFrame && meteors.length === 0 && mouseSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -1294,12 +1263,6 @@
         showStars = show;
         if (animate) start(); else { stop(); drawStatic(); }
       },
-      shower: function (n) { for (var i=0;i<(n||8);i++) spawnMeteor(true); if (showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start(); },
-      fxStarSet: function (mode, v, x, y) {
-        fxStar.mode = mode || ""; fxStar.v = v || 0;
-        if (x != null) { fxStar.x = x; fxStar.y = y; }
-        if (fxStar.mode && showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start();
-      },
       quality: function () { return quality; },
       setLight: function (v) { if (isLight !== !!v) { isLight = !!v; buildLayers(); if (!running) drawStatic(); } },
       isRunning: function () { return running; },
@@ -1321,7 +1284,7 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, fxStar: fxStar.mode, paused: paused,
+          idleStatic: true, paused: paused,
           mouse: { fine: !!finePointer.matches,
                    target: { x: mouseTarget.x, y: mouseTarget.y },
                    offsets: mouseOffsets() }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
@@ -1354,18 +1317,13 @@
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   var LOGO_FX = [
-    { id: "classic",   dur: 3000 },
-    { id: "heartbeat", dur: 2400 },
-    { id: "water",     dur: 10000 },
-    { id: "galaxy",    dur: 10000 },
-    { id: "melt",      dur: 3000 },
-    { id: "attract",   dur: 3400 },
-    { id: "wave",      dur: 2600 },
-    { id: "droplet",   dur: 2800 }
+    { id: "water",  dur: 10000 },
+    { id: "galaxy", dur: 10000 },
+    { id: "wave",   dur: 2600 }
   ];
   var LOGO_COOLDOWN = 7000;
-  var fxActive = null, fxStart = 0, fxRaf = 0, fxShowerDone = false;
-  var fxHandledAt = -1000, fxRipples = [], fxParts = [];
+  var fxActive = null, fxStart = 0, fxRaf = 0;
+  var fxHandledAt = -1000, fxRipples = [];
   var fxLast = "", fxCooldownUntil = 0;
   try {
     fxLast = localStorage.getItem("ng7-logo-fx-last") || "";
@@ -1373,6 +1331,7 @@
       var oldIdx = parseInt(localStorage.getItem("ng7-logo-fx-index"), 10);
       if (!isNaN(oldIdx)) fxLast = LOGO_FX[(((oldIdx - 1) % LOGO_FX.length) + LOGO_FX.length) % LOGO_FX.length].id;
     }
+    if (!LOGO_FX.some(function (f) { return f.id === fxLast; })) fxLast = "";
     fxCooldownUntil = parseInt(localStorage.getItem("ng7-logo-fx-cooldown"), 10) || 0;
   } catch (e) {   }
   function fxPersist() {
@@ -1390,17 +1349,26 @@
   fxCanvas.setAttribute("aria-hidden", "true");
   document.body.appendChild(fxCanvas);
   var fxCtx = fxCanvas.getContext("2d");
-  var galaxyPts = [];
-  for (var gi = 0; gi < 420; gi++) {
-    var arm = gi % 3, gt = Math.pow(Math.random(), 0.7);
-    galaxyPts.push({ r: 0.06 + gt * 0.94, a: arm * 2.094 + gt * 3.4 + (Math.random() - .5) * .5,
-                     s: 0.6 + Math.random() * 1.7, o: 0.25 + Math.random() * 0.75 });
+  var diskDust = [];
+  for (var gi = 0; gi < 900; gi++) {
+    var gd = Math.pow(Math.random(), 0.65);
+    diskDust.push({ x: gd, y: (Math.random() + Math.random() - 1) * (0.25 + gd * 0.75),
+                    s: 0.5 + Math.random() * 1.8, o: 0.12 + Math.random() * 0.65,
+                    warm: Math.random() < 0.55 });
   }
+  var bgStars = [];
+  for (var bi2 = 0; bi2 < 260; bi2++)
+    bgStars.push({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 1.3,
+                   o: 0.25 + Math.random() * 0.75 });
   var PLANETS = [
-    { o: .16, s: 3,   v: 1.6,  c: "#c8c2b4" }, { o: .24, s: 5,   v: 1.15, c: "#e3c9a0" },
-    { o: .33, s: 5.5, v: .85,  c: "#8fb8dd" }, { o: .42, s: 4,   v: .65,  c: "#d99a76" },
-    { o: .56, s: 11,  v: .38,  c: "#d8bd96" }, { o: .72, s: 9,   v: .27,  c: "#e0d2ac" },
-    { o: .86, s: 7,   v: .19,  c: "#a8c8d8" }, { o: .98, s: 6.5, v: .15,  c: "#8aa8d8" }
+    { f: .085, r: .011, c1: "#d8cfc0", c2: "#6f675c" },
+    { f: .185, r: .020, c1: "#f0d9ae", c2: "#9a7a4e" },
+    { f: .295, r: .021, c1: "#a9cdea", c2: "#2e5d8a", earth: true },
+    { f: .395, r: .016, c1: "#e8a37c", c2: "#8a4a30" },
+    { f: .545, r: .046, c1: "#ecd9b8", c2: "#a07c52", bands: true },
+    { f: .715, r: .038, c1: "#f2e3ba", c2: "#a8905e", ring: true },
+    { f: .855, r: .027, c1: "#bfe0e2", c2: "#5d8a94" },
+    { f: .955, r: .026, c1: "#a9c2e8", c2: "#3c5a96" }
   ];
   function fxResize() {
     var dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -1426,17 +1394,8 @@
   function startLogoEffect() {
     if (fxActive || Date.now() < fxCooldownUntil) return false;
     var fx = fxPick();
-    fxActive = fx; fxStart = performance.now(); fxRipples = []; fxParts = [];
-    fxShowerDone = false;
+    fxActive = fx; fxStart = performance.now(); fxRipples = [];
     document.body.classList.add("fx-on", "fx-" + fx.id);
-    if (fx.id === "droplet") {
-      var c = logoCenter();
-      for (var i = 0; i < 90; i++) {
-        var a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 320;
-        fxParts.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
-                       s: 1 + Math.random() * 2.6, o: .4 + Math.random() * .6 });
-      }
-    }
     blip("fx-" + fx.id);
     cancelAnimationFrame(fxRaf);
     fxRaf = requestAnimationFrame(fxFrame);
@@ -1448,10 +1407,8 @@
     fxActive = null;
     cancelAnimationFrame(fxRaf);
     fxCtx.clearRect(0, 0, innerWidth, innerHeight);
-    document.body.classList.remove("fx-on", "fx-classic", "fx-heartbeat", "fx-water",
-      "fx-galaxy", "fx-melt", "fx-attract", "fx-wave", "fx-droplet");
+    document.body.classList.remove("fx-on", "fx-water", "fx-galaxy", "fx-wave");
     setLogoTransform("", null);
-    Sky.fxStarSet("", 0);
     document.querySelectorAll(".card").forEach(function (c) { c.style.transform = ""; });
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
@@ -1464,35 +1421,6 @@
     fxCtx.clearRect(0, 0, W, H);
     if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
-    } else if (fxActive.id === "classic") {
-      var grow = seg(p, 0, .35) * (1 - seg(p, .78, 1));
-      setLogoTransform("scale(" + (1 + grow * .13) + ")", null);
-      Sky.fxStarSet(p < .55 ? "explode" : "pulse",
-                    p < .55 ? seg(p, .15, .55) : (1 - seg(p, .55, 1)) * .7, c.x, c.y);
-      if (!fxShowerDone && p > .22) { fxShowerDone = true; Sky.shower(9); }
-      for (var ri = 0; ri < 3; ri++) {
-        var rp2 = clamp01(p * 1.25 - ri * .14); if (!rp2) continue;
-        fxCtx.strokeStyle = "rgba(232,236,244," + (0.4 * (1 - rp2)) + ")";
-        fxCtx.lineWidth = 1.4;
-        fxCtx.beginPath();
-        fxCtx.ellipse(c.x, c.y, 40 + rp2 * Math.min(W, H) * .62,
-                      (40 + rp2 * Math.min(W, H) * .62) * .42, p * .9 + ri, 0, 6.283);
-        fxCtx.stroke();
-      }
-      var sweep = seg(p, .18, .72);
-      var sg2 = fxCtx.createLinearGradient(c.x - c.w, 0, c.x + c.w, 0);
-      sg2.addColorStop(Math.max(0, sweep - .18), "rgba(255,255,255,0)");
-      sg2.addColorStop(sweep, "rgba(255,255,255," + (0.20 * grow) + ")");
-      sg2.addColorStop(Math.min(1, sweep + .18), "rgba(255,255,255,0)");
-      fxCtx.fillStyle = sg2;
-      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 60 + grow * 150, 0, 6.283); fxCtx.fill();
-    } else if (fxActive.id === "heartbeat") {
-      var beat = Math.pow(Math.abs(Math.sin(p * Math.PI * 3)), 1.6) * (1 - p * .25);
-      setLogoTransform("scale(" + (1 + beat * 0.09) + ")", null);
-      Sky.fxStarSet("pulse", beat, c.x, c.y);
-      fxCtx.strokeStyle = "rgba(232,236,244," + (0.35 * beat) + ")";
-      fxCtx.lineWidth = 1.5;
-      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 34 + beat * 46, 0, 6.283); fxCtx.stroke();
     } else if (fxActive.id === "water") {
       var flood = seg(p, 0, .18) * (1 - seg(p, .86, 1));
       var R = Math.hypot(W, H) * flood;
@@ -1513,6 +1441,21 @@
         }
         fxCtx.stroke();
       }
+      fxCtx.strokeStyle = "rgba(190,232,255,.10)"; fxCtx.lineWidth = 2.4;
+      for (var cy2 = 0; cy2 < 5; cy2++) {
+        fxCtx.beginPath();
+        for (var cx2 = 0; cx2 <= W; cx2 += 18) {
+          var cyy = (H / 5) * cy2 + Math.sin(cx2 * .03 + now * .0011 + cy2 * 2.3) * 11 +
+                    Math.sin(cx2 * .008 - now * .0007) * 14;
+          if (cx2 === 0) fxCtx.moveTo(cx2, cyy); else fxCtx.lineTo(cx2, cyy);
+        }
+        fxCtx.stroke();
+      }
+      var sheen = fxCtx.createLinearGradient(0, 0, 0, H);
+      sheen.addColorStop(0, "rgba(220,245,255,.14)");
+      sheen.addColorStop(.4, "rgba(220,245,255,0)");
+      sheen.addColorStop(1, "rgba(40,90,150,.12)");
+      fxCtx.fillStyle = sheen; fxCtx.fillRect(0, 0, W, H);
       fxCtx.fillStyle = "rgba(220,242,255,.35)";
       for (var bi = 0; bi < 26; bi++) {
         var bx = (bi * 173.3) % W;
@@ -1537,82 +1480,125 @@
     } else if (fxActive.id === "galaxy") {
       var fadeIn = seg(p, 0, .14), fadeOut = 1 - seg(p, .86, 1);
       var alpha = Math.min(fadeIn, fadeOut);
-      var cx = W / 2, cy = H / 2, base = Math.min(W, H);
-      var cam = p * 0.55;
-      fxCtx.fillStyle = "rgba(0,0,0," + (0.92 * alpha) + ")";
+      var drift = seg(p, 0, 1);
+      fxCtx.fillStyle = "rgba(0,0,0," + (0.96 * alpha) + ")";
       fxCtx.fillRect(0, 0, W, H);
       fxCtx.save();
-      fxCtx.translate(cx, cy); fxCtx.rotate(cam * .35);
-      fxCtx.scale(1, .62);
-      galaxyPts.forEach(function (g) {
-        var a = g.a + now * .00004 * (1.6 - g.r);
-        var rr = g.r * base * .78;
-        fxCtx.globalAlpha = alpha * g.o * (1 - g.r * .55);
-        fxCtx.fillStyle = g.r < .25 ? "#f2e7c8" : "#dfe7f2";
-        fxCtx.beginPath();
-        fxCtx.arc(Math.cos(a) * rr, Math.sin(a) * rr, g.s, 0, 6.283);
-        fxCtx.fill();
+      fxCtx.globalAlpha = alpha;
+      fxCtx.translate(W / 2, H / 2);
+      fxCtx.rotate((drift - .5) * 0.02);
+      var camScale = 1.05 - drift * 0.05;
+      fxCtx.scale(camScale, camScale);
+      fxCtx.translate(-W / 2 + (drift - .5) * W * 0.03, -H / 2);
+      bgStars.forEach(function (st) {
+        fxCtx.globalAlpha = alpha * st.o;
+        fxCtx.fillStyle = "#e8edf5";
+        fxCtx.beginPath(); fxCtx.arc(st.x * W, st.y * H, st.s, 0, 6.283); fxCtx.fill();
       });
-      fxCtx.restore();
-      fxCtx.save();
-      fxCtx.translate(cx, cy); fxCtx.rotate(-cam * .18); fxCtx.scale(1, .8);
-      var sunR = base * .045;
-      var sg = fxCtx.createRadialGradient(0, 0, 0, 0, 0, sunR * 3.2);
-      sg.addColorStop(0, "rgba(255,236,190," + alpha + ")");
-      sg.addColorStop(.35, "rgba(245,200,120," + (0.55 * alpha) + ")");
-      sg.addColorStop(1, "rgba(245,180,90,0)");
-      fxCtx.globalAlpha = 1; fxCtx.fillStyle = sg;
-      fxCtx.beginPath(); fxCtx.arc(0, 0, sunR * 3.2, 0, 6.283); fxCtx.fill();
-      PLANETS.forEach(function (pl, i) {
-        var or = pl.o * base * .46;
-        fxCtx.strokeStyle = "rgba(200,212,230," + (0.16 * alpha) + ")";
-        fxCtx.lineWidth = 1;
-        fxCtx.beginPath(); fxCtx.arc(0, 0, or, 0, 6.283); fxCtx.stroke();
-        var pa = now * .00022 * pl.v + i * 2.4;
-        fxCtx.globalAlpha = alpha; fxCtx.fillStyle = pl.c;
+      var sunX = W * 0.10, sunY = H * 0.46, sunR = Math.min(W, H) * 0.085;
+      var rowY = sunY;
+      var diskGrad = fxCtx.createLinearGradient(sunX, 0, W, 0);
+      diskGrad.addColorStop(0, "rgba(232,196,150,.30)");
+      diskGrad.addColorStop(.45, "rgba(190,165,140,.16)");
+      diskGrad.addColorStop(1, "rgba(150,150,170,.05)");
+      fxCtx.globalAlpha = alpha;
+      fxCtx.fillStyle = diskGrad;
+      fxCtx.beginPath();
+      fxCtx.ellipse((sunX + W) / 2, rowY + sunR * 0.55, (W - sunX) * 0.52, sunR * 0.85, -0.035, 0, 6.283);
+      fxCtx.fill();
+      diskDust.forEach(function (d) {
+        var dx = sunX + d.x * (W - sunX) * 1.02;
+        var dy = rowY + sunR * 0.55 + d.y * sunR * 0.8 - d.x * sunR * 0.35;
+        fxCtx.globalAlpha = alpha * d.o * (1 - d.x * 0.45);
+        fxCtx.fillStyle = d.warm ? "#e6cf9f" : "#cfd8e6";
+        fxCtx.beginPath(); fxCtx.arc(dx, dy, d.s, 0, 6.283); fxCtx.fill();
+      });
+      var glow = fxCtx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 4.6);
+      glow.addColorStop(0, "rgba(255,240,200,.95)");
+      glow.addColorStop(.22, "rgba(250,205,130,.55)");
+      glow.addColorStop(.55, "rgba(230,165,90,.16)");
+      glow.addColorStop(1, "rgba(230,165,90,0)");
+      fxCtx.globalAlpha = alpha; fxCtx.fillStyle = glow;
+      fxCtx.beginPath(); fxCtx.arc(sunX, sunY, sunR * 4.6, 0, 6.283); fxCtx.fill();
+      var sunGrad = fxCtx.createRadialGradient(sunX - sunR * .3, sunY - sunR * .3, sunR * .1, sunX, sunY, sunR);
+      sunGrad.addColorStop(0, "#fff8e2"); sunGrad.addColorStop(.55, "#ffd98c");
+      sunGrad.addColorStop(1, "#e89a4e");
+      fxCtx.fillStyle = sunGrad;
+      fxCtx.beginPath(); fxCtx.arc(sunX, sunY, sunR, 0, 6.283); fxCtx.fill();
+      PLANETS.forEach(function (pl) {
+        var px = sunX + pl.f * (W - sunX) * 0.97;
+        var py = rowY - pl.f * sunR * 0.35;
+        var pr = Math.max(3, pl.r * W);
+        fxCtx.globalAlpha = alpha * 0.34;
+        fxCtx.fillStyle = "#000";
         fxCtx.beginPath();
-        fxCtx.arc(Math.cos(pa) * or, Math.sin(pa) * or, pl.s * (base / 700 + .55), 0, 6.283);
+        fxCtx.ellipse(px + pr * 3.4, py + pr * 0.85, pr * 3.6, pr * 0.42, 0.10, 0, 6.283);
         fxCtx.fill();
-        if (i === 5) {
-          fxCtx.strokeStyle = "rgba(224,210,172," + (0.7 * alpha) + ")";
+        if (pl.ring) {
+          fxCtx.globalAlpha = alpha * 0.75;
+          fxCtx.strokeStyle = "rgba(232,214,170,.8)";
+          fxCtx.lineWidth = Math.max(1.4, pr * 0.16);
           fxCtx.beginPath();
-          fxCtx.ellipse(Math.cos(pa) * or, Math.sin(pa) * or,
-                        pl.s * 1.9, pl.s * .55, -.4, 0, 6.283);
+          fxCtx.ellipse(px, py, pr * 1.95, pr * 0.52, -0.16, Math.PI * 1.02, Math.PI * 1.98);
           fxCtx.stroke();
         }
+        var pg = fxCtx.createRadialGradient(px - pr * .65, py - pr * .25, pr * .1, px, py, pr * 1.25);
+        pg.addColorStop(0, pl.c1); pg.addColorStop(.55, pl.c1); pg.addColorStop(1, pl.c2);
+        fxCtx.globalAlpha = alpha; fxCtx.fillStyle = pg;
+        fxCtx.beginPath(); fxCtx.arc(px, py, pr, 0, 6.283); fxCtx.fill();
+        fxCtx.save();
+        fxCtx.beginPath(); fxCtx.arc(px, py, pr, 0, 6.283); fxCtx.clip();
+        if (pl.bands) {
+          fxCtx.globalAlpha = alpha * 0.35; fxCtx.fillStyle = "#b98d5f";
+          [-0.55, -0.18, 0.22, 0.58].forEach(function (off) {
+            fxCtx.fillRect(px - pr, py + off * pr, pr * 2, pr * 0.17);
+          });
+          fxCtx.globalAlpha = alpha * 0.5; fxCtx.fillStyle = "#c97e56";
+          fxCtx.beginPath(); fxCtx.ellipse(px + pr * .35, py + pr * .38, pr * .3, pr * .17, 0, 0, 6.283); fxCtx.fill();
+        }
+        if (pl.earth) {
+          fxCtx.globalAlpha = alpha * 0.55; fxCtx.fillStyle = "#7fae7a";
+          fxCtx.beginPath(); fxCtx.ellipse(px - pr * .3, py - pr * .25, pr * .42, pr * .3, .5, 0, 6.283); fxCtx.fill();
+          fxCtx.beginPath(); fxCtx.ellipse(px + pr * .25, py + pr * .4, pr * .34, pr * .24, -.4, 0, 6.283); fxCtx.fill();
+          fxCtx.globalAlpha = alpha * 0.6; fxCtx.fillStyle = "#ffffff";
+          fxCtx.beginPath(); fxCtx.ellipse(px - pr * .1, py - pr * .72, pr * .5, pr * .2, 0, 0, 6.283); fxCtx.fill();
+        }
+        var term = fxCtx.createLinearGradient(px - pr, 0, px + pr, 0);
+        term.addColorStop(0, "rgba(0,0,0,0)"); term.addColorStop(.62, "rgba(0,0,0,.12)");
+        term.addColorStop(1, "rgba(0,0,0,.72)");
+        fxCtx.globalAlpha = alpha; fxCtx.fillStyle = term;
+        fxCtx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+        fxCtx.restore();
+        if (pl.ring) {
+          fxCtx.globalAlpha = alpha * 0.9;
+          fxCtx.strokeStyle = "rgba(240,224,182,.9)";
+          fxCtx.lineWidth = Math.max(1.4, pr * 0.16);
+          fxCtx.beginPath();
+          fxCtx.ellipse(px, py, pr * 1.95, pr * 0.52, -0.16, Math.PI * 0.02, Math.PI * 0.98);
+          fxCtx.stroke();
+        }
+        fxCtx.globalAlpha = alpha * 0.5;
+        fxCtx.strokeStyle = "rgba(255,236,200,.55)";
+        fxCtx.lineWidth = 1;
+        fxCtx.beginPath(); fxCtx.arc(px, py, pr, Math.PI * 0.72, Math.PI * 1.32); fxCtx.stroke();
       });
       fxCtx.restore();
       fxCtx.globalAlpha = 1;
-    } else if (fxActive.id === "melt") {
-      var melt = seg(p, 0, .45) * (1 - seg(p, .62, 1));
-      setLogoTransform("translateY(" + melt * 26 + "px) scale(" +
-        (1 - melt * .12) + "," + (1 + melt * .55) + ")", 1 - melt * .35);
-      fxCtx.fillStyle = "rgba(190,225,250,.75)";
-      for (var di = 0; di < 14; di++) {
-        var dp = clamp01(p * 1.6 - di * .045);
-        if (!dp || dp >= 1) continue;
-        var dx = c.x + (di - 6.5) * (c.w / 15);
-        var dy = c.y + 14 + dp * dp * (120 + (di % 4) * 46);
-        fxCtx.beginPath();
-        fxCtx.ellipse(dx, dy, 2.6, 4.6, 0, 0, 6.283); fxCtx.fill();
-      }
-    } else if (fxActive.id === "attract") {
-      if (p < .52) Sky.fxStarSet("attract", seg(p, 0, .52), c.x, c.y);
-      else Sky.fxStarSet("explode", seg(p, .52, .8) * (1 - seg(p, .8, 1)), c.x, c.y);
-      var glow = seg(p, 0, .52) * (1 - seg(p, .55, 1));
-      setLogoTransform("scale(" + (1 + glow * .14) + ")", null);
-      var gg = fxCtx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 90 + glow * 130);
-      gg.addColorStop(0, "rgba(240,246,255," + (0.5 * glow) + ")");
-      gg.addColorStop(1, "rgba(240,246,255,0)");
-      fxCtx.fillStyle = gg;
-      fxCtx.beginPath(); fxCtx.arc(c.x, c.y, 90 + glow * 130, 0, 6.283); fxCtx.fill();
     } else if (fxActive.id === "wave") {
       var wr = seg(p, 0, .85) * Math.hypot(W, H);
       [0, 46, 92].forEach(function (off, i) {
         if (wr - off <= 0) return;
-        fxCtx.strokeStyle = "rgba(205,232,250," + (0.5 - i * .14) * (1 - p) + ")";
-        fxCtx.lineWidth = 2 - i * .4;
+        fxCtx.strokeStyle = "rgba(160,210,240," + (0.16 - i * .04) * (1 - p) + ")";
+        fxCtx.lineWidth = 15 - i * 4;
         fxCtx.beginPath(); fxCtx.arc(c.x, c.y, wr - off, 0, 6.283); fxCtx.stroke();
+        fxCtx.strokeStyle = "rgba(225,244,255," + (0.55 - i * .15) * (1 - p) + ")";
+        fxCtx.lineWidth = 1.8 - i * .35;
+        fxCtx.beginPath(); fxCtx.arc(c.x, c.y, wr - off, 0, 6.283); fxCtx.stroke();
+        fxCtx.strokeStyle = "rgba(255,255,255," + (0.75 - i * .2) * (1 - p) + ")";
+        fxCtx.lineWidth = 2.4 - i * .5;
+        fxCtx.beginPath();
+        fxCtx.arc(c.x, c.y, wr - off, Math.PI * 1.08, Math.PI * 1.52);
+        fxCtx.stroke();
       });
       document.querySelectorAll(".card").forEach(function (card) {
         var r = card.getBoundingClientRect();
@@ -1622,30 +1608,6 @@
           (-hit * 5) + "px)" : "";
       });
       setLogoTransform("scale(" + (1 + Math.sin(p * Math.PI) * .07) + ")", null);
-    } else if (fxActive.id === "droplet") {
-      var swell = seg(p, 0, .55), burst = seg(p, .55, .62);
-      if (p < .58) {
-        setLogoTransform("scale(" + (1 - swell * .55) + "," + (1 + swell * .3) + ")",
-                         1 - swell * .55);
-        fxCtx.fillStyle = "rgba(170,215,245," + (0.25 + swell * .5) + ")";
-        fxCtx.beginPath();
-        fxCtx.ellipse(c.x, c.y, 16 + swell * 30, 22 + swell * 42, 0, 0, 6.283);
-        fxCtx.fill();
-        fxCtx.fillStyle = "rgba(255,255,255,.75)";
-        fxCtx.beginPath();
-        fxCtx.ellipse(c.x - 8 - swell * 10, c.y - 12 - swell * 16, 4, 7, -.5, 0, 6.283);
-        fxCtx.fill();
-      } else {
-        setLogoTransform("scale(.6)", seg(p, .8, 1));
-        var bp = seg(p, .58, 1);
-        fxParts.forEach(function (pt) {
-          var px = pt.x + pt.vx * bp * .9, py = pt.y + pt.vy * bp * .9 + bp * bp * 90;
-          fxCtx.globalAlpha = pt.o * (1 - bp);
-          fxCtx.fillStyle = "#eef3fa";
-          fxCtx.beginPath(); fxCtx.arc(px, py, pt.s * (1 - bp * .5), 0, 6.283); fxCtx.fill();
-        });
-        fxCtx.globalAlpha = 1;
-      }
     }
     if (p >= 1) { endLogoEffect(); return; }
     fxRaf = requestAnimationFrame(fxFrame);
