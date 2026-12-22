@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NG7 Admin</title>
+<meta name="theme-color" content="#101113">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="locked">
+<div id="sky" aria-hidden="true"><canvas id="stars"></canvas><canvas id="meteors"></canvas></div>
+<div class="nebula" aria-hidden="true"></div>
+
+<header class="admin-top glass">
+  <div class="admin-brand"><strong>NG7</strong><span data-a="adminTitle">Admin</span></div>
+  <div class="admin-actions">
+    <div class="lang-pill" role="group" aria-label="Language">
+      <button type="button" data-lang="ar">عربي</button>
+      <button type="button" data-lang="fr">FR</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <a class="btn btn-glass" href="index.html" data-a="viewSite">View site</a>
+    <button type="button" class="btn btn-glass" id="bioBtn">Fingerprint / Face</button>
+    <button type="button" class="btn btn-glass" id="changePinBtn" data-a="changePin">Change PIN</button>
+    <button type="button" class="btn btn-glass" id="lockBtn" data-a="lockBtn">Lock</button>
+    <button type="button" class="btn btn-primary" id="saveBtn" data-a="save">Save</button>
+  </div>
+</header>
+
+<div class="admin-layout">
+  <main class="admin-main">
+    <p class="admin-note glass" data-a="note"></p>
+    <div id="editor"></div>
+
+    <section class="panel glass">
+      <h2 data-a="backup">Backup &amp; sharing</h2>
+      <div class="row wrap">
+        <button type="button" class="btn btn-primary" id="exportBtn" data-a="export">Export config JSON</button>
+        <label class="btn btn-glass file-btn"><span data-a="import">Import config JSON</span>
+          <input type="file" id="importFile" accept="application/json,.json" hidden></label>
+        <button type="button" class="btn btn-glass" id="copyConfigBtn" data-a="copyConfig">Copy shareable config link</button>
+        <button type="button" class="btn btn-glass danger" id="resetBtn" data-a="reset">Reset to defaults</button>
+      </div>
+      <p class="hint" data-a="backupHint"></p>
+      <div class="share-box">
+        <canvas id="qrCanvas" width="168" height="168" aria-label="QR code"></canvas>
+        <p class="share-url" id="shareUrl"></p>
+        <div class="share-actions">
+          <button type="button" class="btn btn-glass" id="copyLinkBtn" data-a="copyLink">Copy site link</button>
+          <button type="button" class="btn btn-glass" id="shareBtn" data-a="share">Share</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="admin-preview">
+    <div class="preview-frame glass">
+      <div class="preview-head"><span data-a="preview">Live preview</span>
+        <button type="button" class="btn btn-glass small" id="refreshPreview" data-a="refresh">Refresh</button></div>
+      <iframe id="preview" title="NG7 preview"></iframe>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Owner PIN lock: admin content does not render before unlock -->
+<div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-card glass">
+    <img class="lock-mark" src="assets/ng7-wordmark-640.webp" alt="NG7" width="640" height="256">
+    <h1 id="lockTitle" data-a="lockTitle">NG7 Admin</h1>
+    <p class="lock-sub" id="lockSub"></p>
+    <div class="lang-pill lock-lang" role="group" aria-label="Language">
+      <button type="button" data-lock-lang="ar">عربي</button>
+      <button type="button" data-lock-lang="fr">FR</button>
+      <button type="button" data-lock-lang="en">EN</button>
+    </div>
+    <form id="lockForm" autocomplete="off">
+      <label class="lock-label" for="pinCurrent" id="pinCurrentLabel" hidden></label>
+      <input type="password" id="pinCurrent" autocomplete="current-password" hidden>
+      <label class="lock-label" for="pinInput" id="pinLabel"></label>
+      <input type="password" id="pinInput" autocomplete="current-password">
+      <label class="lock-label" for="pinConfirm" id="pinConfirmLabel" hidden></label>
+      <input type="password" id="pinConfirm" autocomplete="new-password" hidden>
+      <p class="lock-error" id="lockError" role="alert"></p>
+      <button type="submit" class="btn btn-primary lock-submit" id="lockSubmit"></button>
+      <button type="button" class="btn btn-glass lock-bio" id="bioUnlockBtn" hidden></button>
+      <button type="button" class="btn btn-glass lock-cancel" id="lockCancel" hidden></button>
+    </form>
+    <p class="lock-note" data-a="lockNote"></p>
+    <p class="lock-note" data-a="forgotPin"></p>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="qr.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

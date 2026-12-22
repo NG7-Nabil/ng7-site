@@ -1,0 +1,920 @@
+/* NG7 main site — liquid glass over a living starfield. No libraries. */
+(function () {
+  "use strict";
+
+  /* ---------- config: defaults (data.js) <- admin edits (localStorage) ---------- */
+  function deepMerge(base, over) {
+    if (Array.isArray(over)) return over.slice();
+    if (over && typeof over === "object") {
+      var out = Array.isArray(base) ? [] : Object.assign({}, base);
+      Object.keys(over).forEach(function (k) { out[k] = deepMerge(base ? base[k] : undefined, over[k]); });
+      return out;
+    }
+    return over === undefined ? base : over;
+  }
+  function loadJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
+  // ?config=<base64url JSON> shareable override
+  try {
+    var q = new URLSearchParams(location.search).get("config");
+    if (q) {
+      var json = decodeURIComponent(escape(atob(q.replace(/-/g, "+").replace(/_/g, "/"))));
+      CONFIG = deepMerge(CONFIG, JSON.parse(json));
+    }
+  } catch (e) { /* ignore bad config param */ }
+
+  /* ---------- UI strings (full EN/FR/AR parity) ---------- */
+  var UI = {
+    en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
+      screensaver:"Space screensaver", spaceHint:"Tap anywhere to exit space mode",
+      offlineNote:"You are offline — this project needs internet to open.",
+      updateReady:"A new version of NG7 is ready — tap to update", intro:"Entrance animation",
+      appearance:"Appearance", theme:"Theme", dark:"Dark", light:"Light", stars:"Stars",
+      parallax:"Parallax", glow:"Cursor glow", glassIntensity:"Glass intensity",
+      reduceMotion:"Reduce motion", sound:"Sound", language:"Language", install:"Install app",
+      share:"Share", copyLink:"Copy link", copied:"Link copied ✓",
+      visit:"Visit website", details:"Details", close:"Close", features:"Highlights",
+      technologies:"Technologies", status:"Status", category:"Category",
+      live:"Live", beta:"Beta", active:"Active", soon:"Coming soon" },
+    fr: { navCollection:"Collection", navAbout:"À propos", navEcosystem:"Écosystème", home:"Accueil", menu:"Menu",
+      screensaver:"Écran de veille spatial", spaceHint:"Touchez pour quitter le mode espace",
+      offlineNote:"Vous êtes hors ligne — ce projet nécessite Internet.",
+      updateReady:"Une nouvelle version de NG7 est prête — touchez pour mettre à jour", intro:"Animation d’entrée",
+      appearance:"Apparence", theme:"Thème", dark:"Sombre", light:"Clair", stars:"Étoiles",
+      parallax:"Parallaxe", glow:"Halo du curseur", glassIntensity:"Intensité du verre",
+      reduceMotion:"Réduire les mouvements", sound:"Son", language:"Langue", install:"Installer l’app",
+      share:"Partager", copyLink:"Copier le lien", copied:"Lien copié ✓",
+      visit:"Visiter le site", details:"Détails", close:"Fermer", features:"Points forts",
+      technologies:"Technologies", status:"Statut", category:"Catégorie",
+      live:"En ligne", beta:"Bêta", active:"Actif", soon:"Bientôt" },
+    ar: { navCollection:"المشاريع", navAbout:"عنّي", navEcosystem:"عالم NG7", home:"الرئيسية", menu:"القائمة",
+      screensaver:"شاشة التوقف الفضائية", spaceHint:"اضغط في أي مكان للخروج من وضع الفضاء",
+      offlineNote:"أنت بدون اتصال — هذا المشروع يحتاج إنترنت ليفتح.",
+      updateReady:"نسخة جديدة من NG7 جاهزة — اضغط للتحديث", intro:"أنيميشن الدخول",
+      appearance:"المظهر", theme:"المظهر", dark:"داكن", light:"فاتح", stars:"النجوم",
+      parallax:"حركة العمق", glow:"توهج المؤشر", glassIntensity:"قوة الزجاج",
+      reduceMotion:"تقليل الحركة", sound:"الصوت", language:"اللغة", install:"تثبيت التطبيق",
+      share:"مشاركة", copyLink:"نسخ الرابط", copied:"تم نسخ الرابط ✓",
+      visit:"زيارة الموقع", details:"التفاصيل", close:"إغلاق", features:"أبرز المزايا",
+      technologies:"التقنيات", status:"الحالة", category:"التصنيف",
+      live:"مباشر", beta:"تجريبي", active:"نشط", soon:"قريبًا" }
+  };
+
+  /* ---------- language + prefs ---------- */
+  function detectLang() {
+    var saved = localStorage.getItem("ng7-lang");
+    if (saved && UI[saved]) return saved;
+    var nav = (navigator.language || "en").slice(0, 2).toLowerCase();
+    return UI[nav] ? nav : "en";
+  }
+  var lang = detectLang();
+  var prefs = deepMerge(CONFIG.appearance, loadJSON("ng7-prefs-v1") || {});
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches && !loadJSON("ng7-prefs-v1"))
+    prefs.reduceMotion = true;
+
+  function t(obj) { return (obj && (obj[lang] || obj.en)) || ""; }
+  function ui(key) { return UI[lang][key] || UI.en[key] || key; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
+  function statusLabel(s) {
+    var k = String(s || "").toLowerCase();
+    return ui(k === "live" ? "live" : k === "beta" ? "beta" : k === "active" ? "active" : "soon") || s;
+  }
+  /* Owner's ready switch (Admin): ready=false => Coming soon + no Visit,
+     even if a URL is filled. Old configs without the field infer it
+     from whether a real URL exists. */
+  function isReady(p) {
+    if (typeof p.ready === "boolean") return p.ready;
+    return !!(p.url && p.url !== "https://");
+  }
+  function projectChip(p) { return isReady(p) ? statusLabel(p.status) : ui("soon"); }
+
+  /* ---------- render ---------- */
+  var cardsEl = document.getElementById("cards");
+  var ecoEl = document.getElementById("ecoList");
+  function visibleProjects() { return CONFIG.projects.filter(function (p) { return !p.hidden; }); }
+
+  function render() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.body.classList.toggle("rtl", lang === "ar");
+    document.title = CONFIG.site.name + " — " + t(CONFIG.texts.heroSlogan);
+    var meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", t(CONFIG.site.metaDescription));
+
+    document.querySelectorAll("[data-text]").forEach(function (el) {
+      el.textContent = t(CONFIG.texts[el.getAttribute("data-text")]);
+    });
+    document.querySelectorAll("[data-ui]").forEach(function (el) {
+      el.textContent = ui(el.getAttribute("data-ui"));
+    });
+    document.querySelectorAll("[data-lang]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
+    });
+
+    cardsEl.innerHTML = visibleProjects().map(function (p, i) {
+      return '<article class="card glass reveal in" style="--accent:' + esc(p.accent || "#d6f682") + '">' +
+        '<div class="glow-orb" aria-hidden="true"></div>' +
+        '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
+        '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
+        '<div><div class="cat">' + esc(t(p.category)) + '</div><h3>' + esc(p.name) + '</h3></div>' +
+        '<p>' + esc(t(p.short)) + '</p>' +
+        (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') +
+        '<div class="card-actions">' +
+          (isReady(p) && p.url
+            ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
+            : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>') +
+          '<button type="button" class="btn btn-glass" data-detail="' + esc(p.id) + '">' + esc(ui("details")) + '</button>' +
+        '</div></article>';
+    }).join("");
+
+    ecoEl.innerHTML = visibleProjects().map(function (p) {
+      return isReady(p) && p.url
+        ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.name) + '</a>'
+        : '<span class="eco-soon">' + esc(p.name) + ' · ' + esc(ui("soon")) + '</span>';
+    }).join("");
+
+    cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
+      b.addEventListener("click", function () { openDetail(b.getAttribute("data-detail")); });
+    });
+    attachTilt();
+    splitSlogan();
+  }
+  function splitSlogan() {
+    var el = document.querySelector(".hero-slogan");
+    if (!el) return;
+    var words = el.textContent.trim().split(/\s+/);
+    el.innerHTML = words.map(function (w, i) {
+      return '<span class="slogan-word" style="--i:' + i + '">' + esc(w) + '</span>';
+    }).join(" ");
+  }
+
+  /* ---------- project detail modal ---------- */
+  var modalBack = document.getElementById("modalBack");
+  var modalBody = document.getElementById("modalBody");
+  function openDetail(id) {
+    var p = CONFIG.projects.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    var feats = (p.features && (p.features[lang] || p.features.en)) || [];
+    modalBody.innerHTML =
+      '<span class="chip" style="--accent:' + esc(p.accent || "#d6f682") + '"><i></i>' + esc(projectChip(p)) + '</span>' +
+      '<h3 id="modalTitle">' + esc(p.name) + '</h3>' +
+      '<div class="cat" style="color:' + esc(p.accent || "#d6f682") + ';font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px">' + esc(t(p.category)) + '</div>' +
+      '<p class="full">' + esc(t(p.full) || t(p.short)) + '</p>' +
+      (feats.length ? '<h4>' + esc(ui("features")) + '</h4><ul>' +
+        feats.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("") + '</ul>' : '') +
+      '<div class="meta">' +
+        (p.tech || []).map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join("") +
+      '</div>' +
+      (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') +
+      (isReady(p) && p.url
+        ? '<a class="btn btn-primary" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(ui("visit")) + ' ↗</a>'
+        : '<span class="btn btn-primary btn-disabled" aria-disabled="true">' + esc(ui("soon")) + '</span>');
+    modalBack.classList.add("open");
+    blip("open");
+    modalBack.setAttribute("aria-hidden", "false");
+    document.getElementById("modalClose").focus();
+  }
+  function closeDetail() {
+    modalBack.classList.remove("open");
+    modalBack.setAttribute("aria-hidden", "true");
+  }
+  document.getElementById("modalClose").addEventListener("click", closeDetail);
+  modalBack.addEventListener("click", function (e) { if (e.target === modalBack) closeDetail(); });
+  addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      closeDetail(); setDock(false);
+      if (window.NG7) window.NG7.exitSpaceMode();
+    }
+  });
+
+  /* ---------- appearance prefs ---------- */
+  function savePrefs() { localStorage.setItem("ng7-prefs-v1", JSON.stringify(prefs)); }
+  function applyPrefs() {
+    document.documentElement.setAttribute("data-theme", prefs.theme === "light" ? "light" : "dark");
+    document.documentElement.classList.toggle("reduce-motion", !!prefs.reduceMotion);
+    document.body.classList.toggle("glow-on", !!prefs.glow);
+    document.documentElement.style.setProperty("--glass", prefs.glass || 1);
+    document.querySelectorAll("[data-pref]").forEach(function (b) {
+      b.setAttribute("aria-checked", prefs[b.getAttribute("data-pref")] ? "true" : "false");
+    });
+    document.querySelectorAll("[data-theme-val]").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.getAttribute("data-theme-val") === prefs.theme ? "true" : "false");
+    });
+    var range = document.getElementById("glassRange");
+    if (range) range.value = prefs.glass || 1;
+    Sky.setEnabled(!!prefs.stars && !prefs.reduceMotion, !!prefs.stars);
+  }
+  document.querySelectorAll("[data-pref]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-pref");
+      prefs[k] = !prefs[k]; savePrefs(); applyPrefs(); blip();
+      if (typeof scheduleIdle === "function") scheduleIdle();
+    });
+  });
+  document.querySelectorAll("[data-theme-val]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      prefs.theme = b.getAttribute("data-theme-val"); savePrefs(); applyPrefs(); blip();
+    });
+  });
+  document.getElementById("glassRange").addEventListener("input", function (e) {
+    prefs.glass = parseFloat(e.target.value); savePrefs(); applyPrefs();
+  });
+  document.querySelectorAll("[data-lang]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      lang = b.getAttribute("data-lang");
+      localStorage.setItem("ng7-lang", lang);
+      render(); blip();
+    });
+  });
+
+  /* ---------- bottom dock zoom-morph ---------- */
+  var dock = document.getElementById("dock");
+  var menuBtn = document.getElementById("menuBtn");
+  var dockPanel = document.getElementById("dockPanel");
+  function setDock(open) {
+    dock.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    dockPanel.setAttribute("aria-hidden", open ? "false" : "true");
+    if (open) drawQR();
+  }
+  menuBtn.addEventListener("click", function () {
+    var opening = !dock.classList.contains("open");
+    setDock(opening); blip(opening ? "open" : "close");
+  });
+  document.addEventListener("click", function (e) {
+    if (dock.classList.contains("open") && !dock.contains(e.target)) setDock(false);
+  });
+  dock.querySelectorAll(".dock-bar a").forEach(function (a) {
+    a.addEventListener("click", function () { setDock(false); });
+  });
+
+  /* ---------- share / QR ---------- */
+  function siteURL() { return location.href.split("#")[0].split("?")[0]; }
+  function drawQR() {
+    var canvas = document.getElementById("qrCanvas");
+    var urlEl = document.getElementById("shareUrl");
+    if (!canvas || !window.NG7QR) return;
+    var url = siteURL();
+    if (urlEl) urlEl.textContent = url;
+    var matrix = window.NG7QR.encode(url);
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!matrix) return;
+    var quiet = 2, n = matrix.length + quiet * 2;
+    var cell = canvas.width / n;
+    ctx.fillStyle = "#101113";
+    for (var y = 0; y < matrix.length; y++)
+      for (var x = 0; x < matrix.length; x++)
+        if (matrix[y][x]) ctx.fillRect((x + quiet) * cell, (y + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
+  }
+  document.getElementById("copyLinkBtn").addEventListener("click", function () {
+    var btn = this;
+    function done() { btn.querySelector("span").textContent = ui("copied");
+      setTimeout(function () { btn.querySelector("span").textContent = ui("copyLink"); }, 1800); }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(siteURL()).then(done, done);
+    else done();
+  });
+  document.getElementById("shareBtn").addEventListener("click", function () {
+    if (navigator.share) navigator.share({ title: "NG7", url: siteURL() }).catch(function () {});
+    else document.getElementById("copyLinkBtn").click();
+  });
+
+  /* ---------- card tilt + specular tracking ---------- */
+  function attachTilt() {
+    if (prefs.reduceMotion) return;
+    document.querySelectorAll(".card,.eco,.about").forEach(function (el) {
+      el.onpointermove = function (e) {
+        var r = el.getBoundingClientRect();
+        var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        el.style.setProperty("--mx", (px * 100) + "%");
+        el.style.setProperty("--my", (py * 100) + "%");
+        if (el.classList.contains("card") && matchMedia("(hover:hover)").matches)
+          el.style.transform = "perspective(1100px) rotateX(" + ((0.5 - py) * 7) + "deg) rotateY(" + ((px - 0.5) * 9) + "deg) translateY(-4px)";
+      };
+      el.onpointerleave = function () { el.style.transform = ""; };
+    });
+  }
+
+  /* ---------- cursor glow ---------- */
+  var glowEl = document.getElementById("cursorGlow");
+  addEventListener("pointermove", function (e) {
+    if (!prefs.glow) return;
+    glowEl.style.left = e.clientX + "px";
+    glowEl.style.top = e.clientY + "px";
+  }, { passive: true });
+
+  /* ---------- reveal on scroll ---------- */
+  var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
+  }, { threshold: 0.12 }) : null;
+  document.querySelectorAll(".reveal").forEach(function (el) {
+    if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
+  });
+
+  /* ---------- glass sounds (WebAudio, no files, OFF by default) ----------
+     Soft glass ping for clicks, a gentle filtered-noise whoosh for the
+     dock/modal. AudioContext is created/resumed only inside a user
+     gesture (every call site is a click/tap handler), per autoplay rules. */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!prefs.sound) return null;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function glassPing(ctx, freq, at, peak, dur) {
+    [1, 2.76].forEach(function (mult, i) { // fundamental + glassy inharmonic partial
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = freq * mult;
+      var t0 = ctx.currentTime + at;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak / (i + 1), t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.05);
+    });
+  }
+  function glassWhoosh(ctx, up) {
+    var dur = 0.32, sr = ctx.sampleRate;
+    var buf = ctx.createBuffer(1, Math.round(sr * dur), sr);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    var src = ctx.createBufferSource(); src.buffer = buf;
+    var filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 1.1;
+    var t0 = ctx.currentTime;
+    filter.frequency.setValueAtTime(up ? 700 : 2400, t0);
+    filter.frequency.exponentialRampToValueAtTime(up ? 2400 : 700, t0 + dur);
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.035, t0 + dur * 0.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(filter).connect(g).connect(ctx.destination);
+    src.start(t0);
+  }
+  function blip(kind) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      if (kind === "open") { glassWhoosh(ctx, true); glassPing(ctx, 1318, 0.05, 0.028, 0.35); }
+      else if (kind === "close") { glassWhoosh(ctx, false); glassPing(ctx, 988, 0.02, 0.022, 0.28); }
+      else glassPing(ctx, 1568, 0, 0.03, 0.3); // click
+    } catch (e) { /* no audio */ }
+  }
+  // glass click on primary actions (detail/visit/copy/share/cta/nav)
+  document.addEventListener("click", function (e) {
+    var el = e.target && e.target.closest
+      ? e.target.closest(".btn,.cta,.dock-bar a,.eco-list a,.lang-pill button,.seg button")
+      : null;
+    if (el && !el.classList.contains("btn-disabled")) blip("click");
+  });
+
+  /* =====================================================================
+     SKY — canvas starfield + meteors, with real auto quality scaling.
+     Quality levels 0 (best) .. 3 (lightest): star count, DPR cap and
+     meteor cap step down when FPS stays low or the device looks weak,
+     and step back up when there is headroom. Pauses when tab hidden.
+     ===================================================================== */
+  var Sky = (function () {
+    var starCanvas = document.getElementById("stars");
+    var meteorCanvas = document.getElementById("meteors");
+    var sctx = starCanvas.getContext("2d");
+    var mctx = meteorCanvas.getContext("2d");
+    var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
+    var pointerX = 0, pointerY = 0, parX = 0, parY = 0;
+    var showerUntil = 0, spaceMode = false;
+
+    var QUALITY = [
+      { dpr: 2,   density: 1,    meteorCap: 6 },
+      { dpr: 1.5, density: 0.7,  meteorCap: 4 },
+      { dpr: 1.25,density: 0.45, meteorCap: 3 },
+      { dpr: 1,   density: 0.28, meteorCap: 2 }
+    ];
+    // start lighter on small screens / few cores / low memory
+    var quality = 0;
+    if (Math.min(innerWidth, innerHeight) < 500) quality = 1;
+    if ((navigator.hardwareConcurrency || 8) <= 4) quality = Math.max(quality, 1);
+    if (navigator.deviceMemory && navigator.deviceMemory <= 4) quality = Math.max(quality, 2);
+
+    var fpsAcc = 0, fpsFrames = 0, fpsWindowStart = performance.now(), goodWindows = 0;
+
+    function resize() {
+      var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
+      W = innerWidth; H = innerHeight;
+      [starCanvas, meteorCanvas].forEach(function (c) {
+        c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      });
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seedStars();
+    }
+    function seedStars() {
+      var base = Math.round((W * H) / 6500 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
+                            * (spaceMode ? 1.9 : 1));
+      var count = Math.max(60, Math.min(spaceMode ? 760 : 420, base));
+      stars = [];
+      for (var i = 0; i < count; i++) {
+        var layer = i % 3; // 0 far, 1 mid, 2 near
+        stars.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: [0.6, 1.0, 1.6][layer] * (0.6 + Math.random() * 0.8),
+          layer: layer,
+          a: [0.35, 0.6, 0.95][layer] * (0.5 + Math.random() * 0.5),
+          phase: Math.random() * Math.PI * 2,
+          tw: 0.4 + Math.random() * 1.1,
+          warm: Math.random() < 0.12
+        });
+      }
+    }
+    function spawnMeteor(shower) {
+      var fromLeft = Math.random() < 0.5;
+      var speed = 380 + Math.random() * 320;
+      var angle = (fromLeft ? 1 : -1) * (0.42 + Math.random() * 0.25); // radians from horizontal-ish
+      meteors.push({
+        x: Math.random() * W * 0.9 + W * 0.05,
+        y: Math.random() * H * 0.35,
+        vx: Math.cos(angle) * speed * (fromLeft ? 1 : 1) * (Math.random() < 0.5 ? 1 : -1),
+        vy: Math.abs(Math.sin(angle)) * speed,
+        life: 0, ttl: 0.9 + Math.random() * 0.7,
+        len: 110 + Math.random() * 130,
+        shower: !!shower
+      });
+    }
+    var meteorTimer = 0;
+    function frame(now) {
+      if (!running) return;
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
+      frame.last = now;
+
+      /* --- FPS monitor -> auto quality --- */
+      fpsAcc += dt; fpsFrames++;
+      if (now - fpsWindowStart > 2000) {
+        var fps = fpsFrames / Math.max(fpsAcc, 0.001);
+        if (fps < 42 && quality < 3) { quality++; goodWindows = 0; resize(); }
+        else if (fps > 57 && quality > 0) { if (++goodWindows >= 3) { quality--; goodWindows = 0; resize(); } }
+        else goodWindows = 0;
+        fpsAcc = 0; fpsFrames = 0; fpsWindowStart = now;
+      }
+
+      var light = document.documentElement.getAttribute("data-theme") === "light";
+      var bright = (CONFIG.appearance.starBrightness || 1);
+      parX += ((prefs.parallax ? pointerX : 0) - parX) * 0.04;
+      parY += ((prefs.parallax ? pointerY : 0) - parY) * 0.04;
+      var scroll = scrollY || 0;
+
+      sctx.clearRect(0, 0, W, H);
+      if (showStars) {
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          var depth = [0.25, 0.55, 1][s.layer];
+          var x = s.x + parX * 26 * depth;
+          var y = ((s.y - scroll * 0.06 * depth) % (H + 8) + H + 8) % (H + 8) - 4 + parY * 16 * depth;
+          var tw = 0.72 + 0.28 * Math.sin(now / 1000 * s.tw + s.phase);
+          var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.55 : 1);
+          sctx.globalAlpha = alpha;
+          sctx.fillStyle = light ? "#3c4152" : (s.warm ? "#f2e3c2" : "#e8ecf4");
+          sctx.beginPath(); sctx.arc(x, y, s.r, 0, Math.PI * 2); sctx.fill();
+          if (s.layer === 2 && s.r > 1.5 && quality < 2) { // sparkle cross on brightest
+            sctx.globalAlpha = alpha * 0.35;
+            sctx.fillRect(x - s.r * 3, y - 0.5, s.r * 6, 1);
+            sctx.fillRect(x - 0.5, y - s.r * 3, 1, s.r * 6);
+          }
+        }
+        sctx.globalAlpha = 1;
+      }
+
+      /* --- meteors --- */
+      mctx.clearRect(0, 0, W, H);
+      var freq = CONFIG.starfield.meteorFrequency;
+      var showering = now < showerUntil;
+      meteorTimer -= dt;
+      var cap = showering ? 26 : QUALITY[quality].meteorCap;
+      if (showStars && freq > 0 && meteorTimer <= 0 && meteors.length < cap) {
+        spawnMeteor(showering);
+        meteorTimer = showering ? 0.05 + Math.random() * 0.09
+                                : (2.4 + Math.random() * 4.5) / freq / (spaceMode ? 2.2 : 1);
+      }
+      meteors = meteors.filter(function (m) { return m.life < m.ttl; });
+      meteors.forEach(function (m) {
+        m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt;
+        var fade = Math.sin(Math.PI * Math.min(1, m.life / m.ttl));
+        var mag = Math.hypot(m.vx, m.vy) || 1;
+        var tx = m.x - (m.vx / mag) * m.len, ty = m.y - (m.vy / mag) * m.len;
+        var grad = mctx.createLinearGradient(m.x, m.y, tx, ty);
+        grad.addColorStop(0, "rgba(255,255,255," + (0.95 * fade) + ")");
+        grad.addColorStop(0.25, "rgba(214,246,130," + (0.45 * fade) + ")");
+        grad.addColorStop(1, "rgba(155,179,209,0)");
+        mctx.strokeStyle = grad; mctx.lineWidth = 2; mctx.lineCap = "round";
+        mctx.beginPath(); mctx.moveTo(m.x, m.y); mctx.lineTo(tx, ty); mctx.stroke();
+        mctx.globalAlpha = fade; mctx.fillStyle = "#fff";
+        mctx.beginPath(); mctx.arc(m.x, m.y, 2.1, 0, Math.PI * 2); mctx.fill();
+        mctx.globalAlpha = 1;
+      });
+    }
+    function start() { if (!running) { running = true; frame.last = 0; raf = requestAnimationFrame(frame); } }
+    function stop() { running = false; cancelAnimationFrame(raf); }
+    function drawStatic() { // one frame for reduce-motion / stars-on-but-still
+      var was = running; running = true; frame(performance.now()); running = was;
+      cancelAnimationFrame(raf);
+    }
+
+    addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
+    addEventListener("pointermove", function (e) {
+      pointerX = e.clientX / Math.max(W, 1) - 0.5;
+      pointerY = e.clientY / Math.max(H, 1) - 0.5;
+    }, { passive: true });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) stop();
+      else if (prefs.stars && !prefs.reduceMotion) start();
+    });
+
+    resize();
+    return {
+      setEnabled: function (animate, show) {
+        showStars = show;
+        if (animate) start(); else { stop(); drawStatic(); }
+      },
+      shower: function () {
+        showerUntil = performance.now() + 4200;
+        if (!running && showStars) { // temporary animation even in reduce-motion? respect it: brief static-safe burst only if motion allowed
+          if (!prefs.reduceMotion) { start(); setTimeout(function () { if (prefs.reduceMotion) stop(); }, 4400); }
+        }
+        for (var i = 0; i < 8; i++) spawnMeteor(true);
+      },
+      quality: function () { return quality; },
+      setSpaceMode: function (on) {
+        spaceMode = !!on;
+        seedStars();
+        if (prefs.reduceMotion) { stop(); drawStatic(); }
+        else if (showStars) start();
+      },
+      isSpaceMode: function () { return spaceMode; }
+    };
+  })();
+
+  /* ---------- logo: tap = meteor shower, long-press = space mode ---------- */
+  var logoBtn = document.getElementById("logoBtn");
+  var pressTimer = null, longPressFired = false, suppressClick = false;
+  function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
+  logoBtn.addEventListener("pointerdown", function () {
+    longPressFired = false;
+    cancelPress();
+    pressTimer = setTimeout(function () {
+      longPressFired = true; suppressClick = true;
+      enterSpaceMode();
+    }, 800);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+    logoBtn.addEventListener(ev, cancelPress);
+  });
+  logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  logoBtn.addEventListener("click", function () {
+    if (suppressClick) { suppressClick = false; return; } // long-press already acted
+    Sky.shower(); blip("click");
+  });
+
+  /* ---------- hidden space mode (fullscreen immersive sky) ---------- */
+  var spaceActive = false;
+  function enterSpaceMode() {
+    if (spaceActive) return;
+    spaceActive = true;
+    document.body.classList.add("space-mode");
+    Sky.setSpaceMode(true);
+    blip("open");
+    try {
+      var el = document.documentElement;
+      if (el.requestFullscreen) {
+        var p = el.requestFullscreen();
+        if (p && p.catch) p.catch(function () { /* fullscreen is a bonus */ });
+      }
+    } catch (e) { /* not allowed here; immersive CSS still applies */ }
+  }
+  function exitSpaceMode() {
+    if (!spaceActive) return;
+    spaceActive = false;
+    document.body.classList.remove("space-mode");
+    Sky.setSpaceMode(false);
+    applyPrefs();
+    blip("close");
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+    } catch (e) { /* ignore */ }
+  }
+  document.getElementById("spaceHint").addEventListener("click", exitSpaceMode);
+  document.addEventListener("click", function (e) {
+    if (spaceActive && e.target && e.target.id !== "logoBtn" &&
+        !(e.target.closest && e.target.closest("#logoBtn"))) exitSpaceMode();
+  }, true);
+  document.addEventListener("fullscreenchange", function () {
+    if (!document.fullscreenElement && spaceActive) exitSpaceMode();
+  });
+
+  /* ---------- space screensaver (idle -> starfield + glass clock) ---------- */
+  var ssEl = document.getElementById("screensaver");
+  var ssTime = document.getElementById("ssTime");
+  var ssDate = document.getElementById("ssDate");
+  var idleTimer = null, clockTimer = null, ssActive = false;
+  var inPreview = false;
+  try { inPreview = window.self !== window.top; } catch (e) { inPreview = true; }
+  function ssDelayMs() {
+    var s = Number(CONFIG.appearance.screensaverDelay);
+    if (!isFinite(s) || s < 5) s = 60;
+    return s * 1000;
+  }
+  function updateClock() {
+    var now = new Date();
+    var loc = lang === "ar" ? "ar" : lang === "fr" ? "fr-FR" : "en-GB";
+    try {
+      ssTime.textContent = new Intl.DateTimeFormat(loc,
+        { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+      ssDate.textContent = new Intl.DateTimeFormat(loc,
+        { weekday: "long", day: "numeric", month: "long" }).format(now);
+    } catch (e) {
+      ssTime.textContent = String(now.getHours()).padStart(2, "0") + ":" +
+                           String(now.getMinutes()).padStart(2, "0");
+      ssDate.textContent = now.toDateString();
+    }
+  }
+  function ssBlocked() {
+    return inPreview || document.hidden || spaceActive ||
+           modalBack.classList.contains("open") || dock.classList.contains("open");
+  }
+  function showScreensaver() {
+    if (ssActive || prefs.screensaver === false || ssBlocked()) { scheduleIdle(); return; }
+    ssActive = true;
+    updateClock();
+    document.body.classList.add("screensaver-on");
+    ssEl.setAttribute("aria-hidden", "false");
+    clockTimer = setInterval(updateClock, 1000);
+  }
+  function hideScreensaver() {
+    if (!ssActive) return;
+    ssActive = false;
+    document.body.classList.remove("screensaver-on");
+    ssEl.setAttribute("aria-hidden", "true");
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  }
+  function scheduleIdle() {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (prefs.screensaver === false || inPreview) return;
+    idleTimer = setTimeout(showScreensaver, ssDelayMs());
+  }
+  var lastMove = 0;
+  function onActivity(e) {
+    if (ssActive) { hideScreensaver(); scheduleIdle(); return; }
+    if (e && e.type === "pointermove") {
+      var now = Date.now();
+      if (now - lastMove < 400) return; // throttle move resets
+      lastMove = now;
+    }
+    scheduleIdle();
+  }
+  ["pointerdown", "pointermove", "keydown", "scroll", "touchstart", "wheel"].forEach(function (ev) {
+    addEventListener(ev, onActivity, { passive: true });
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { hideScreensaver(); if (idleTimer) clearTimeout(idleTimer); }
+    else scheduleIdle();
+  });
+  // exposed for QA / debugging
+  window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver,
+                 enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
+                 isScreensaverOn: function () { return ssActive; },
+                 isSpaceModeOn: function () { return spaceActive; } };
+
+  /* ---------- toast + offline handling ---------- */
+  var toastEl = document.getElementById("toast"), toastTimer = null;
+  function showToast(msg, onTap) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    toastEl.onclick = onTap || null;
+    toastEl.style.cursor = onTap ? "pointer" : "";
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, onTap ? 12000 : 3200);
+  }
+  // Project Visit links need internet: offline, explain instead of a broken page.
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="http"]') : null;
+    if (!a) return;
+    var url;
+    try { url = new URL(a.href); } catch (err) { return; }
+    if (url.origin === location.origin) return;
+    if (!navigator.onLine) { e.preventDefault(); showToast(ui("offlineNote")); }
+  }, true);
+
+  /* ---------- PWA install ---------- */
+  var deferredInstall = null;
+  addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); deferredInstall = e;
+    document.getElementById("installBtn").hidden = false;
+  });
+  document.getElementById("installBtn").addEventListener("click", function () {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function () {
+      deferredInstall = null;
+      document.getElementById("installBtn").hidden = true;
+    });
+  });
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").then(function (reg) {
+        // update flow: new version installed while an old one controls the
+        // page -> offer a one-tap reload (old caches are cleaned on activate)
+        reg.addEventListener("updatefound", function () {
+          var worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener("statechange", function () {
+            if (worker.state === "installed" && navigator.serviceWorker.controller)
+              showToast(ui("updateReady"), function () { location.reload(); });
+          });
+        });
+      }).catch(function () { /* site still works online without the worker */ });
+    });
+  }
+
+  /* ---------- admin live-sync (same browser) ---------- */
+  addEventListener("storage", function (e) {
+    if (e.key === "ng7-config-v1") location.reload();
+  });
+
+  /* =====================================================================
+     Cinematic entrance: black -> star warp -> NG7 reveal with light sweep
+     + orbital ring -> slogan stagger -> hero/cards cascade -> dock zoom.
+     Full animation on EVERY entry (first visit and every reopen).
+     Tap/key does NOT skip/cut: it smoothly fast-forwards the SAME
+     sequence (speed ramps to ~2.75x, a second tap to ~4x), so every
+     element still appears in order, just faster — per Nabil:
+     «مو دايركت كل شي يرسبن، بس اذا ضغط يسرعها و تقعد سلسة».
+     One virtual clock drives CSS animations (WAAPI playbackRate),
+     the canvas warp and the finish time, so everything accelerates
+     consistently. Failsafe: a real-time timeout always removes the
+     intro classes, and without JS the overlay never activates.
+     ===================================================================== */
+  var introEl = document.getElementById("intro");
+  var introPlaying = false, introTimers = [], introRaf = 0;
+  var introElapsed = 0, introTotal = 0, introLastTs = null;
+  var introSpeed = 1, introTargetSpeed = 1, introWarpDraw = null;
+  var INTRO_ANIM_NAMES = ["introOut", "ringIn", "ringSweep", "markIn",
+    "sweep", "wordIn", "introDrop", "introRise", "introCard",
+    "dockZoom", "introFadeIn"];
+  function introFrame(cb) {
+    return window.requestAnimationFrame
+      ? requestAnimationFrame(cb)
+      : setTimeout(function () { cb(performance.now()); }, 16);
+  }
+  function applyIntroSpeed() {
+    if (!document.getAnimations) return false;
+    var found = false;
+    document.getAnimations().forEach(function (a) {
+      if (INTRO_ANIM_NAMES.indexOf(a.animationName) !== -1) {
+        try { a.playbackRate = introSpeed; found = true; } catch (e) { /* keep clock */ }
+      }
+    });
+    return found;
+  }
+  function finishIntro() {
+    if (!introPlaying) return;
+    introPlaying = false;
+    introTimers.forEach(clearTimeout); introTimers = [];
+    if (introRaf) {
+      if (window.cancelAnimationFrame) cancelAnimationFrame(introRaf);
+      clearTimeout(introRaf);
+      introRaf = 0;
+    }
+    introWarpDraw = null;
+    document.body.classList.remove("intro-playing", "intro-fade");
+    if (introEl) introEl.classList.remove("active");
+    removeEventListener("pointerdown", speedUpIntro, true);
+    removeEventListener("keydown", speedUpIntro, true);
+  }
+  /* Tap/key = smooth fast-forward, never an instant skip/respawn. */
+  function speedUpIntro() {
+    if (!introPlaying) return;
+    introTargetSpeed = introTargetSpeed < 2.75 ? 2.75
+      : Math.min(4, introTargetSpeed + 1.25);
+  }
+  function introClock(ts) {
+    if (!introPlaying) return;
+    if (introLastTs === null) introLastTs = ts;
+    var realDt = Math.min(100, Math.max(0, ts - introLastTs));
+    introLastTs = ts;
+    // Smooth ramp toward the target speed (no sudden jump).
+    introSpeed += (introTargetSpeed - introSpeed) *
+      Math.min(1, realDt / 160);
+    if (Math.abs(introTargetSpeed - introSpeed) < 0.01)
+      introSpeed = introTargetSpeed;
+    var virtualDt = realDt * introSpeed;
+    introElapsed += virtualDt;
+    applyIntroSpeed();
+    if (introWarpDraw) introWarpDraw(introElapsed, virtualDt);
+    if (introElapsed >= introTotal) { finishIntro(); return; }
+    introRaf = introFrame(introClock);
+  }
+  function startIntroClock(totalMs) {
+    introTotal = totalMs;
+    introElapsed = 0;
+    introSpeed = 1;
+    introTargetSpeed = 1;
+    introLastTs = null;
+    introRaf = introFrame(introClock);
+    // Real-time failsafe: never trap content, even if rAF stalls.
+    introTimers.push(setTimeout(finishIntro, totalMs + 900));
+  }
+  function warpStars(durationMs, intensity) {
+    var canvas = document.getElementById("warpCanvas");
+    if (!canvas || !canvas.getContext) return null;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    var W = innerWidth, H = innerHeight;
+    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // auto-quality: fewer streaks on small / low-core devices
+    var weak = Math.min(W, H) < 500 || (navigator.hardwareConcurrency || 8) <= 4;
+    var count = Math.round((weak ? 90 : 170) * intensity);
+    var cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy);
+    var stars = [];
+    for (var i = 0; i < count; i++) {
+      stars.push({ a: Math.random() * Math.PI * 2,
+                   r: Math.random() * maxR * 0.25,
+                   sp: (0.55 + Math.random() * 0.9) * intensity });
+    }
+    var cleared = false;
+    // Driven by the intro virtual clock: elapsed/virtualDt already
+    // include the fast-forward speed, so the warp accelerates smoothly
+    // in step with the CSS sequence.
+    return function drawWarp(elapsed, virtualDt) {
+      var t = elapsed / durationMs;
+      if (t >= 1) {
+        if (!cleared) { ctx.clearRect(0, 0, W, H); cleared = true; }
+        return;
+      }
+      ctx.clearRect(0, 0, W, H);
+      ctx.lineCap = "round";
+      var accel = 1 + t * t * 5; // warp acceleration toward viewer
+      var step = Math.min(5, Math.max(0.2, virtualDt / 16.667));
+      stars.forEach(function (s) {
+        var prev = s.r;
+        s.r += s.sp * accel * (4 + s.r * 0.045) * step;
+        if (s.r > maxR) { s.r = Math.random() * 30; s.a = Math.random() * Math.PI * 2; return; }
+        var fade = Math.min(1, s.r / (maxR * 0.35)) * (1 - t * 0.55);
+        ctx.strokeStyle = "rgba(232,236,244," + (0.85 * fade) + ")";
+        ctx.lineWidth = 0.6 + (s.r / maxR) * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(s.a) * prev, cy + Math.sin(s.a) * prev);
+        ctx.lineTo(cx + Math.cos(s.a) * s.r, cy + Math.sin(s.a) * s.r);
+        ctx.stroke();
+      });
+    };
+  }
+  function playIntro() {
+    if (!introEl || prefs.intro === false) return;
+    var intensity = Number(CONFIG.appearance.introIntensity) || 1;
+    intensity = Math.max(0.5, Math.min(1.5, intensity));
+    document.documentElement.style.setProperty("--intro-intensity", intensity);
+    var sloganEl = document.getElementById("introSlogan");
+    if (sloganEl) {
+      sloganEl.innerHTML = t(CONFIG.texts.heroSlogan).trim().split(/\s+/)
+        .map(function (w, i) {
+          return '<span class="slogan-word" style="--i:' + i + '">' + esc(w) + '</span>';
+        }).join(" ");
+    }
+    introPlaying = true;
+    introEl.classList.add("active");
+    addEventListener("pointerdown", speedUpIntro, true);
+    addEventListener("keydown", speedUpIntro, true);
+    if (prefs.reduceMotion) { // simple fade only (tap still fast-forwards it)
+      document.body.classList.add("intro-fade");
+      startIntroClock(450);
+      return;
+    }
+    // Full cinematic intro on EVERY entry (first visit and every reopen) —
+    // no shortened repeat version, per Nabil. Total covers the last
+    // cascade animation (4th card: 1.86s delay + 0.9s) so cleanup only
+    // happens after the sequence has finished naturally — nothing snaps.
+    document.body.classList.add("intro-playing");
+    introWarpDraw = warpStars(1050, intensity);
+    startIntroClock(2800);
+  }
+  if (window.NG7) {
+    window.NG7.finishIntro = finishIntro;
+    window.NG7.isIntroPlaying = function () { return introPlaying; };
+    window.NG7.introSpeed = function () { return introSpeed; };
+    window.NG7.introTargetSpeed = function () { return introTargetSpeed; };
+    window.NG7.introElapsed = function () { return introElapsed; };
+  }
+
+  render();
+  applyPrefs();
+  drawQR();
+  scheduleIdle();
+  playIntro();
+})();

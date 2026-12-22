@@ -1,0 +1,160 @@
+# NG7 — الموقع الرئيسي الجديد
+
+نسخة جديدة كليًا من موقع NG7: كل شيء Liquid Glass مثل iOS، بطاقات تطفو فوق النجوم،
+قائمة سفلية تنفتح بالتكبير بسلاسة، ثلاث لغات (عربي / Français / English)،
+ويتنزّل كتطبيق موقع (PWA) على كل الأجهزة. ومعه موقع Admin لتعديل كل شيء.
+
+## كيف تفتحه
+- افتح `index.html` في المتصفح، أو ارفع مجلد الموقع كاملًا على أي استضافة ثابتة
+  (GitHub Pages مثلًا) وافتح الرابط.
+- ملاحظة: التثبيت كتطبيق والعمل دون اتصال يحتاجان رابط HTTPS (أو localhost).
+
+## كيف تثبّته كتطبيق
+- على الهاتف: افتح الرابط في Chrome ← القائمة ⋮ ← «تثبيت التطبيق» /
+  «إضافة إلى الشاشة الرئيسية». أو افتح قائمة الموقع السفلية واضغط «تثبيت التطبيق»
+  إذا ظهر الزر.
+- على الكمبيوتر: أيقونة التثبيت في شريط العنوان في Chrome/Edge.
+
+## كيف تستخدم الـ Admin
+- افتح `admin.html` (نفس مجلد/رابط الموقع).
+- عدّل: اسم الموقع، كل النصوص باللغات الثلاث، المشاريع (إضافة/حذف/ترتيب،
+  الاسم، الحالة، الوصف، الرابط، اللون، إخفاء/تمييز)، المظهر الافتراضي،
+- كل مشروع عنده مفتاح **جاهز / مو جاهز** تختاره انت: «مو جاهز» يظهر
+  «قريبًا» وزر الزيارة مقفل حتى لو الرابط مليان، و«جاهز» يظهر حالته
+  وزر الزيارة شغال. المشروع الجديد يبدأ «مو جاهز» لين تقلبه بنفسك.
+  وكثافة النجوم والشهب. المعاينة المباشرة تتحدث أثناء التعديل.
+- اضغط «حفظ»: التعديلات تظهر فورًا في الموقع الرئيسي **على نفس الجهاز والمتصفح**.
+- لجعل التعديلات عامة لكل الزوار: اضغط «تصدير الإعدادات JSON» وأرسل الملف
+  لـ Muse لينشره، أو استبدل القيم في `data.js` بنفسك ثم أعد النشر.
+- «نسخ رابط إعدادات قابل للمشاركة» يعطيك رابطًا يحمل إعداداتك داخله.
+- في الـ Admin أيضًا QR لرابط الموقع + نسخ الرابط + مشاركة.
+
+## المشاركة و QR
+- في قائمة الموقع السفلية قسم «مشاركة»: QR يُولّد تلقائيًا من رابط الموقع الحالي
+  (بدون أي خدمة خارجية)، مع نسخ الرابط والمشاركة الأصلية للجهاز.
+
+## مزايا إضافية
+- **NG7 // GLASS**: بطاقة رابعة «قريبًا» لثيم HyperOS الخاص (بدون رابط زيارة حتى يجهز).
+- **قسم «عنّي»**: بطاقة زجاجية عن Nabil، نصوصها قابلة للتعديل من الـ Admin باللغات الثلاث.
+- **شاشة توقف فضائية**: بعد 60 ثانية بدون لمس تختفي الواجهة ويبقى النجوم وساعة زجاجية
+  كبيرة؛ أي لمسة توقظها. تنطفئ/تشتغل من قائمة الموقع، ومهلتها قابلة للتعديل من الـ Admin.
+- **أصوات زجاجية**: نقرات ووشوشة خفيفة مولّدة بـ WebAudio (بدون ملفات صوت)،
+  مغلقة افتراضيًا وتشتغل من مفتاح «الصوت» في القائمة.
+- **وضع الفضاء المخفي**: اضغط شعار NG7 مطولًا (ثانية تقريبًا) لفضاء كامل الشاشة
+  بنجوم أكثف؛ اضغط في أي مكان أو Esc للخروج. الضغطة العادية تبقى لعرض الشهب.
+
+## العمل بدون إنترنت
+- بعد أول فتح على رابط HTTPS، يُخزَّن الموقع كاملًا على الجهاز (الواجهة،
+  الـ Admin، الخطوط، الأيقونات، كل شيء) ويشتغل **بدون إنترنت** كواجهة رئيسية:
+  التصفح، اللغات، المظهر، شاشة التوقف، وحتى فتح الـ Admin والحفظ.
+- روابط «زيارة الموقع» للمشاريع تحتاج إنترنت بطبيعتها؛ بدون اتصال تظهر
+  رسالة توضيحية بدل صفحة مكسورة.
+- عند صدور نسخة جديدة تظهر رسالة «نسخة جديدة جاهزة» — اضغطها للتحديث،
+  والنسخة القديمة تُنظَّف تلقائيًا.
+
+## قفل الـ Admin (للمالك فقط)
+- لا يوجد أي رابط للـ Admin في الموقع العام؛ الدخول من رابط `admin.html` مباشرة فقط.
+- أول مرة تفتحه على جهاز، تنشئ رمز PIN خاصًا بك (6 أحرف على الأقل مع التأكيد).
+  يُحفظ على الجهاز كتجزئة SHA-256 مملّحة فقط — لا يُحفظ الرمز نفسه أبدًا،
+  ولا يوجد رمز مكتوب في الكود. بعدها يطلب الرمز عند كل فتح، مع زر «قفل»
+  و«تغيير الرمز» داخل اللوحة، وقفل مؤقت بعد 5 محاولات خاطئة.
+- بصراحة: الاستضافة ثابتة فلا يوجد تسجيل دخول على خادم. الرمز يحمي اللوحة
+  على جهازك، وتعديلات أي شخص على جهازه لا تغيّر موقعك المنشور أبدًا —
+  النشر على GitHub وحده يغيّره، وهو بيدك أنت (أو Muse نيابة عنك).
+- نسيت الرمز؟ مسح بيانات الموقع من المتصفح يعيد تعيينه، لكنه يمسح أيضًا
+  تعديلاتك المحلية — صدّر إعداداتك بانتظام. لا يوجد باب خلفي.
+
+- **البصمة/الوجه**: بعد إنشاء الرمز، فعّل «تفعيل البصمة/الوجه» من داخل اللوحة
+  لتفتح القفل ببصمتك أو وجهك، والرمز يبقى بديلًا دائمًا. بياناتك البيومترية
+  لا تغادر جهازك أبدًا (يديرها Android/Chrome)، ويحتاج ذلك رابط HTTPS
+  (GitHub Pages) وقفل شاشة مفعّلًا على هاتفك.
+
+- **أنيميشن دخول سينمائي**: نجوم تنطلق نحوك، شعار NG7 يظهر بلمعة ضوئية وحلقة مدارية، ثم البطاقات والقائمة. اضغط في أي مكان لتسريعه بسلاسة (نفس الأنيميشن كاملًا لكن أسرع، وضغطة ثانية أسرع أكثر — مو تخطي فوري)؛ يشتغل كاملًا في كل دخول (أول مرة وكل ما أغلقت التطبيق ورجعت)، ويتحول لتلاشٍ بسيط مع «تقليل الحركة»، وينطفئ/يُضبط من الإعدادات والـ Admin.
+
+---
+
+# NG7 — new main website
+
+A brand-new NG7 site: everything iOS-style Liquid Glass, project cards floating
+over an animated starfield, a bottom dock that zoom-morphs open, trilingual
+(AR/FR/EN with RTL), installable as a PWA on any device — plus an admin site
+to edit everything.
+
+## Open it
+- Open `index.html`, or host the whole folder on any static host
+  (e.g. GitHub Pages). Install/offline need HTTPS (or localhost).
+
+## Install as an app
+- Phone: open the link in Chrome → ⋮ → "Install app" / "Add to Home screen",
+  or use the Install button inside the site's bottom menu when it appears.
+- Desktop: install icon in the Chrome/Edge address bar.
+
+## Admin
+- Open `admin.html` next to the site. Edit site name, all texts in 3 languages,
+  projects (add/remove/reorder, status, descriptions, URL, accent, hide/feature),
+- Every project has your own **Ready / Not ready** switch: Not ready shows
+  "Coming soon" with Visit disabled even if a URL is filled; Ready shows its
+  status with Visit enabled. New projects start Not ready until you flip them.
+  appearance defaults, star/meteor settings — with live preview.
+- **Save** applies instantly to the main site **on the same device/browser**.
+- To make edits public for everyone: **Export config JSON** and publish it
+  (send it to Muse, or fold the values into `data.js` and redeploy).
+- "Copy shareable config link" carries the whole config inside the URL.
+- Admin also has a QR of the site URL, copy-link and native share.
+
+## Share / QR
+- The bottom menu's Share section generates a QR of the current site URL
+  locally (no external API), with copy-link and native share.
+
+## Extra features
+- **NG7 // GLASS**: a fourth "Coming soon" card for the private HyperOS theme
+  (no visit link until it is ready).
+- **About section**: a floating glass card about Nabil; texts editable in
+  Admin in all three languages.
+- **Space screensaver**: after 60s idle the UI fades away leaving the
+  starfield and a large glass clock; any touch wakes it. Toggle in the site
+  menu; idle delay editable in Admin.
+- **Glass sounds**: soft WebAudio-generated clicks/whooshes (no audio files),
+  off by default, enabled via the Sound switch in the menu.
+- **Hidden space mode**: long-press the NG7 logo (~1s) for fullscreen dense
+  space; tap anywhere or press Esc to exit. A normal tap still triggers the
+  meteor shower.
+
+## Offline use
+- After the first load over HTTPS, the whole site is stored on the device
+  (interface, admin, fonts, icons — everything) and works **fully offline**
+  as the main interface: browsing, languages, appearance, screensaver, and
+  even opening Admin and saving edits.
+- Project "Visit website" links inherently need internet; offline they show
+  a clear note instead of a broken page.
+- When a new version is published, a "new version ready" toast appears —
+  tap it to update; old caches are cleaned automatically.
+
+## Admin lock (owner only)
+- There is no admin link anywhere in the public site; Admin opens only via
+  the direct `admin.html` URL.
+- First open on a device asks you to create your PIN (min. 6 characters,
+  with confirmation). Only a salted SHA-256 hash is stored on the device —
+  never the PIN itself, and no PIN is hardcoded. Later opens require the
+  PIN, with Lock and Change PIN inside, and a temporary lockout after
+  5 wrong attempts.
+- Honestly: static hosting means no server login. The PIN protects Admin
+  on your device, and edits on anyone else's device can never change your
+  published site — only publishing to GitHub changes it, which only you
+  (or Muse for you) can do.
+- Forgot the PIN? Clearing the site's browser data resets it, but also
+  erases local edits — export your config regularly. No backdoor.
+
+- **Fingerprint / face**: after creating your PIN, enable
+  "Enable fingerprint / face" inside Admin to unlock biometrically; the PIN
+  always remains as fallback. Biometric data never leaves your device
+  (handled by Android/Chrome); it requires HTTPS (GitHub Pages) and a
+  screen lock enrolled on your phone.
+
+- **Cinematic entrance**: star warp, NG7 wordmark reveal with light sweep and orbital ring, then cards and dock cascade in. Tap anywhere to smoothly fast-forward it (same full sequence, just faster; a second tap is faster still — never an instant skip); plays in full on EVERY entry (first visit and every reopen), a simple fade with Reduce motion, toggle/intensity in settings and Admin.
+
+## Files
+`index.html` main site · `admin.html` admin · `styles.css` / `admin.css` ·
+`app.js` / `admin.js` · `data.js` default config · `qr.js` QR encoder ·
+`manifest.webmanifest` + `sw.js` PWA · `assets/` fonts, wordmark, icons.
+No build step, no libraries.

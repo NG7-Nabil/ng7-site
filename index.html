@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NG7 — BUILD. CREATE. EXPLORE.</title>
+<meta name="description" content="Apps, games and tools. A world of ideas, connected by NG7.">
+<meta name="theme-color" content="#101113">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="NG7">
+<meta property="og:description" content="Apps, games and tools. A world of ideas, connected by NG7.">
+<meta property="og:image" content="assets/og.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="sky" aria-hidden="true"><canvas id="stars"></canvas><canvas id="meteors"></canvas></div>
+<div class="nebula" aria-hidden="true"></div>
+<div id="cursorGlow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner glass">
+    <a class="brand" href="#top" data-i18n-brand>NG7</a>
+    <nav aria-label="Main">
+      <a href="#collection" data-ui="navCollection">Collection</a>
+      <a href="#about" data-ui="navAbout">About</a>
+      <a href="#ecosystem" data-ui="navEcosystem">Ecosystem</a>
+    </nav>
+    <div class="lang-pill" role="group" aria-label="Language">
+      <button type="button" data-lang="ar">عربي</button>
+      <button type="button" data-lang="fr">FR</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="hero-kicker" data-text="heroKicker">Independent by design.</p>
+    <button class="logo-btn" id="logoBtn" type="button" aria-label="NG7">
+      <img src="assets/ng7-wordmark-640.webp" srcset="assets/ng7-wordmark-640.webp 640w, assets/ng7-wordmark-1280.webp 1280w"
+           sizes="(max-width:640px) 72vw, 560px" alt="NG7" width="640" height="256">
+    </button>
+    <h1 class="hero-slogan" data-text="heroSlogan" dir="auto">BUILD. CREATE. EXPLORE.</h1>
+    <p class="hero-sub" data-text="heroSub">Apps, games and tools. A world of ideas, connected by NG7.</p>
+    <a class="cta" href="#collection"><span data-text="heroCta">Explore the collection</span><span aria-hidden="true">↓</span></a>
+    <p class="hero-hint" data-text="heroHint">Tap the NG7 logo for a meteor shower</p>
+    <div class="scroll-cue" aria-hidden="true">⌄</div>
+  </section>
+
+  <section class="section" id="collection">
+    <div class="section-head reveal">
+      <div class="kicker" data-text="collectionKicker">01 / Collection</div>
+      <h2 data-text="collectionTitle">Selected work</h2>
+      <p data-text="collectionSub">One identity. Many possibilities.</p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="section" id="about">
+    <div class="section-head reveal">
+      <div class="kicker" data-text="aboutKicker">02 / About</div>
+      <h2 data-text="aboutTitle">Nabil Grissi</h2>
+    </div>
+    <div class="about glass reveal">
+      <div class="glow-orb" aria-hidden="true"></div>
+      <p class="about-body" data-text="aboutBody"></p>
+      <div class="about-facts">
+        <span class="chip"><i></i><span data-text="aboutFact1"></span></span>
+        <span class="chip"><i></i><span data-text="aboutFact2"></span></span>
+        <span class="chip"><i></i><span data-text="aboutFact3"></span></span>
+        <span class="chip"><i></i><span data-text="aboutFact4"></span></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="ecosystem">
+    <div class="section-head reveal">
+      <div class="kicker" data-text="ecosystemKicker">02 / Ecosystem</div>
+      <h2 data-text="ecosystemTitle">Explore another side of NG7.</h2>
+    </div>
+    <div class="eco glass reveal">
+      <p data-text="ecosystemBody"></p>
+      <div class="eco-list" id="ecoList"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="brand">NG7</span>
+  <span data-text="footerLine">Built under one identity.</span>
+  <span data-text="footerRights">© 2026 NG7 — All rights reserved.</span>
+</footer>
+
+<!-- Bottom liquid-glass dock -->
+<div class="dock-wrap">
+  <div class="dock glass" id="dock">
+    <div class="dock-panel" id="dockPanel" aria-hidden="true">
+      <div class="dock-panel-inner">
+        <h4 data-ui="appearance">Appearance</h4>
+        <div class="set-row"><label data-ui="theme">Theme</label>
+          <div class="seg" id="themeSeg">
+            <button type="button" data-theme-val="dark" data-ui="dark">Dark</button>
+            <button type="button" data-theme-val="light" data-ui="light">Light</button>
+          </div>
+        </div>
+        <div class="set-row"><label data-ui="stars">Stars</label>
+          <button type="button" class="switch" role="switch" data-pref="stars" aria-checked="true"></button></div>
+        <div class="set-row"><label data-ui="parallax">Parallax</label>
+          <button type="button" class="switch" role="switch" data-pref="parallax" aria-checked="true"></button></div>
+        <div class="set-row"><label data-ui="glow">Cursor glow</label>
+          <button type="button" class="switch" role="switch" data-pref="glow" aria-checked="true"></button></div>
+        <div class="set-row"><label data-ui="glassIntensity">Glass intensity</label>
+          <input type="range" id="glassRange" min="0.4" max="1.6" step="0.05" value="1" aria-label="Glass intensity"></div>
+        <div class="set-row"><label data-ui="reduceMotion">Reduce motion</label>
+          <button type="button" class="switch" role="switch" data-pref="reduceMotion" aria-checked="false"></button></div>
+        <div class="set-row"><label data-ui="sound">Sound</label>
+          <button type="button" class="switch" role="switch" data-pref="sound" aria-checked="false"></button></div>
+        <div class="set-row"><label data-ui="screensaver">Space screensaver</label>
+          <button type="button" class="switch" role="switch" data-pref="screensaver" aria-checked="true"></button></div>
+        <div class="set-row"><label data-ui="intro">Entrance animation</label>
+          <button type="button" class="switch" role="switch" data-pref="intro" aria-checked="true"></button></div>
+        <h4 data-ui="language">Language</h4>
+        <div class="set-row"><label data-ui="language">Language</label>
+          <div class="seg lang-seg">
+            <button type="button" data-lang="ar">العربية</button>
+            <button type="button" data-lang="fr">Français</button>
+            <button type="button" data-lang="en">English</button>
+          </div>
+        </div>
+        <h4 data-ui="share">Share</h4>
+        <div class="share-box">
+          <canvas id="qrCanvas" width="168" height="168" aria-label="QR code"></canvas>
+          <div class="share-actions">
+            <button type="button" class="btn btn-glass" id="copyLinkBtn"><span data-ui="copyLink">Copy link</span></button>
+            <button type="button" class="btn btn-glass" id="shareBtn"><span data-ui="share">Share</span></button>
+          </div>
+          <p class="share-url" id="shareUrl"></p>
+        </div>
+        <button type="button" class="btn btn-primary install-btn" id="installBtn" hidden>
+          <span aria-hidden="true">⤓</span><span data-ui="install">Install app</span>
+        </button>
+      </div>
+    </div>
+    <div class="dock-bar">
+      <a href="#top"><span class="ic" aria-hidden="true">⌂</span><span data-ui="home">Home</span></a>
+      <a href="#collection"><span class="ic" aria-hidden="true">▦</span><span data-ui="navCollection">Collection</span></a>
+      <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="dockPanel">
+        <span class="ic" aria-hidden="true">✦</span><span data-ui="menu">Menu</span>
+      </button>
+      <a href="#about"><span class="ic" aria-hidden="true">◉</span><span data-ui="navAbout">About</span></a>
+      <a href="#ecosystem"><span class="ic" aria-hidden="true">◎</span><span data-ui="navEcosystem">Ecosystem</span></a>
+    </div>
+  </div>
+</div>
+
+<!-- Project detail -->
+<div class="modal-back" id="modalBack" aria-hidden="true">
+  <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button type="button" class="modal-close" id="modalClose" aria-label="Close">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- Cinematic entrance (JS-activated; content is never hidden without JS) -->
+<div id="intro" aria-hidden="true">
+  <canvas id="warpCanvas"></canvas>
+  <div class="intro-center">
+    <div class="intro-ring"><i></i></div>
+    <div class="intro-mark"><img src="assets/ng7-wordmark-640.webp" alt="" width="640" height="256"></div>
+    <div class="intro-slogan" id="introSlogan" dir="auto"></div>
+  </div>
+</div>
+
+<!-- Space screensaver (idle) -->
+<div id="screensaver" aria-hidden="true">
+  <div class="ss-clock glass">
+    <div class="ss-time" id="ssTime">--:--</div>
+    <div class="ss-date" id="ssDate"></div>
+    <img class="ss-mark" src="assets/ng7-wordmark-640.webp" alt="" width="640" height="256">
+  </div>
+</div>
+
+<!-- Hidden space mode hint -->
+<div id="spaceHint" aria-hidden="true"><span data-ui="spaceHint">Tap anywhere to exit space mode</span></div>
+
+<script src="data.js"></script>
+<script src="qr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
