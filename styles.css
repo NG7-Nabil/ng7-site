@@ -497,10 +497,9 @@ body.glass-cursor,body.glass-cursor a,body.glass-cursor button,body.glass-cursor
 .cursor-dot,.cursor-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:95;border-radius:50%;will-change:transform}
 .cursor-dot{width:6px;height:6px;background:rgba(255,255,255,.95);box-shadow:0 0 10px rgba(255,255,255,.7)}
 .cursor-ring{width:34px;height:34px;border:1px solid rgba(255,255,255,.45);background:radial-gradient(circle,rgba(255,255,255,.06),transparent 65%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);transition:opacity .25s ease}
-.star-trail{position:fixed;inset:0;pointer-events:none;z-index:3}
 .footer-giant{flex-basis:100%;text-align:center;font-weight:900;line-height:.78;letter-spacing:.02em;font-size:clamp(130px,30vw,360px);color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.20);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 92%);mask-image:linear-gradient(180deg,#000 30%,transparent 92%);pointer-events:none;user-select:none;margin-top:26px}
 html[data-theme="light"] .footer-giant{-webkit-text-stroke-color:rgba(20,22,28,.22)}
-html.reduce-motion .cursor-dot,html.reduce-motion .cursor-ring,html.reduce-motion .star-trail{display:none}
+html.reduce-motion .cursor-dot,html.reduce-motion .cursor-ring{display:none}
 .logo-fx{position:fixed;inset:0;z-index:44;pointer-events:none}
 body.fx-water main,body.fx-water .topbar,body.fx-water .dock-wrap,body.fx-water footer{animation:fxFloat 3.4s ease-in-out infinite}
 body.fx-water .card{animation:fxBob 2.8s ease-in-out infinite!important}

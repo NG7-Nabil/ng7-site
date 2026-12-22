@@ -1039,10 +1039,10 @@
     var scrollVel = 0;
     var spaceMode = false;
     var QUALITY = [
-      { dpr: 1.25,density: 0.62, meteorCap: 3 },
-      { dpr: 1.1, density: 0.45, meteorCap: 3 },
-      { dpr: 1,   density: 0.32, meteorCap: 2 },
-      { dpr: 1,   density: 0.2,  meteorCap: 1 }
+      { dpr: 1.25,density: 1,    meteorCap: 3 },
+      { dpr: 1.1, density: 0.85, meteorCap: 3 },
+      { dpr: 1,   density: 0.65, meteorCap: 2 },
+      { dpr: 1,   density: 0.45, meteorCap: 1 }
     ];
     var quality = 0;
     if (Math.min(innerWidth, innerHeight) < 500) quality = 1;
@@ -1064,9 +1064,9 @@
       seedStars(); buildLayers();
     }
     function seedStars() {
-      var base = Math.round((W * H) / 7800 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
-                            * (spaceMode ? 1.9 : 1));
-      var count = Math.max(50, Math.min(spaceMode ? 380 : 200, base));
+      var base = Math.round((W * H) / 1600 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
+                            * (spaceMode ? 2.1 : 1));
+      var count = Math.max(spaceMode ? 260 : 140, Math.min(spaceMode ? 800 : 420, base));
       stars = [];
       var clusters = [];
       for (var ci = 0; ci < 5; ci++) {
@@ -1329,6 +1329,7 @@
             return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];
           }),
+          starCount: stars.length, spaceMode: spaceMode,
           starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
         };
       }
@@ -1847,7 +1848,7 @@
   (function () {
     var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
     function off() { return !!prefs.reduceMotion; }
-    var debug = { magnetic: false, cursor: false, trail: 0, smoothScroll: false };
+    var debug = { magnetic: false, cursor: false, smoothScroll: false };
     if (window.NG7) window.NG7.extrasDebug = debug;
     var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
     var magEl = null;
@@ -1898,43 +1899,6 @@
         dot.style.opacity = "0"; ring.style.opacity = "0";
         document.body.classList.remove("glass-cursor");
       } else if (dot) { dot.style.opacity = "1"; ring.style.opacity = "1"; }
-    }, { passive: true });
-    var trailCanvas = document.createElement("canvas");
-    trailCanvas.className = "star-trail"; trailCanvas.setAttribute("aria-hidden", "true");
-    document.body.appendChild(trailCanvas);
-    var tctx = trailCanvas.getContext("2d");
-    var points = [], trailRaf = 0, lastTX = -99, lastTY = -99;
-    function sizeTrail() {
-      trailCanvas.width = innerWidth; trailCanvas.height = innerHeight;
-    }
-    sizeTrail(); addEventListener("resize", sizeTrail);
-    function trailLoop(ts) {
-      trailRaf = 0;
-      tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
-      points = points.filter(function (p) { return ts - p.t < 650; });
-      points.forEach(function (p) {
-        var a = 1 - (ts - p.t) / 650;
-        tctx.beginPath();
-        tctx.fillStyle = "rgba(232,236,244," + (a * .8).toFixed(3) + ")";
-        tctx.arc(p.x, p.y, p.r * a + .4, 0, 6.2832); tctx.fill();
-        tctx.beginPath();
-        tctx.fillStyle = "rgba(232,236,244," + (a * .18).toFixed(3) + ")";
-        tctx.arc(p.x, p.y, (p.r * a + .4) * 3, 0, 6.2832); tctx.fill();
-      });
-      debug.trail = points.length;
-      if (points.length) trailRaf = requestAnimationFrame(trailLoop);
-      else tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
-    }
-    document.addEventListener("pointermove", function (e) {
-      if (off()) return;
-      if (e.pointerType === "touch" && !e.buttons) return;
-      var dx = e.clientX - lastTX, dy = e.clientY - lastTY;
-      if (dx * dx + dy * dy < 180) return;
-      lastTX = e.clientX; lastTY = e.clientY;
-      points.push({ x: e.clientX, y: e.clientY, r: 1 + Math.random() * 1.4,
-        t: performance.now() });
-      if (points.length > 42) points.splice(0, points.length - 42);
-      if (!trailRaf) trailRaf = requestAnimationFrame(trailLoop);
     }, { passive: true });
     var scrollTarget = null, scrollRaf = 0;
     function maxScroll() {

@@ -334,3 +334,15 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - إيقاع مسافات أوسع، خطوط شعرية فاصلة، تتبّع حروف للعناوين الصغيرة، تباين أوضح للنصوص الخافتة، تحديد نص فضي وشريط تمرير رفيع.
 - إصلاح ترقيم قسم Ecosystem إلى 03، وروابط canonical/OG مطلقة.
 - حذف keyframes ميتة، فحص شامل للملفات والدوال (لا ملفات بلا فائدة)، regression 54/54. SW ng7-v31.
+
+## v29 — نجوم أكثر، بدون نقاط تتبع
+- نجوم الخلفية صارت أكثف بوضوح (هاتف تقريبًا 50 ← 200 نجمة) مع بقائها واقعية وفخمة: طبقات مرسومة مسبقًا، جودة تلقائية، وثابتة بدون لمس.
+- وضع الفضاء أغنى أكثر (هاتف تقريبًا 50 ← 420 نجمة).
+- انشالت نقاط/أثر تتبع الإصبع والفأرة نهائيًا مع كودها، وبقيت نجمة الضغطة الأنيقة الواحدة فقط.
+- regression توسّعت إلى 58 فحصًا. SW ng7-v32.
+
+## v29 (EN)
+- Background stars are noticeably denser (phone roughly 50 → 200) while staying realistic and luxurious: pre-rendered layers, auto-quality, still when untouched.
+- Space mode is richer still (phone roughly 50 → 420 stars).
+- Finger/mouse trail dots removed entirely with their code; only the single elegant tap star remains.
+- Regression expanded to 58 checks. SW ng7-v32.
