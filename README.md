@@ -231,3 +231,6 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 
 ## v15 (EN)
 - PC mouse-follow stars: fine-pointer only, each depth layer leans toward the mouse by a different amount (far 4px .. near 34px) with smooth inertia, then settles perfectly still. Touch/no-hover unchanged: static sky, meteors only. SW ng7-v18.
+
+## v16
+- Fixed section overlaps on phone (removed content-visibility wrong-height placeholders), transparent dock pill (no white blob over the label), darker glass card-detail layer above dock/topbar. SW ng7-v19.
