@@ -23,8 +23,8 @@
 .field input:focus,.field textarea:focus,.field select:focus{outline:2px solid var(--primary);outline-offset:1px}
 .lang-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .lang-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.1em;padding:2px 8px;border-radius:999px;
-  background:rgba(214,246,130,.18);color:var(--primary);margin-inline-end:6px}
-html[data-theme="light"] .lang-tag{color:#5c7a1e}
+  background:rgba(215,220,230,.18);color:var(--primary);margin-inline-end:6px}
+html[data-theme="light"] .lang-tag{color:#565b64}
 .row{display:flex;gap:10px;align-items:center}
 .row.wrap{flex-wrap:wrap}
 .row.between{justify-content:space-between}
@@ -36,7 +36,7 @@ html[data-theme="light"] .lang-tag{color:#5c7a1e}
 .project-box h3{margin:0;font-size:17px}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0}
 .checks label{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}
-.checks input{width:19px;height:19px;accent-color:#a8d94e}
+.checks input{width:19px;height:19px;accent-color:#c9ced8}
 input[type="color"]{width:56px;height:40px;border:1px solid var(--glass-border);border-radius:12px;background:none;padding:3px;cursor:pointer}
 .admin-preview{position:sticky;top:96px}
 @media(max-width:1020px){.admin-preview{position:static}}
@@ -74,3 +74,7 @@ html[data-theme="light"] .lock-mark{filter:invert(.92)}
 .lock-note{color:var(--muted);font-size:12.5px;line-height:1.6;margin:18px 0 0;position:relative}
 
 .lock-bio{width:100%;justify-content:center;padding:14px;font-size:15px;margin-top:10px;position:relative}
+
+.lock-mark{border-radius:26px;box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.16)}
+html[data-theme="light"] .lock-mark{filter:none}
+@media(max-width:640px){.lock-card{padding:30px 20px 24px}.panel{padding:20px 16px}}

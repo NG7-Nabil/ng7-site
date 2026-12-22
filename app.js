@@ -72,6 +72,40 @@
   if (matchMedia("(prefers-reduced-motion: reduce)").matches && !loadJSON("ng7-prefs-v1"))
     prefs.reduceMotion = true;
 
+
+  /* ---------- smooth language transitions ---------- */
+  var langAnimTimer = null;
+  function moveLangThumbs() {
+    document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
+      var thumb = pill.querySelector(".lang-thumb");
+      if (!thumb) {
+        thumb = document.createElement("span");
+        thumb.className = "lang-thumb"; thumb.setAttribute("aria-hidden", "true");
+        pill.insertBefore(thumb, pill.firstChild);
+        pill.classList.add("has-lang-thumb");
+      }
+      var active = pill.querySelector('button[aria-pressed="true"]');
+      if (!active) return;
+      thumb.style.width = active.offsetWidth + "px";
+      thumb.style.transform = "translateX(" + active.offsetLeft + "px)";
+    });
+  }
+  function animateLangSwitch() {
+    var targets = document.querySelectorAll(
+      ".hero > *:not(.orbit), .section-head, .card, .about, .eco, footer > *," +
+      " .topbar nav a, .dock-bar > a, .dock-bar > button, .dock-panel h4, .dock-panel .set-row");
+    targets.forEach(function (el, i) {
+      el.classList.remove("lang-in");
+      el.style.setProperty("--lang-i", Math.min(i, 10));
+    });
+    void document.body.offsetWidth; /* restart animation cleanly */
+    targets.forEach(function (el) { el.classList.add("lang-in"); });
+    clearTimeout(langAnimTimer);
+    langAnimTimer = setTimeout(function () {
+      targets.forEach(function (el) { el.classList.remove("lang-in"); });
+    }, prefs.reduceMotion ? 260 : 950);
+  }
+
   function t(obj) { return (obj && (obj[lang] || obj.en)) || ""; }
   function ui(key) { return UI[lang][key] || UI.en[key] || key; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -86,6 +120,14 @@
   function isReady(p) {
     if (typeof p.ready === "boolean") return p.ready;
     return !!(p.url && p.url !== "https://");
+  }
+  /* v3 silver identity: any old green accent (incl. saved admin config) becomes silver */
+  function accent(p) {
+    var a = String((p && p.accent) || "#e3e6ec");
+    var m = a.match(/^#([0-9a-f]{6})$/i);
+    if (m) { var n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+      if (g > r + 24 && g > b + 24) return "#e3e6ec"; }
+    return a;
   }
   function projectChip(p) { return isReady(p) ? statusLabel(p.status) : ui("soon"); }
 
@@ -113,7 +155,7 @@
     });
 
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
-      return '<article class="card glass reveal in" style="--accent:' + esc(p.accent || "#d6f682") + '">' +
+      return '<article class="card glass reveal in" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="glow-orb" aria-hidden="true"></div>' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
@@ -139,6 +181,7 @@
     });
     attachTilt();
     splitSlogan();
+    moveLangThumbs();
   }
   function splitSlogan() {
     var el = document.querySelector(".hero-slogan");
@@ -157,9 +200,9 @@
     if (!p) return;
     var feats = (p.features && (p.features[lang] || p.features.en)) || [];
     modalBody.innerHTML =
-      '<span class="chip" style="--accent:' + esc(p.accent || "#d6f682") + '"><i></i>' + esc(projectChip(p)) + '</span>' +
+      '<span class="chip" style="--accent:' + esc(accent(p)) + '"><i></i>' + esc(projectChip(p)) + '</span>' +
       '<h3 id="modalTitle">' + esc(p.name) + '</h3>' +
-      '<div class="cat" style="color:' + esc(p.accent || "#d6f682") + ';font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px">' + esc(t(p.category)) + '</div>' +
+      '<div class="cat" style="color:' + esc(accent(p)) + ';font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:13px">' + esc(t(p.category)) + '</div>' +
       '<p class="full">' + esc(t(p.full) || t(p.short)) + '</p>' +
       (feats.length ? '<h4>' + esc(ui("features")) + '</h4><ul>' +
         feats.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join("") + '</ul>' : '') +
@@ -222,11 +265,17 @@
   });
   document.querySelectorAll("[data-lang]").forEach(function (b) {
     b.addEventListener("click", function () {
-      lang = b.getAttribute("data-lang");
+      var next = b.getAttribute("data-lang");
+      if (next === lang) return;
+      var y = window.scrollY;
+      lang = next;
       localStorage.setItem("ng7-lang", lang);
-      render(); blip();
+      render(); animateLangSwitch(); blip();
+      window.scrollTo(0, y);
+      requestAnimationFrame(function () { moveLangThumbs(); pillForHash(); });
     });
   });
+  addEventListener("resize", moveLangThumbs);
 
   /* ---------- bottom dock zoom-morph ---------- */
   var dock = document.getElementById("dock");
@@ -248,6 +297,40 @@
   dock.querySelectorAll(".dock-bar a").forEach(function (a) {
     a.addEventListener("click", function () { setDock(false); });
   });
+  /* iOS-style sliding glass pill in the dock (moves to active item) */
+  var dockBar = document.getElementById("dockBar");
+  var dockPill = document.getElementById("dockPill");
+  var dockItems = dockBar ? Array.prototype.slice.call(dockBar.querySelectorAll("a,button")) : [];
+  function movePill(el) {
+    if (!dockPill || !el) return;
+    dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
+    dockPill.style.width = el.offsetWidth + "px";
+    dockPill.style.transform = "translateX(" + el.offsetLeft + "px)";
+    dockPill.classList.add("on");
+  }
+  function pillForHash() {
+    var h = location.hash || "#top";
+    var el = dockItems.filter(function (i) { return i.getAttribute("href") === h; })[0] || dockItems[0];
+    movePill(el);
+  }
+  dockItems.forEach(function (i) { i.addEventListener("click", function () { movePill(i); }); });
+  addEventListener("resize", pillForHash);
+  addEventListener("hashchange", pillForHash);
+  if ("IntersectionObserver" in window) {
+    var spy = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) {
+          var el = dockItems.filter(function (i) { return i.getAttribute("href") === "#" + e.target.id; })[0];
+          if (el && !dock.classList.contains("open")) movePill(el);
+        }
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    ["top", "collection", "about", "ecosystem"].forEach(function (id) {
+      var s = document.getElementById(id); if (s) spy.observe(s);
+    });
+  }
+  requestAnimationFrame(pillForHash);
+  setTimeout(pillForHash, 350);
 
   /* ---------- share / QR ---------- */
   function siteURL() { return location.href.split("#")[0].split("?")[0]; }
@@ -508,8 +591,8 @@
         var tx = m.x - (m.vx / mag) * m.len, ty = m.y - (m.vy / mag) * m.len;
         var grad = mctx.createLinearGradient(m.x, m.y, tx, ty);
         grad.addColorStop(0, "rgba(255,255,255," + (0.95 * fade) + ")");
-        grad.addColorStop(0.25, "rgba(214,246,130," + (0.45 * fade) + ")");
-        grad.addColorStop(1, "rgba(155,179,209,0)");
+        grad.addColorStop(0.25, "rgba(215,220,230," + (0.45 * fade) + ")");
+        grad.addColorStop(1, "rgba(190,196,206,0)");
         mctx.strokeStyle = grad; mctx.lineWidth = 2; mctx.lineCap = "round";
         mctx.beginPath(); mctx.moveTo(m.x, m.y); mctx.lineTo(tx, ty); mctx.stroke();
         mctx.globalAlpha = fade; mctx.fillStyle = "#fff";

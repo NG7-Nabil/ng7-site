@@ -2,6 +2,7 @@
 
 نسخة جديدة كليًا من موقع NG7: كل شيء Liquid Glass مثل iOS، بطاقات تطفو فوق النجوم،
 قائمة سفلية تنفتح بالتكبير بسلاسة، ثلاث لغات (عربي / Français / English)،
+- انتقالات اللغة سلسة: تبديل عربي/Français/English يتحرك بتدرّج ناعم مع انزلاق مؤشر اللغة، في الموقع والـ Admin.
 ويتنزّل كتطبيق موقع (PWA) على كل الأجهزة. ومعه موقع Admin لتعديل كل شيء.
 
 ## كيف تفتحه
@@ -158,3 +159,6 @@ to edit everything.
 `app.js` / `admin.js` · `data.js` default config · `qr.js` QR encoder ·
 `manifest.webmanifest` + `sw.js` PWA · `assets/` fonts, wordmark, icons.
 No build step, no libraries.
+
+## v3 (2026-12-22)
+Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/intro, app-like fixed viewport (no pinch-zoom layout breakage), mobile-first display, iOS-style sliding glass pill dock. Lock (PIN/biometric) is Admin-only; main site is open to guests.

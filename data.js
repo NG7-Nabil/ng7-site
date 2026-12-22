@@ -62,7 +62,7 @@ window.NG7_DEFAULTS = {
       },
       tech: ["Web", "Design systems"],
       url: "https://ng7-studio.nabilgrissi35.chatgpt.site",
-      accent: "#9bb3d1",
+      accent: "#d7dbe2",
       featured: true,
       hidden: false,
       note: {
@@ -94,7 +94,7 @@ window.NG7_DEFAULTS = {
       },
       tech: ["Web", "C++ roots"],
       url: "https://ng7-mind.nabilgrissi35.chatgpt.site/",
-      accent: "#b5a4ce",
+      accent: "#b9bec8",
       featured: false,
       hidden: false,
       note: { en: "", fr: "", ar: "" }
@@ -122,7 +122,7 @@ window.NG7_DEFAULTS = {
       },
       tech: ["PWA", "Offline-first"],
       url: "https://ng7-nabil.github.io/ng7-fitness/",
-      accent: "#d6f682",
+      accent: "#e3e6ec",
       featured: false,
       hidden: false,
       note: { en: "", fr: "", ar: "" }
@@ -150,7 +150,7 @@ window.NG7_DEFAULTS = {
       },
       tech: ["HyperOS", "Theme design"],
       url: "",
-      accent: "#c7d2e0",
+      accent: "#eef0f4",
       featured: false,
       hidden: false,
       note: {

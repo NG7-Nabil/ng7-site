@@ -157,6 +157,43 @@
 
   var lang = localStorage.getItem("ng7-lang");
   if (!A[lang]) { var nav = (navigator.language || "en").slice(0, 2); lang = A[nav] ? nav : "en"; }
+
+  /* ---------- smooth language transitions ---------- */
+  var langAnimTimer = null;
+  function moveLangThumbs() {
+    document.querySelectorAll(".lang-pill").forEach(function (pill) {
+      var thumb = pill.querySelector(".lang-thumb");
+      if (!thumb) {
+        thumb = document.createElement("span");
+        thumb.className = "lang-thumb"; thumb.setAttribute("aria-hidden", "true");
+        pill.insertBefore(thumb, pill.firstChild);
+        pill.classList.add("has-lang-thumb");
+      }
+      var active = pill.querySelector('button[aria-pressed="true"]');
+      if (!active) return;
+      thumb.style.width = active.offsetWidth + "px";
+      thumb.style.transform = "translateX(" + active.offsetLeft + "px)";
+    });
+  }
+  function animateLangSwitch() {
+    var reduced = (cfg.appearance && cfg.appearance.reduceMotion) ||
+      (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    document.documentElement.classList.toggle("reduce-motion", !!reduced);
+    var targets = document.querySelectorAll(
+      ".admin-brand, .admin-actions > *:not(.lang-pill), .admin-note," +
+      " #editor .panel, .admin-preview .panel, .lock-card > *:not(.lock-lang)");
+    targets.forEach(function (el, i) {
+      el.classList.remove("lang-in");
+      el.style.setProperty("--lang-i", Math.min(i, 10));
+    });
+    void document.body.offsetWidth;
+    targets.forEach(function (el) { el.classList.add("lang-in"); });
+    clearTimeout(langAnimTimer);
+    langAnimTimer = setTimeout(function () {
+      targets.forEach(function (el) { el.classList.remove("lang-in"); });
+    }, reduced ? 260 : 950);
+  }
+
   function a(k) { return A[lang][k] || A.en[k] || k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
@@ -215,7 +252,7 @@
             return '<option' + (p.status === s ? " selected" : "") + '>' + s + '</option>';
           }).join("") + '</select></div>' +
         '<div class="field"><label>' + esc(a("url")) + '</label><input type="url" dir="ltr" data-bind="' + base + '.url" value="' + esc(p.url) + '"></div>' +
-        '<div class="field"><label>' + esc(a("accent")) + '</label><input type="color" data-bind="' + base + '.accent" value="' + esc(p.accent || "#d6f682") + '"></div>' +
+        '<div class="field"><label>' + esc(a("accent")) + '</label><input type="color" data-bind="' + base + '.accent" value="' + esc(/^#[0-9a-f]{6}$/i.test(p.accent||"") && parseInt(p.accent.slice(1),16) ? p.accent : "#e3e6ec") + '"></div>' +
       '</div>' +
       langFields(base + ".category", "category", false) +
       langFields(base + ".short", "short", true) +
@@ -282,6 +319,7 @@
 
     document.getElementById("editor").innerHTML = html;
     bind();
+    moveLangThumbs();
   }
 
   var previewTimer = null;
@@ -370,7 +408,7 @@
         id: "project-" + Date.now(), name: "NG7 // NEW", status: "Coming soon",
         category: { en: "", fr: "", ar: "" }, short: { en: "", fr: "", ar: "" },
         full: { en: "", fr: "", ar: "" }, features: { en: [], fr: [], ar: [] },
-        tech: [], url: "", accent: "#d6f682", featured: false, hidden: false, ready: false,
+        tech: [], url: "", accent: "#e3e6ec", featured: false, hidden: false, ready: false,
         note: { en: "", fr: "", ar: "" }
       });
       render(); schedulePreview();
@@ -397,11 +435,17 @@
   document.getElementById("refreshPreview").addEventListener("click", function () { save(false); });
   document.querySelectorAll("[data-lang]").forEach(function (b) {
     b.addEventListener("click", function () {
-      lang = b.getAttribute("data-lang");
+      var next = b.getAttribute("data-lang");
+      if (next === lang) return;
+      var y = window.scrollY;
+      lang = next;
       localStorage.setItem("ng7-lang", lang);
-      render(); drawQR();
+      render(); drawQR(); animateLangSwitch();
+      window.scrollTo(0, y);
+      requestAnimationFrame(moveLangThumbs);
     });
   });
+  addEventListener("resize", moveLangThumbs);
 
   document.getElementById("exportBtn").addEventListener("click", function () {
     var blob = new Blob([JSON.stringify(cfg, null, 2)], { type: "application/json" });
@@ -600,6 +644,7 @@
     lockError.textContent = lockRemaining() > 0
       ? a("lockedOut").replace("{s}", lockRemaining()) : "";
     refreshBioUI();
+    moveLangThumbs();
     setTimeout(function () {
       document.getElementById(isChange ? "pinCurrent" : "pinInput").focus();
     }, 60);
@@ -664,9 +709,12 @@
   document.getElementById("changePinBtn").addEventListener("click", function () { showLock("change"); });
   document.querySelectorAll("[data-lock-lang]").forEach(function (b) {
     b.addEventListener("click", function () {
-      lang = b.getAttribute("data-lock-lang");
+      var next = b.getAttribute("data-lock-lang");
+      if (next === lang) return;
+      lang = next;
       localStorage.setItem("ng7-lang", lang);
-      showLock(lockMode);
+      showLock(lockMode); animateLangSwitch();
+      requestAnimationFrame(moveLangThumbs);
     });
   });
 

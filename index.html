@@ -2,11 +2,11 @@
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>NG7 — BUILD. CREATE. EXPLORE.</title>
 <meta name="description" content="Apps, games and tools. A world of ideas, connected by NG7.">
-<meta name="theme-color" content="#101113">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0c0d0f">
+<link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta property="og:title" content="NG7">
@@ -40,8 +40,7 @@
     <div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div>
     <p class="hero-kicker" data-text="heroKicker">Independent by design.</p>
     <button class="logo-btn" id="logoBtn" type="button" aria-label="NG7">
-      <img src="assets/ng7-wordmark-640.webp" srcset="assets/ng7-wordmark-640.webp 640w, assets/ng7-wordmark-1280.webp 1280w"
-           sizes="(max-width:640px) 72vw, 560px" alt="NG7" width="640" height="256">
+      <img src="assets/ng7-logo.png" alt="NG7" width="512" height="512">
     </button>
     <h1 class="hero-slogan" data-text="heroSlogan" dir="auto">BUILD. CREATE. EXPLORE.</h1>
     <p class="hero-sub" data-text="heroSub">Apps, games and tools. A world of ideas, connected by NG7.</p>
@@ -144,7 +143,7 @@
         </button>
       </div>
     </div>
-    <div class="dock-bar">
+    <div class="dock-bar" id="dockBar"><span class="dock-pill" id="dockPill" aria-hidden="true"></span>
       <a href="#top"><span class="ic" aria-hidden="true">⌂</span><span data-ui="home">Home</span></a>
       <a href="#collection"><span class="ic" aria-hidden="true">▦</span><span data-ui="navCollection">Collection</span></a>
       <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="dockPanel">
@@ -171,7 +170,7 @@
   <canvas id="warpCanvas"></canvas>
   <div class="intro-center">
     <div class="intro-ring"><i></i></div>
-    <div class="intro-mark"><img src="assets/ng7-wordmark-640.webp" alt="" width="640" height="256"></div>
+    <div class="intro-mark"><img src="assets/ng7-logo.png" alt="" width="512" height="512"></div>
     <div class="intro-slogan" id="introSlogan" dir="auto"></div>
   </div>
 </div>
@@ -181,7 +180,7 @@
   <div class="ss-clock glass">
     <div class="ss-time" id="ssTime">--:--</div>
     <div class="ss-date" id="ssDate"></div>
-    <img class="ss-mark" src="assets/ng7-wordmark-640.webp" alt="" width="640" height="256">
+    <img class="ss-mark" src="assets/ng7-logo.png" alt="" width="512" height="512">
   </div>
 </div>
 
