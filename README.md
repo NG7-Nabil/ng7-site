@@ -329,3 +329,8 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - The water-drop sound is now Nabil's own uploaded file (`water-droplet-drip_IQ095jI_1_p60c.mp3`) replacing the previous CC0 sample, stored under the same name `assets/water-drop.mp3` with only leading/trailing silence trimmed (0.34s), character unchanged. Playback-rate variants, synth fallback and off-by-default kept. SW ng7-v30.
 - تأثيرات اللوغو الكبير صارت عشوائية وما تتكرر نفس الحركة مرتين ورا بعض (آخر حركة محفوظة)، والراحة 7 ثواني باقية. اللوغو الصغير فوق زجاجي مائي: ضغطته تنضغط مثل قطرة بس، بدون أي تأثير. الضغط في أي مكان يطلّع نجمة فضية أنيقة واحدة بتوهج ناعم واختفاء بطيء، بدون ما تعيق التمرير أو الأزرار.
 - Big-logo effects are now random and never repeat consecutively (last effect persisted); 7s rest kept. The small topbar logo is water glass: its tap only squashes like a droplet, no effect. Tapping anywhere shows one refined silver star with soft glow and slow fade, never blocking scroll or buttons.
+
+## v28 — فخامة وفحص شامل
+- إيقاع مسافات أوسع، خطوط شعرية فاصلة، تتبّع حروف للعناوين الصغيرة، تباين أوضح للنصوص الخافتة، تحديد نص فضي وشريط تمرير رفيع.
+- إصلاح ترقيم قسم Ecosystem إلى 03، وروابط canonical/OG مطلقة.
+- حذف keyframes ميتة، فحص شامل للملفات والدوال (لا ملفات بلا فائدة)، regression 54/54. SW ng7-v31.

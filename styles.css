@@ -180,7 +180,6 @@ body.intro-playing .hero-hint{animation-delay:calc(1.7s*var(--intro-scale))}
 @keyframes introRise{from{opacity:0;transform:translateY(calc(34px*var(--intro-intensity)))}to{opacity:1;transform:none}}
 @keyframes introDrop{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:none}}
 @keyframes introCard{from{opacity:0;transform:translateY(calc(64px*var(--intro-intensity))) scale(.95)}to{opacity:1;transform:none}}
-@keyframes dockZoom{from{opacity:0;transform:translateY(36px) scale(.82)}to{opacity:1;transform:none}}
 body.intro-fade main,body.intro-fade header.topbar,body.intro-fade .dock-wrap{animation:introFadeIn .45s ease both}
 @keyframes introFadeIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){
@@ -523,3 +522,28 @@ body.fx-classic .orbit i{border-color:rgba(240,240,233,.22)}
 @keyframes tapStar{0%{opacity:0;transform:scale(.35) rotate(0deg)}22%{opacity:1}100%{opacity:0;transform:scale(1.15) rotate(28deg)}}
 .topbar .brand-glass.droplet-press{animation:dropletPress .62s cubic-bezier(.22,1,.36,1)}
 @keyframes dropletPress{0%{transform:scale(1,1);border-radius:999px}32%{transform:scale(1.07,.88);border-radius:58% 58% 46% 46%/72% 72% 40% 40%}100%{transform:scale(1,1);border-radius:999px}}
+/*v28 luxury refinement: restraint, rhythm, hairlines*/
+::selection{background:rgba(232,234,239,.85);color:#000}
+html{scrollbar-width:thin;scrollbar-color:rgba(232,234,239,.28) transparent}
+.hero-kicker{letter-spacing:.42em;font-size:11px;font-weight:600}
+[dir="rtl"] .hero-kicker{letter-spacing:.06em}
+.hero-slogan{letter-spacing:.28em;font-weight:600;line-height:1.35}
+[dir="rtl"] .hero-slogan{letter-spacing:.05em}
+.hero-sub{line-height:1.75;letter-spacing:.01em}
+.hero-hint{opacity:1;font-size:12.5px;letter-spacing:.04em}
+.section{padding-block:clamp(88px,12vw,144px) clamp(32px,5vw,56px)}
+.section-head{margin-bottom:52px;padding-top:28px;border-top:1px solid rgba(232,234,239,.13)}
+html[data-theme="light"] .section-head{border-top-color:rgba(20,22,28,.14)}
+.kicker{letter-spacing:.36em;font-size:11px;font-weight:600;color:var(--muted)}
+[dir="rtl"] .kicker{letter-spacing:.05em}
+.section-head h2{letter-spacing:-.022em;line-height:1.08;margin-top:14px}
+.section-head p{line-height:1.7;letter-spacing:.01em}
+.card{gap:16px}
+.card h3{letter-spacing:-.01em;line-height:1.15}
+.card p{line-height:1.72}
+.about-body,.eco p{line-height:1.8}
+footer{letter-spacing:.03em}
+footer .brand{letter-spacing:.22em}
+.topbar nav a{letter-spacing:.06em;font-size:13px;font-weight:600}
+.lang-pill button{letter-spacing:.05em}
+@media(max-width:640px){.section{padding-block:76px 28px}.section-head{margin-bottom:40px;padding-top:22px}}
