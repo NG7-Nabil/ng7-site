@@ -989,13 +989,15 @@
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     var mouseTarget = { x: 0, y: 0 };
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
-    /* space-mode tilt (deviceorientation / drag): depth offsets only in space */
+    /* device tilt (deviceorientation / space drag): subtle luxury depth in
+       the main interface, stronger in space mode; no idle drift */
     var tiltTarget = { x: 0, y: 0 };
     var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
+    var tiltAmp = 0.85; /* main UI; eases to 1.7 in space mode */
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
-        return { x: (mouseSmooth[i].x + tiltSmooth[i].x * 1.7) * L.mouse * parAmt,
-                 y: (mouseSmooth[i].y + tiltSmooth[i].y * 1.7) * L.mouse * parAmt };
+        return { x: (mouseSmooth[i].x + tiltSmooth[i].x * tiltAmp) * L.mouse * parAmt,
+                 y: (mouseSmooth[i].y + tiltSmooth[i].y * tiltAmp) * L.mouse * parAmt };
       });
     }
     function makeStarSprite(rgb) {
@@ -1138,7 +1140,10 @@
         if (staticFrame) smoothScroll[li] = target;
         else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
       }
-      var mouseSettled = true;
+      var ampTarget = spaceMode ? 1.7 : 0.85;
+      tiltAmp += (ampTarget - tiltAmp) * (1 - Math.exp(-dt / 0.35));
+      if (Math.abs(ampTarget - tiltAmp) <= 0.002) tiltAmp = ampTarget;
+      var mouseSettled = tiltAmp === ampTarget;
       for (var mi = 0; mi < LAYERS.length; mi++) {
         if (staticFrame) { mouseSmooth[mi].x = mouseTarget.x; mouseSmooth[mi].y = mouseTarget.y; }
         else {
@@ -1302,6 +1307,7 @@
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];
           }),
           starCount: stars.length, spaceMode: spaceMode, tilt: { x: tiltTarget.x, y: tiltTarget.y },
+          tiltAmp: tiltAmp, mainTilt: true,
           starLayers: stars.reduce(function (m, s) { m[s.layer] = (m[s.layer] || 0) + 1; return m; }, {})
         };
       }
@@ -1809,23 +1815,56 @@
     blip("close");
   }, true);
   var spaceActive = false;
-  var tiltBase = null, spaceDrag = null, spaceDragged = false;
-  function onDeviceTilt(e) {
-    if (!spaceActive || e.gamma == null || e.beta == null) return;
-    if (!tiltBase) tiltBase = { gamma: e.gamma, beta: e.beta };
-    Sky.setTilt((e.gamma - tiltBase.gamma) / 28, (e.beta - tiltBase.beta) / 28);
-  }
-  function enterSpaceMode() {
-    if (spaceActive) return;
-    spaceActive = true;
-    document.body.classList.add("space-mode");
-    Sky.setSpaceMode(true);
-    tiltBase = null; Sky.setTilt(0, 0);
+  var tiltBase = null, tiltInput = { x: 0, y: 0 }, spaceDrag = null, spaceDragged = false;
+  var tiltPermissionAsked = false;
+  function requestTiltPermission() {
+    if (tiltPermissionAsked) return;
+    tiltPermissionAsked = true;
     try {
       if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission)
         DeviceOrientationEvent.requestPermission().catch(function () {   });
     } catch (e) {   }
-    addEventListener("deviceorientation", onDeviceTilt);
+  }
+  /* iOS needs a user gesture for the sensor; ask once on first touch */
+  document.addEventListener("pointerdown", requestTiltPermission, { passive: true });
+  function tiltPaused() {
+    return document.hidden || !!fxActive || ssActive ||
+           modalBack.classList.contains("open") ||
+           prefs.reduceMotion || !prefs.parallax || !prefs.stars;
+  }
+  function onDeviceTilt(e) {
+    if (e.gamma == null || e.beta == null) return;
+    if (!tiltBase || tiltPaused()) {
+      /* re-baseline while paused so resuming never jumps */
+      tiltBase = { gamma: e.gamma, beta: e.beta };
+      tiltInput.x = 0; tiltInput.y = 0;
+      Sky.setTilt(0, 0);
+      return;
+    }
+    var dg = e.gamma - tiltBase.gamma, db = e.beta - tiltBase.beta;
+    var ang = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+    if (ang === 90) { var swap1 = dg; dg = db; db = -swap1; }
+    else if (ang === -90 || ang === 270) { var swap2 = dg; dg = -db; db = swap2; }
+    else if (ang === 180) { dg = -dg; db = -db; }
+    var div = spaceActive ? 28 : 36; /* main UI gentler than space mode */
+    var rx = Math.max(-1, Math.min(1, dg / div));
+    var ry = Math.max(-1, Math.min(1, db / div));
+    if (Math.abs(rx) < 0.02) rx = 0; /* deadzone: no sensor jitter */
+    if (Math.abs(ry) < 0.02) ry = 0;
+    tiltInput.x += (rx - tiltInput.x) * 0.18; /* low-pass, inertia settle in Sky */
+    tiltInput.y += (ry - tiltInput.y) * 0.18;
+    Sky.setTilt(tiltInput.x, tiltInput.y);
+  }
+  addEventListener("deviceorientation", onDeviceTilt);
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { tiltBase = null; tiltInput.x = 0; tiltInput.y = 0; Sky.setTilt(0, 0); }
+  });
+  function enterSpaceMode() {
+    if (spaceActive) return;
+    spaceActive = true;
+    document.body.classList.add("space-mode");
+    Sky.setSpaceMode(true); /* tilt continues, amp eases up in Sky */
+    requestTiltPermission();
     blip("open");
     try {
       var el = document.documentElement;
@@ -1839,8 +1878,7 @@
     if (!spaceActive) return;
     spaceActive = false;
     document.body.classList.remove("space-mode");
-    removeEventListener("deviceorientation", onDeviceTilt);
-    tiltBase = null; spaceDrag = null; Sky.setTilt(0, 0);
+    spaceDrag = null; /* main-interface tilt keeps running, amp eases down */
     Sky.setSpaceMode(false);
     applyPrefs();
     blip("close");
