@@ -993,11 +993,11 @@
        the main interface, stronger in space mode; no idle drift */
     var tiltTarget = { x: 0, y: 0 };
     var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
-    var tiltAmp = 0.85; /* main UI; eases to 1.7 in space mode */
+    var tiltAmp = 1.7; /* same strength in main UI and space mode (Nabil) */
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
-        return { x: (mouseSmooth[i].x + tiltSmooth[i].x * tiltAmp) * L.mouse * parAmt,
-                 y: (mouseSmooth[i].y + tiltSmooth[i].y * tiltAmp) * L.mouse * parAmt };
+        return { x: mouseSmooth[i].x * L.mouse * parAmt + tiltSmooth[i].x * tiltAmp * L.mouse,
+                 y: mouseSmooth[i].y * L.mouse * parAmt + tiltSmooth[i].y * tiltAmp * L.mouse };
       });
     }
     function makeStarSprite(rgb) {
@@ -1140,10 +1140,7 @@
         if (staticFrame) smoothScroll[li] = target;
         else smoothScroll[li] += (target - smoothScroll[li]) * (1 - Math.exp(-dt / LAYERS[li].tau));
       }
-      var ampTarget = spaceMode ? 1.7 : 0.85;
-      tiltAmp += (ampTarget - tiltAmp) * (1 - Math.exp(-dt / 0.35));
-      if (Math.abs(ampTarget - tiltAmp) <= 0.002) tiltAmp = ampTarget;
-      var mouseSettled = tiltAmp === ampTarget;
+      var mouseSettled = true; /* tiltAmp constant 1.7 everywhere */
       for (var mi = 0; mi < LAYERS.length; mi++) {
         if (staticFrame) { mouseSmooth[mi].x = mouseTarget.x; mouseSmooth[mi].y = mouseTarget.y; }
         else {
@@ -1291,7 +1288,7 @@
       setTilt: function (x, y) {
         tiltTarget.x = Math.max(-1, Math.min(1, x || 0));
         tiltTarget.y = Math.max(-1, Math.min(1, y || 0));
-        if (!running && !paused && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion) start();
+        if (!running && !paused && !document.hidden && showStars && prefs.stars) start();
       },
       debugState: function () {
         return {
@@ -1828,12 +1825,14 @@
   /* iOS needs a user gesture for the sensor; ask once on first touch */
   document.addEventListener("pointerdown", requestTiltPermission, { passive: true });
   function tiltPaused() {
+    /* only real blockers; parallax/reduce-motion prefs must not kill tilt */
     return document.hidden || !!fxActive || ssActive ||
-           modalBack.classList.contains("open") ||
-           prefs.reduceMotion || !prefs.parallax || !prefs.stars;
+           modalBack.classList.contains("open") || !prefs.stars;
   }
+  var tiltSensorSeen = false;
   function onDeviceTilt(e) {
     if (e.gamma == null || e.beta == null) return;
+    tiltSensorSeen = true;
     if (!tiltBase || tiltPaused()) {
       /* re-baseline while paused so resuming never jumps */
       tiltBase = { gamma: e.gamma, beta: e.beta };
@@ -1846,13 +1845,13 @@
     if (ang === 90) { var swap1 = dg; dg = db; db = -swap1; }
     else if (ang === -90 || ang === 270) { var swap2 = dg; dg = -db; db = swap2; }
     else if (ang === 180) { dg = -dg; db = -db; }
-    var div = spaceActive ? 28 : 36; /* main UI gentler than space mode */
+    var div = 28; /* same sensitivity in main UI and space mode */
     var rx = Math.max(-1, Math.min(1, dg / div));
     var ry = Math.max(-1, Math.min(1, db / div));
-    if (Math.abs(rx) < 0.02) rx = 0; /* deadzone: no sensor jitter */
-    if (Math.abs(ry) < 0.02) ry = 0;
-    tiltInput.x += (rx - tiltInput.x) * 0.18; /* low-pass, inertia settle in Sky */
-    tiltInput.y += (ry - tiltInput.y) * 0.18;
+    if (Math.abs(rx) < 0.01) rx = 0; /* deadzone: no sensor jitter */
+    if (Math.abs(ry) < 0.01) ry = 0;
+    tiltInput.x += (rx - tiltInput.x) * 0.35; /* low-pass, inertia settle in Sky */
+    tiltInput.y += (ry - tiltInput.y) * 0.35;
     Sky.setTilt(tiltInput.x, tiltInput.y);
   }
   addEventListener("deviceorientation", onDeviceTilt);
@@ -1890,12 +1889,26 @@
   document.addEventListener("pointerdown", function (e) {
     if (spaceActive) { spaceDrag = { x: e.clientX, y: e.clientY }; spaceDragged = false; }
   }, { passive: true });
+  var mainDrag = null;
+  document.addEventListener("pointerdown", function (e) {
+    if (spaceActive || tiltSensorSeen || e.pointerType === "mouse") return;
+    if (e.target && e.target.closest && e.target.closest(".hero") &&
+        !e.target.closest("button,a")) mainDrag = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
   document.addEventListener("pointermove", function (e) {
+    if (mainDrag && !spaceActive && !tiltSensorSeen && e.buttons > 0) {
+      var mdx = e.clientX - mainDrag.x, mdy = e.clientY - mainDrag.y;
+      if (Math.abs(mdx) > Math.abs(mdy))
+        Sky.setTilt(mdx / Math.max(innerWidth, 1) * 2.4, mdy / Math.max(innerHeight, 1) * 2.4);
+    }
     if (!spaceActive || !spaceDrag || !(e.buttons > 0)) return;
     var dx = e.clientX - spaceDrag.x, dy = e.clientY - spaceDrag.y;
     if (Math.abs(dx) + Math.abs(dy) > 14) spaceDragged = true;
     if (spaceDragged) Sky.setTilt(dx / Math.max(innerWidth, 1) * 2.4, dy / Math.max(innerHeight, 1) * 2.4);
   }, { passive: true });
+  ["pointerup", "pointercancel"].forEach(function (ev) {
+    document.addEventListener(ev, function () { mainDrag = null; }, { passive: true });
+  });
   document.addEventListener("click", function (e) {
     if (spaceDragged) { spaceDragged = false; spaceDrag = null; return; }
     if (spaceActive && e.target && e.target.id !== "logoBtn" &&
