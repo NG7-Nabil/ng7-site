@@ -772,16 +772,19 @@
     var pointerX = 0, pointerY = 0, parX = 0, parY = 0, parAmt = 1, driftT = 0, staticFrame = false;
 
     /* True depth: 5 layers, far -> near. Each layer has its own scroll
-       parallax factor (near stars travel much further when you scroll),
-       its own inertia time-constant (far layers trail longer, near layers
-       catch up sooner, so the whole sky glides and settles late like a
-       real world behind the glass), size, alpha and idle drift. */
+       parallax factor — dramatically different per layer, and the two
+       near layers are >1, so their stars move FASTER than the page
+       itself when you scroll down or up (near stars outrun your finger,
+       far stars crawl). Each layer also has its own inertia
+       time-constant (far layers trail longer, near layers catch up
+       sooner, so the whole sky glides and settles late like a real
+       world behind the glass), size, alpha and idle drift. */
     var LAYERS = [
-      { factor: 0.02, tau: 0.60, r: 0.42, a: 0.30, drift: 0.6,  weight: 0.34 },
-      { factor: 0.05, tau: 0.46, r: 0.58, a: 0.45, drift: 1.1,  weight: 0.27 },
-      { factor: 0.10, tau: 0.34, r: 0.82, a: 0.62, drift: 1.9,  weight: 0.19 },
-      { factor: 0.18, tau: 0.23, r: 1.12, a: 0.82, drift: 3.0,  weight: 0.12 },
-      { factor: 0.30, tau: 0.14, r: 1.48, a: 1.00, drift: 4.6,  weight: 0.08 }
+      { factor: 0.15, tau: 0.34, r: 0.42, a: 0.30, drift: 1.6,  weight: 0.34 },
+      { factor: 0.35, tau: 0.27, r: 0.58, a: 0.45, drift: 2.8,  weight: 0.27 },
+      { factor: 0.65, tau: 0.20, r: 0.82, a: 0.62, drift: 4.8,  weight: 0.19 },
+      { factor: 1.05, tau: 0.14, r: 1.12, a: 0.82, drift: 7.6,  weight: 0.12 },
+      { factor: 1.55, tau: 0.09, r: 1.48, a: 1.00, drift: 11.5, weight: 0.08 }
     ];
     /* Realistic star sprites: a bright round core dissolving through a
        soft radial halo. Pre-rendered once per colour temperature and
@@ -804,7 +807,7 @@
       warm: makeStarSprite("242,227,194"),
       light: makeStarSprite("60,65,82")
     };
-    var DUST = { factor: 0.012, tau: 0.85 }; // nebula: farthest, slowest
+    var DUST = { factor: 0.05, tau: 0.45 }; // nebula: farthest, slowest
     var smoothScroll = LAYERS.map(function () { return window.scrollY || 0; });
     var smoothDust = window.scrollY || 0;
     var scrollVel = 0; // smoothed px/s, for subtle near-star stretch
@@ -884,7 +887,7 @@
           a: 0.016 + Math.random() * 0.022, // restraint: barely-there silver wisps
           rot: Math.random() * Math.PI,
           squash: 0.32 + Math.random() * 0.3, // elongated wisp, not a blob
-          vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.2
+          vx: (Math.random() - 0.5) * 0.9, vy: (Math.random() - 0.5) * 0.5
         });
       }
       /* one distant galaxy: a tiny, very faint elongated smudge */
@@ -892,7 +895,7 @@
         x: W * (0.15 + Math.random() * 0.7), y: H * (0.12 + Math.random() * 0.5),
         r: 26 + Math.random() * 30, a: 0.10,
         rot: Math.random() * Math.PI, squash: 0.34, galaxy: true,
-        vx: 0.02, vy: 0.008
+        vx: 0.06, vy: 0.024
       });
     }
     function spawnMeteor(shower) {
@@ -982,17 +985,24 @@
         }
         for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          var x = wrap(s.x + driftT * s.vx + parX * 34 * depth * parAmt, W + 8) - 4;
+          /* wrap() is a true modulo, so even factor>1 layers tile
+             seamlessly at any scroll position — no gaps, ever. */
+          var x = wrap(s.x + driftT * s.vx + parX * 52 * depth * parAmt, W + 8) - 4;
           var y = wrap(s.y + driftT * s.vy - smoothScroll[s.layer] * L.factor * parAmt
-                       + parY * 20 * depth * parAmt, H + 8) - 4;
+                       + parY * 30 * depth * parAmt, H + 8) - 4;
           var tw = 0.84 + 0.16 * Math.sin(now / 1000 * s.tw * Math.PI + s.phase);
           var alpha = Math.min(1, s.a * tw * bright) * (light ? 0.5 : 1);
           /* round soft point: bright core, halo dissolving into black.
-             Hero stars get a wider, fainter halo — never a shape. */
+             Hero stars get a wider, fainter halo — never a shape.
+             While scrolling fast, near stars stretch vertically with
+             their layer speed (motion streak), far stars barely. */
           var size = s.r * (s.hero ? 13 : 7.5);
+          var stretch = staticFrame ? 0
+            : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
+          var sw = size * (1 - stretch * 0.25), sh = size * (1 + stretch);
           sctx.globalAlpha = alpha;
           sctx.drawImage(light ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
-                         x - size / 2, y - size / 2, size, size);
+                         x - sw / 2, y - sh / 2, sw, sh);
         }
         sctx.globalAlpha = 1;
       }

@@ -75,6 +75,7 @@
 - **أنيميشن دخول سينمائي**: نجوم تنطلق نحوك، شعار NG7 يظهر بلمعة ضوئية وحلقة مدارية، ثم البطاقات والقائمة. اضغط في أي مكان لتسريعه بسلاسة (نفس الأنيميشن كاملًا لكن أسرع، وضغطة ثانية أسرع أكثر — مو تخطي فوري)؛ يشتغل كاملًا في كل دخول (أول مرة وكل ما أغلقت التطبيق ورجعت)، ويتحول لتلاشٍ بسيط مع «تقليل الحركة»، وينطفئ/يُضبط من الإعدادات والـ Admin.
 - **نجوم بأبعاد حقيقية**: خمس طبقات عمق (بعيدة صغيرة بطيئة ← قريبة كبيرة سريعة) + سديم أبعد، كل طبقة تتحرك بسرعة مختلفة عند النزول وتتوقف متأخرة بسلاسة (قصور ذاتي)، كأنها عالم كامل ورا الزجاج. أيقونة التطبيق هي صورة اللوغو كاملة بدون إطار داخلي (قد يحتاج التطبيق المثبت حذفًا وإعادة تثبيت لتحديث الأيقونة على أندرويد).
 - **فضاء واقعي فخم**: نجوم دائرية ناعمة بهالة ضوئية (بدون أشكال صليبية)، توزيع طبيعي (عناقيد وفراغات، أغلبها خافت وقليلها لامع)، أسود عميق مع تدرّج، خيوط سديم فضية خافتة جدًا ومجرّة بعيدة باهتة، وشهب رفيعة بذيل متلاشٍ.
+- **نجوم أسرع من النزول**: طبقات العمق الخمس بسرعات مختلفة جدًا (0.15 ← 1.55)، والطبقتان القريبتان أسرع من سرعة نزولك وصعودك نفسها — النجوم القريبة تسبق إصبعك والبعيدة تزحف، مع انزلاق وتوقف متأخر بسلاسة، وتمدد خفيف للنجوم القريبة عند النزول السريع. حروف اللوغو شفافة الخلفية ونظيفة تمامًا (بدون غبار نجوم حولها يرسم مربعًا).
 
 ---
 
@@ -161,6 +162,7 @@ to edit everything.
 - **Cinematic entrance**: star warp, NG7 wordmark reveal with light sweep and orbital ring, then cards and dock cascade in. Tap anywhere to smoothly fast-forward it (same full sequence, just faster; a second tap is faster still — never an instant skip); plays in full on EVERY entry (first visit and every reopen), a simple fade with Reduce motion, toggle/intensity in settings and Admin.
 - **True-depth starfield**: five depth layers (far tiny/slow to near large/fast) plus a farthest nebula; each layer scrolls at a different speed and settles late with inertia, like a whole world behind the glass. The app icon is the logo picture full-bleed with no inset frame (an already-installed PWA may need uninstall + reinstall for Android to refresh its icon).
 - **Realistic luxury space**: round soft stars with dissolving halos (no cross shapes), natural distribution (clusters and voids, mostly faint, few bright), deep-black gradient vignette, barely-there silver nebula wisps, one faint distant galaxy, thin meteors with fading tails.
+- **Stars faster than your scroll**: the five depth layers move at dramatically different speeds (0.15 → 1.55) and the two near layers outrun your own scroll down/up — near stars race past your finger while far stars crawl, still gliding and settling late with inertia, with a slight vertical stretch on near stars during fast scrolls. The logo letters are clean transparent PNG with no star-dust around them outlining a square.
 
 ## Files
 `index.html` main site · `admin.html` admin · `styles.css` / `admin.css` ·
@@ -176,3 +178,4 @@ Silver-gray transparent liquid glass (no green), user NG7 logo as app icon/hero/
 - v4c: everything liquid glass + iOS spring smoothness (topbar/dock/buttons/chips/inputs/switches/pills glassy with shiny edges; spring press/slide/FLIP/language/reveal, transform/opacity only, admin too).
 
 - v7: transparent alpha logo everywhere (hero/intro/screensaver/admin lock/ecosystem frame; app icon stays the full picture) + liquid finger glass (draggable dock/language pills with velocity stretch/squash, in-pill specular, spring snap + wobble; finger-tracked glow, card tilt, tap ripples; vertical scroll untouched). SW ng7-v10.
+- v8: star speed boost — layer parallax factors 0.15/0.35/0.65/1.05/1.55 (near layers faster than scroll itself), snappier inertia taus with late-settle glide kept, faster idle drift, velocity stretch on near stars, seamless modulo wrap; logo alpha cleaned of star-dust specks outside the letters. SW ng7-v11.
