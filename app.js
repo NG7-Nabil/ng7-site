@@ -2703,12 +2703,13 @@
     tick.style.transform = "rotate(" + (ti * 6) + "deg)";
     ssFace.appendChild(tick);
   }
-  /* v65 clock star ring: stars live around the dial and flee the
-     clock hands and the pointer, then glide home smoothly */
-  var ssRing = document.getElementById("ssRing");
+  /* v92 ONE star circle around the clock: the companion stars
+     travel to it, orbit it and glide back (restored after v91
+     deleted the wrong circle). The second, fixed ring circle is
+     deleted outright. ringR is
+     just the dial radius for date/logo/inside-star physics. */
   var ssClockEl = ssEl ? ssEl.querySelector(".ss-clock") : null;
-  var ringCtx = ssRing && ssRing.getContext ? ssRing.getContext("2d") : null;
-  var ringStars = [], ringSize = 0, ringR = 0, ringLast = 0;
+  var ringR = 0, ringLast = 0;
   var handAng = { h: 0, m: 0, s: 0 };
   var ssPointer = { x: -9999, y: -9999, down: false, moved: false, dx: 0, dy: 0 };
   /* v84 fixed date, rubber letters + liquid-glass logo glow.
@@ -2748,38 +2749,10 @@
     });
     cacheDateLetters();
   }
-  (function buildRing() {
-    var seed = 41;
-    var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    var count = Math.min(innerWidth, innerHeight) < 500 ? 150 : 230;
-    for (var i = 0; i < count; i++) {
-      ringStars.push({
-        /* v88 phone screenshot: hug the frame much closer, in one
-           even band (v85 1.058–1.082R still read as far on phone) */
-        a: ((i + 0.18 + rnd() * 0.64) / count) * Math.PI * 2,
-        rf: 1.018 + rnd() * 0.014,         /* home radius / dial R */
-        x: 0, y: 0, vx: 0, vy: 0, init: false,
-        sz: rnd() < 0.10 ? 2.4 : rnd() < 0.38 ? 1.6 : 1,
-        al: 0.35 + rnd() * 0.65,
-        drift: 0.06,                      /* v84 one shared rotation: the ring keeps its shape, like before */
-        tw: rnd() * Math.PI * 2            /* twinkle phase */
-      });
-    }
-  })();
   function ringResize() {
-    if (!ssRing || !ssClockEl) return;
-    var w = ssClockEl.clientWidth || 320;
-    var dpr = Math.min(window.devicePixelRatio || 1, w < 500 ? 1.15 : 1.5);
-    var prevRingR = ringR;
-    ringSize = w * 1.44; ringR = w / 2;
-    if (prevRingR && prevRingR !== ringR) ringStars.forEach(function (st) {
-      st.x *= ringR / prevRingR; st.y *= ringR / prevRingR;
-      st.vx *= ringR / prevRingR; st.vy *= ringR / prevRingR; }); /* v76 scale, no teleport */
+    if (!ssClockEl) return;
+    ringR = (ssClockEl.clientWidth || 320) / 2;
     cacheDateLetters(); /* v84 letter homes follow the dial size, never drift */
-    var rw = Math.round(ringSize * dpr);
-    if (ssRing.width !== rw) ssRing.width = rw; /* v85 no canvas reset */
-    if (ssRing.height !== rw) ssRing.height = rw;
-    if (ringCtx) ringCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   /* v85 segment distance into a reused record: the old version
      allocated ~750 objects per clock frame (stars x hands + letters) */
@@ -2796,14 +2769,14 @@
     { len: 0.80, tip: 0.48, rad: 0.32, pow: 2000, sweep: 220, squash: 0.68 }
   ];
   function drawRing(nowMs) {
-    if (!ringR) return; var drawStars = !!ringCtx && prefs.clockStars !== false; /* v79 date moves even if clock stars off */
+    if (!ringR) return; var drawStars = prefs.clockStars !== false; /* v79 date moves even if clock stars off; v92 inside-dial stars only, companion circle lives in the orb */
     var dt = Math.min(0.05, ringLast ? (nowMs - ringLast) / 1000 : 0.016);
     ringLast = nowMs;
-    var c = ringSize / 2, calm = !!prefs.reduceMotion;
+    var calm = !!prefs.reduceMotion;
     /* hand tips: hour .48R, minute .72R, second .84R (hand heights) */
-    /* v68 hands reach past the dial into the ring: second hand
-       visibly sweeps stars aside, with a tangential push ahead.
-       v85 hand records preallocated, fields updated in place. */
+    /* v85 hand records preallocated, fields updated in place.
+       v92 hands drive inside-dial stars, date letters and the
+       reflection behind the glass logo frame. */
     var hands = clockHands, handAngles = [handAng.s, handAng.m, handAng.h];
     for (var hi = 0; hi < 3; hi++) {
       var hh = hands[hi], ha = handAngles[hi];
@@ -2812,79 +2785,6 @@
       hh.radPx = ringR * hh.rad;
       hh.ux = Math.cos(ha); hh.uy = Math.sin(ha);
       hh.rx = Math.sin(ha); hh.ry = -Math.cos(ha);
-    }
-    if (drawStars) ringCtx.clearRect(0, 0, ringSize, ringSize);
-    for (var i = 0; drawStars && i < ringStars.length; i++) {
-      var st = ringStars[i];
-      if (!calm) st.a += st.drift * dt;
-      var hx = Math.cos(st.a) * ringR * st.rf, hy = Math.sin(st.a) * ringR * st.rf;
-      if (!st.init) { st.x = hx; st.y = hy; st.vx = st.vy = 0; st.init = true; }
-      if (!calm) {
-        /* spring home + damping = smooth return, no rebound snap */
-        st.vx += (hx - st.x) * 22 * dt; st.vy += (hy - st.y) * 22 * dt; /* v68 tuned spring */
-        for (var j = 0; j < hands.length; j++) {
-          var sd = segDist(st.x, st.y, hands[j].tx, hands[j].ty);
-          if (sd.d < hands[j].radPx && sd.d > 0.01) {
-            var f = (1 - sd.d / hands[j].radPx); f = f * f * hands[j].pow * dt / sd.d;
-            st.vx += sd.dx * f; st.vy += sd.dy * f;
-            var sf = (1 - sd.d / hands[j].radPx) * hands[j].sweep * dt;
-            st.vx += hands[j].ux * sf; st.vy += hands[j].uy * sf;
-          }
-        }
-        /* pointer / touch flee */
-        var pdx = st.x - ssPointer.x, pdy = st.y - ssPointer.y;
-        var pd = Math.sqrt(pdx * pdx + pdy * pdy), prad = Math.max(70, ringR * 0.42);
-        if (pd < prad) {
-          if (pd <= 0.01) { var pl = Math.sqrt(st.x * st.x + st.y * st.y) || 1; pdx = st.x / pl; pdy = st.y / pl; pd = 1; }
-          var pf = (1 - pd / prad); pf = pf * pf * 4200 * dt / pd;
-          st.vx += pdx * pf; st.vy += pdy * pf;
-        }
-        var damp = Math.pow(0.02, dt); /* v68 tuned damping, smooth no snap */
-        st.vx *= damp; st.vy *= damp;
-        var spd = Math.sqrt(st.vx * st.vx + st.vy * st.vy);
-        if (spd > 220) { st.vx *= 220 / spd; st.vy *= 220 / spd; }
-        st.x += st.vx * dt; st.y += st.vy * dt;
-        var ox = st.x - hx, oy = st.y - hy, od = Math.sqrt(ox * ox + oy * oy);
-        var maxOff = ringR * 0.18; /* v88 flee stays near the frame */
-        if (od > maxOff) { st.x = hx + ox / od * maxOff; st.y = hy + oy / od * maxOff; }
-        /* v88 hard radial band: hands/pointer sweep stars along the
-           frame, never fling them far from it (phone + PC) */
-        var dc = Math.sqrt(st.x * st.x + st.y * st.y) || 1;
-        var bandMin = ringR * 1.002, bandMax = ringR * 1.14;
-        if (dc > bandMax) { st.x *= bandMax / dc; st.y *= bandMax / dc; }
-        else if (dc < bandMin) { st.x *= bandMin / dc; st.y *= bandMin / dc; }
-      } else { st.x = hx; st.y = hy; }
-      var tw = calm ? 1 : 0.78 + 0.22 * Math.sin(nowMs / 900 + st.tw);
-      st._a = Math.min(1, st.al * tw * 1.35 + 0.12);
-    }
-    if (drawStars) {
-      /* v85 batched by alpha bucket: ~10 fills instead of 150+ arcs
-         each with its own fill (same look, far less canvas work) */
-      ringCtx.fillStyle = "#eef1f6";
-      for (var ab = 0; ab < 10; ab++) {
-        ringCtx.globalAlpha = (ab + 0.5) / 10;
-        ringCtx.beginPath();
-        var anyB = false;
-        for (var ai = 0; ai < ringStars.length; ai++) {
-          var ast = ringStars[ai];
-          if (Math.min(9, (ast._a * 10) | 0) !== ab) continue;
-          anyB = true;
-          ringCtx.moveTo(c + ast.x + ast.sz, c + ast.y);
-          ringCtx.arc(c + ast.x, c + ast.y, ast.sz, 0, 6.2832);
-        }
-        if (anyB) ringCtx.fill();
-      }
-      /* soft halos in one faint pass (was per-star low alpha) */
-      ringCtx.globalAlpha = 0.10;
-      ringCtx.beginPath();
-      for (var gi = 0; gi < ringStars.length; gi++) {
-        var gst = ringStars[gi];
-        if (gst.sz <= 2) continue;
-        ringCtx.moveTo(c + gst.x + gst.sz * 3.2, c + gst.y);
-        ringCtx.arc(c + gst.x, c + gst.y, gst.sz * 3.2, 0, 6.2832);
-      }
-      ringCtx.fill();
-      ringCtx.globalAlpha = 1;
     }
     /* v68 stars inside the dial flee the hands crossing them */
     if (ssStars && !calm && drawStars) {
@@ -3248,15 +3148,6 @@
   window.NG7 = { logoFlightFrames: logoFlightFrames, showScreensaver: showScreensaver, hideScreensaver: hideScreensaver, flyBrandToClock: flyBrandToClock, flyClockToBrand: flyClockToBrand,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },
-                 clockRingStars: function () { return ringStars.length; },
-                 clockRingRadii: function () {
-                   var mn = 9, mx = 0;
-                   ringStars.forEach(function (st) {
-                     if (st.rf < mn) mn = st.rf;
-                     if (st.rf > mx) mx = st.rf;
-                   });
-                   return [mn, mx];
-                 },
                  isSpaceModeOn: function () { return spaceActive; } };
   var toastEl = document.getElementById("toast"), toastTimer = null;
   function showToast(msg, onTap) {
@@ -3677,10 +3568,10 @@
     var brain = { e: 0, cx: -1, cy: -1, vx: 0, vy: 0,
                   shapeFrom: 0, shapeTo: 0, morph: 1, morphStart: 0,
                   nextMorph: 0, anchorX: 0.5, anchorY: 0.4, nextAnchor: 0,
-                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37,
-                  eVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
+                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37, clock: 0,
+                  eVel: 0, clockVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
                   anchorCurX: 0.5, anchorCurY: 0.4, rotPhase: 0, shapePhase: 0.4, pulsePhase: 0,
-                  morphFromPts: null, hx: -1, hy: -1, placeR: 1,
+                  clockPhase: 0, morphFromPts: null, hx: -1, hy: -1, placeR: 1,
                   rotLean: 0, moodCand: null, moodSince: 0, pendingShape: -1 }; /* v77 decoupled follow state */
     P45.shapeName = "star"; P45.mood = "core";
     /* v70 star behaviour system: 10 places x 10 behaviours = 100
@@ -3827,11 +3718,11 @@
     function frame(now) {
       if (document.hidden) { orbRunning = false; lastT = 0; return; }
       requestAnimationFrame(frame);
-      if (fxActive || spaceActive || ssActive ||
+      if (fxActive || spaceActive ||
           modalBack.classList.contains("open") || !prefs.stars || prefs.orbStars === false) {
-        /* v91 clock keeps ONE star ring (the close frame ring);
-           the second companion circle is deleted, never drawn */
-        if (!orbCleared && !ssActive) { /* v91 clock: CSS fades canvases, no clear-pop */
+        /* v90 never leave a frozen companion ring hanging over the
+           planet show / space mode / a card */
+        if (!orbCleared) {
           orbCleared = true;
           gbCtx.setTransform(1, 0, 0, 1, 0, 0);
           gbCtx.clearRect(0, 0, back.width, back.height);
@@ -3841,6 +3732,8 @@
         return;
       }
       orbCleared = false;
+      /* v69 stars stay alive for the clock: they travel to it, orbit
+         it, and glide back to the site when it closes */
       /* v63: while touch-scrolling on phone, orb renders every 2nd frame
          (scroll itself stays native 60fps; stars still glide smoothly) */
       orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
@@ -3886,7 +3779,7 @@
       /* v90 back at the hero the stars are the filled sphere again —
          a leftover companion/clock ring outline must morph home */
       if (heroHome && brain.shapeTo !== 5 && brain.morph >= 1 &&
-          !prefs.reduceMotion)
+          !prefs.reduceMotion && brain.clock < 0.05)
         startMorph(5, now);
       /* v76 critically-damped springs: reversing direction eases, never jerks */
       function springTo(cur, vel, target, omega) {
@@ -3904,6 +3797,14 @@
       if ((brain.e === 0 && brain.eVel < 0) || (brain.e === 1 && brain.eVel > 0)) brain.eVel = 0;
       var e = smooth01(brain.e);
       P45.blend = e; P45.lead = 0;
+      var clockTarget = ssActive ? 1 : 0;
+      var cRes = springTo(brain.clock, brain.clockVel, clockTarget, prefs.reduceMotion ? 3.2 : 1.7);
+      brain.clock = Math.max(0, Math.min(1, cRes[0])); brain.clockVel = cRes[1];
+      if ((brain.clock === 0 && brain.clockVel < 0) || (brain.clock === 1 && brain.clockVel > 0)) brain.clockVel = 0;
+      var clockBlend = smooth01(brain.clock);
+      P45.clockBlend = clockBlend;
+      var clockCx = W / 2, clockCy = H / 2;
+      var clockR = Math.min(W * 0.92, H * 0.86, 540) / 2;
       var logoCx = lr.left + lr.width / 2, logoCy = lr.top + lr.height / 2;
       /* BIG orb: ~92% of phone width, centred just below the logo */
       var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
@@ -4006,6 +3907,7 @@
         brain.pulsePhase += dt * 0.45 * bp.speed;
         brain.rotPhase += dt * 0.22 * bp.spin;
         brain.shapePhase += dt * 0.14 * bp.spin;
+        brain.clockPhase += dt * 0.16;
       }
       brain.placeR += (((PLACE_PROFILE[brain.mood] || {}).r || 1) - brain.placeR) *
                       (1 - Math.exp(-dt / 1.6)); /* v77 place radius eases, never snaps per section */
@@ -4047,6 +3949,22 @@
         var ei = smooth01(e * 1.35 - q.delay * 0.35);
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
+        var clockCi = 0;
+        if (clockBlend > 0.001) {
+          /* v84 orbit the clock like before: a true circular ring
+             turning as one shape — same angular speed for every star
+             (PC and phone), so the rotation never shears or flattens */
+          var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
+          clockCi = ci;
+          /* v88 companion stars join the same close frame band */
+          var lane = 1.025 + (q.o - 0.5) * 0.014 + Math.sin(q.tw * 3) * 0.003;
+          var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase);
+          var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
+          var orbitY = clockCy + Math.sin(oAng) * clockR * lane;
+          var arc = Math.sin(ci * Math.PI) * 34;
+          x += (orbitX - x) * ci;
+          yy += (orbitY - yy) * ci - arc * (0.4 + q.o * 0.6);
+        }
         /* orb particles flee the mouse (depth-scaled), then glide home */
         var tx = 0, ty = 0;
         var pcMouse = pcOrb && orbMouse.active && !orbMouse.touch; /* v81 stronger PC mouse flee only */
@@ -4069,6 +3987,21 @@
         q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * dt;
         q.ox += q.ovx * dt; q.oy += q.ovy * dt;
         x += q.ox; yy += q.oy;
+        if (clockCi > 0.001) {
+          /* v88 no second far circle on PC: while orbiting the clock,
+             companion stars stay in the same close band as ring stars;
+             the clamp eases in with clockCi, so no snap either way */
+          var cdx = x - clockCx, cdy = yy - clockCy;
+          var cdc = Math.sqrt(cdx * cdx + cdy * cdy) || 1;
+          var cMax = clockR * 1.15, cMin = clockR * 1.002;
+          if (cdc > cMax) {
+            x += (clockCx + cdx * cMax / cdc - x) * clockCi;
+            yy += (clockCy + cdy * cMax / cdc - yy) * clockCi;
+          } else if (cdc < cMin && clockCi > 0.5) {
+            x += (clockCx + cdx * cMin / cdc - x) * clockCi;
+            yy += (clockCy + cdy * cMin / cdc - yy) * clockCi;
+          }
+        }
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
