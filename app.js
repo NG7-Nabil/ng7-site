@@ -749,7 +749,6 @@
           pill.style.width = item.offsetWidth + "px";
           pill.style.left = "0";
           pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
-          pill.classList.remove("liquid-wobble");
         }
         if (setActive) setActive(idx);
         if (onSnap) onSnap(item, idx);
@@ -994,6 +993,11 @@
     ];
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     var mouseTarget = { x: 0, y: 0 };
+    /* PC mouse scatter: stars near the cursor fly away elegantly, then
+       glide home — fine-pointer only, no dots following the cursor, no rebound */
+    var mousePos = { x: -9999, y: -9999, active: false, speed: 0, lastT: 0 };
+    var scatterSettled = true, scatterDisplaced = 0, scatterMax = 0;
+    var SCATTER_R = 150;
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     /* device tilt (deviceorientation / space drag): same luxury depth in
        the main interface and space mode; no idle drift */
@@ -1084,8 +1088,7 @@
           a: L.a * (0.28 + mag * 0.72),
           phase: Math.random() * Math.PI * 2,
           tw: 0,
-          vx: 0,
-          vy: 0,
+          ox: 0, oy: 0,
           temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
           hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03)
         });
@@ -1125,6 +1128,7 @@
       });
     }
     var meteorTimer = 0;
+    function wrapPos(v, m) { return ((v % m) + m) % m; }
     function frame(now) {
       if (!running || paused) return;
       raf = requestAnimationFrame(frame);
@@ -1165,13 +1169,52 @@
         if (tiltSmooth[mi].x !== tiltTarget.x || tiltSmooth[mi].y !== tiltTarget.y) mouseSettled = false;
       }
       var mOff = mouseOffsets();
+      /* scatter update: target displacement away from cursor, eased
+         (fast out, slow home, critically damped — never overshoots) */
+      scatterSettled = true; scatterDisplaced = 0; scatterMax = 0;
+      mousePos.speed *= Math.exp(-dt * 3.5);
+      var scatterOn = finePointer.matches && !prefs.reduceMotion && showStars;
+      if (scatterOn || stars.some(function (st) { return st.ox || st.oy; })) {
+        for (var si = 0; si < stars.length; si++) {
+          var st2 = stars[si];
+          var bx = wrapPos(st2.x + mOff[st2.layer].x, W + 8) - 4;
+          var by = wrapPos(st2.y - smoothScroll[st2.layer] * LAYERS[st2.layer].factor * parAmt + mOff[st2.layer].y, H + 8) - 4;
+          var tx = 0, ty = 0;
+          if (scatterOn && mousePos.active) {
+            var ddx = bx - mousePos.x, ddy = by - mousePos.y;
+            var R = SCATTER_R * (0.62 + st2.layer * 0.14);
+            var d2 = ddx * ddx + ddy * ddy;
+            if (d2 < R * R) {
+              var d = Math.sqrt(d2) || 0.001;
+              var fall = 1 - d / R; fall *= fall;
+              var push = fall * (16 + st2.layer * 13) * (1 + Math.min(mousePos.speed / 1100, 0.85));
+              var ux = ddx / d, uy = ddy / d;
+              /* slight tangential swirl, deterministic per star */
+              var swirl = Math.sin(st2.phase) * 0.35;
+              tx = (ux - uy * swirl) * push;
+              ty = (uy + ux * swirl) * push;
+            }
+          }
+          var rate = (tx || ty) ? 11 : 3.2;
+          var kk = staticFrame ? 1 : 1 - Math.exp(-dt * rate);
+          st2.ox += (tx - st2.ox) * kk;
+          st2.oy += (ty - st2.oy) * kk;
+          if (Math.abs(tx - st2.ox) < 0.05) st2.ox = tx;
+          if (Math.abs(ty - st2.oy) < 0.05) st2.oy = ty;
+          if (st2.ox !== tx || st2.oy !== ty) scatterSettled = false;
+          var mag2 = Math.hypot(st2.ox, st2.oy);
+          if (mag2 > 0.5) scatterDisplaced++;
+          if (mag2 > scatterMax) scatterMax = mag2;
+        }
+      }
+      var scatterActive = scatterDisplaced > 0 || !scatterSettled;
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
       function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
-        if (Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
+        if (!scatterActive && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
             var dx = mOff[li2].x - 40, dy = mOff[li2].y - 40;
@@ -1180,9 +1223,9 @@
           }
         } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4;
-          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4;
-          var alpha = Math.min(1, s.a * bright) * (light ? 0.5 : 1);
+          var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4 + s.ox;
+          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4 + s.oy;
+          var alpha = Math.min(1, s.a * bright * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
@@ -1217,7 +1260,7 @@
         mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
-      if (!staticFrame && meteors.length === 0 && mouseSettled &&
+      if (!staticFrame && meteors.length === 0 && mouseSettled && scatterSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -1245,11 +1288,26 @@
       if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
       mouseTarget.x = Math.max(-1, Math.min(1, (e.clientX / Math.max(W, 1)) * 2 - 1));
       mouseTarget.y = Math.max(-1, Math.min(1, (e.clientY / Math.max(H, 1)) * 2 - 1));
+      var nowMs = performance.now();
+      if (mousePos.active && mousePos.lastT) {
+        var inst = Math.hypot(e.clientX - mousePos.x, e.clientY - mousePos.y) /
+                   Math.max((nowMs - mousePos.lastT) / 1000, 0.008);
+        mousePos.speed = Math.max(mousePos.speed, Math.min(inst, 2600));
+      }
+      mousePos.lastT = nowMs;
+      mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.active = true;
       if (!running && !document.hidden) start();
     }, { passive: true });
+    function mouseGone() {
+      if (!mousePos.active) return;
+      mousePos.active = false; mousePos.x = -9999; mousePos.y = -9999; mousePos.speed = 0;
+      if (!running && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion) start();
+    }
+    document.addEventListener("mouseleave", mouseGone);
+    window.addEventListener("blur", mouseGone);
     if (finePointer.addEventListener) finePointer.addEventListener("change", function () {
       if (!finePointer.matches) {
-        mouseTarget.x = 0; mouseTarget.y = 0;
+        mouseTarget.x = 0; mouseTarget.y = 0; mouseGone();
         if (!running && showStars && prefs.stars && !prefs.reduceMotion) start();
       }
     });
@@ -1304,7 +1362,10 @@
           idleStatic: true, paused: paused,
           mouse: { fine: !!finePointer.matches,
                    target: { x: mouseTarget.x, y: mouseTarget.y },
-                   offsets: mouseOffsets() }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
+                   offsets: mouseOffsets(),
+                   scatter: { active: mousePos.active, radius: SCATTER_R,
+                              displaced: scatterDisplaced, max: Math.round(scatterMax),
+                              settled: scatterSettled } }, sleeping: sleeping, showStars: showStars, prefStars: !!prefs.stars, prefReduce: !!prefs.reduceMotion,
           samplePositions: stars.slice(0, 12).map(function (st) {
             return [Math.round(((st.x % (W + 8)) + W + 8) % (W + 8) - 4),
                     Math.round((((st.y - smoothScroll[st.layer] * LAYERS[st.layer].factor * parAmt) % (H + 8)) + H + 8) % (H + 8) - 4)];

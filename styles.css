@@ -344,7 +344,6 @@ html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
 html.reduce-motion .liquid-ripple,html.reduce-motion .liquid-glow{display:none}
 @media(prefers-reduced-motion:reduce){
 .liquid-ripple,.liquid-glow{display:none}
-.liquid-wobble{animation:none}
 }
 html,body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 img{-webkit-user-drag:none;user-drag:none}
@@ -402,13 +401,11 @@ body::after{display:none!important}
 .hero .logo-btn{transform:none;opacity:1}
 .hero .orbit{transform:none;opacity:1}
 .logo-btn{overflow:visible;box-shadow:none;background:none;border-radius:0}
-.logo-btn img,.intro-mark img,.ss-mark,.logo-frame img{height:auto;background:transparent;mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none;opacity:.96}
+.logo-btn img,.intro-mark img,.ss-mark,.logo-frame img{height:auto;background:transparent;mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none;opacity:1}
 .intro-mark img{width:min(86vw,580px)}
 .logo-frame img{width:min(230px,50vw)}
 html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,html[data-theme="light"] .ss-mark,html[data-theme="light"] .logo-frame img{filter:invert(.88) drop-shadow(0 8px 20px rgba(30,32,60,.25))}
 .logo-btn{position:relative}
-.logo-btn::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.38) 50%,transparent 62%);background-size:260% 100%;background-position:130% 0;-webkit-mask-image:url(assets/ng7-letters.webp);mask-image:url(assets/ng7-letters.webp);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
-html.reduce-motion .liquid-wobble{animation:none!important}
 .dock-bar,.lang-pill,.lang-seg{overflow:hidden}
 .card-arrow,.card:hover .card-arrow{transform:none!important}
 .card,.about,.eco,.chip,.btn,.eco-row,.lang-pill,.seg,.card-arrow,.switch,.dock-pill,.lang-thumb,.glass,.toast,.logo-frame{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -417,7 +414,6 @@ html.reduce-motion .liquid-wobble{animation:none!important}
 .card,.about,.eco{box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.10),0 10px 24px rgba(0,0,0,.45)}
 .card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.12),0 14px 30px rgba(0,0,0,.5)}
 .dock,.topbar-inner{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(0,0,0,.45)}
-.logo-btn img,.intro-mark img,.ss-mark,.logo-frame img{filter:drop-shadow(0 0 1px rgba(255,255,255,.6))}
 .lang-pill button{transition:color .2s,background-color .2s}
 .glass::before{transition:none}
 .logo-btn img{width:min(92vw,760px)}
@@ -463,7 +459,7 @@ body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .s
 #modalBody{will-change:opacity,transform}
 .topbar .brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015) 55%,rgba(0,0,0,.08));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.35);transition:transform .25s var(--ease20)}
 .topbar .brand-glass:active{transform:scale(.96)}
-.topbar .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1;filter:drop-shadow(0 0 1px rgba(255,255,255,.55))}
+.topbar .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
 .topbar .brand-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.22),transparent 65%)}
 html[data-theme="light"] .topbar .brand-glass img{filter:invert(.88)}
 body.intro-playing .intro-line{animation:lineDraw20 .7s var(--ease20) .05s both}
