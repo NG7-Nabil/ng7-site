@@ -92,9 +92,7 @@ footer .brand{color:var(--fg);font-weight:800;letter-spacing:.14em}
 .dock-bar button,.dock-bar a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 16px;border-radius:24px;font-size:11px;font-weight:700;color:var(--muted);transition:color .25s,background .25s,transform .25s}
 .dock-bar button:hover,.dock-bar a:hover{color:var(--fg);background:rgba(127,127,140,.18)}
 .dock-bar .ic{font-size:19px;line-height:1}
-.dock-panel{overflow:hidden;max-height:0;opacity:0;transform:translateY(14px) scale(.96);transform-origin:50% 100%}
-.dock.open{transform:scale(1.015)}
-.dock.open .dock-panel{max-height:min(62svh,560px);opacity:1;transform:none;overflow-y:auto}
+/* v94 dead pre-v68 dock-panel rules removed (v77 panel below wins) */
 .dock-panel-inner{padding:8px 22px 20px;width:100%;min-width:0}
 .dock-panel h4{margin:14px 0 10px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
 [dir="rtl"] .dock-panel h4{letter-spacing:.03em}
@@ -454,7 +452,7 @@ body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .s
 .modal::after{transition:none}
 :root{--ease20:cubic-bezier(.32,.72,0,1)}
 .card.detail-source{transition:none}
-#modalBody{will-change:opacity,transform}
+#modalBody{} /* v94 no permanent will-change layer while closed */
 .brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05);transition:transform .25s var(--ease20)}
 .brand-glass:active{transform:scale(.96)}
 .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
@@ -542,9 +540,8 @@ footer .brand{letter-spacing:.22em}
 .ss-mark-frame::before{content:"";position:absolute;inset:7.5%;border-radius:50%;pointer-events:none;border:1px solid rgba(255,255,255,.16)} /* v93 emblem inner ring */
 .ss-mark-orbit{position:absolute;inset:-4% -13%;border-radius:50%;pointer-events:none;border:1px solid rgba(255,255,255,.20);transform:rotate(-18deg)} /* v93 emblem orbit arc */
 .ss-mark-orbit::after{content:"";position:absolute;right:6%;top:12%;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.8)}
-.ss-mark-star{position:absolute;left:50%;bottom:12%;transform:translateX(-50%);font-style:normal;font-size:clamp(9px,2.6vw,15px);line-height:1;color:rgba(255,255,255,.85);pointer-events:none}
 .ss-mark-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at 50% 0%,rgba(255,255,255,.10),transparent 65%);opacity:calc(.08 + var(--mark-glow,0)*.30)} /* v92 reflection sweep as a hand passes behind the glass */
-.ss-mark{position:relative;z-index:1;width:80%;height:auto;display:block;opacity:1;pointer-events:none;margin-bottom:9%;filter:contrast(1.07) brightness(calc(1.04 + var(--mark-glow,0)*.06))} /* v93 emblem letters big and clear (~2.2x the old 58px word) */
+.ss-mark{position:relative;z-index:1;width:80%;height:auto;display:block;opacity:1;pointer-events:none;filter:contrast(1.07) brightness(calc(1.04 + var(--mark-glow,0)*.06))} /* v93 emblem letters big and clear; v95 no star in the logo, letters centred */
 .ss-tick{position:absolute;left:50%;top:50%;width:1px;height:50%;transform-origin:50% 0;pointer-events:none}
 .ss-tick::before{content:"";position:absolute;left:-.5px;bottom:3%;width:1px;height:9px;background:rgba(255,255,255,.34);border-radius:2px}
 .ss-tick-hour::before{left:-1px;width:2px;height:18px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));box-shadow:0 0 8px rgba(255,255,255,.45)}
@@ -799,7 +796,7 @@ html{scroll-behavior:smooth}
    v77 opens gradually: panel rises and settles over .62s while its rows
    fade/slide in one after another; closing is one smooth reverse. */
 .dock{position:relative}
-.dock-panel{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(62svh,560px);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(22px) scale(.94);transform-origin:50% 100%;transition:transform .46s cubic-bezier(.32,.72,0,1),opacity .34s ease,visibility 0s linear .46s;border-radius:28px;background:linear-gradient(165deg,rgba(24,26,34,.92),rgba(8,9,13,.94));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(0,0,0,.55);will-change:transform,opacity;scrollbar-width:none}
+.dock-panel{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(62svh,560px);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(22px) scale(.94);transform-origin:50% 100%;transition:transform .46s cubic-bezier(.32,.72,0,1),opacity .34s ease,visibility 0s linear .46s;border-radius:28px;background:linear-gradient(165deg,rgba(24,26,34,.92),rgba(8,9,13,.94));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(0,0,0,.55);scrollbar-width:none} /* v94 hidden dock panel keeps no permanent layer */
 .dock-panel::-webkit-scrollbar{display:none}
 .dock.open{transform:none}
 .dock.open .dock-panel{max-height:min(62svh,560px);opacity:1;visibility:visible;transform:none;transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .45s ease}

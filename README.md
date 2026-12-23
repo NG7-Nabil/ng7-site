@@ -1,4 +1,4 @@
-# NG7 — v93
+# NG7 — v95
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -10,8 +10,25 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
 
+v95: no star in the clock logo (the ✦ under the NG7 letters
+is deleted from HTML+CSS, letters recentred in the AMOLED
+medallion). Orbit arc, hands-behind reflection and companion
+stars around the clock unchanged. SW ng7-v98.
+
+v94: full fix/test/smooth/light pass, slowness discovered by real
+trials (boot x10, 71-click sweep, clock/space/show/card cycles,
+poison configs). Space mode: black-hole disk one pass instead of
+32 bucket scans recomputing cos/sin per point (30k-70k trig/frame),
+galaxy + planet-surface points pre-bucketed (24/12 scans -> 1);
+numeric equivalence: identical buckets/order/coords. Orb shapes
+lazy (13xN points + NG7 raster off boot; boot median 76->53ms in
+jsdom), per-particle lane/swirl precomputed, morph/blend fast
+paths. Language render writes only changed text; clock damping
+once per frame; dead dock-panel CSS + permanent will-change layers
+removed. SW ng7-v97.
+
 v93: clock logo is now a big clear emblem, not a small word:
-AMOLED medallion (34% of the dial, double ring, orbit arc, star)
+AMOLED medallion (34% of the dial, double ring, orbit arc)
 with NG7 letters ~2.2x bigger at full opacity; hands still pass
 behind it and reflect. Logo flight grows smoothly pill -> emblem
 and shrinks back, exact landing, no jump. Companion stars circle
@@ -33,11 +50,4 @@ hidden during the show); clock overlay opaque (hero never shows
 through the face); small-logo watchdog (brand always returns after
 the clock); hero stars morph back to the filled sphere. SW ng7-v93.
 
-v89: date watery-light only on true hand touch, never crooked
-(shear ~0.86deg); stars-off crash fixed; quantised hand writes.
-v88: clock ring hugs the frame (1.018-1.032R), useless orbit removed.
-v87: PC mouse lightness, language-pill white blob removed.
-v86: glass-pill logo flight to clock, same size, hands behind glass.
-v85: lag purge, batched rendering, loops sleep when inactive.
-v84: rigid clock ring rotation, rubber date letters, scroll lock.
-v83: phone smoothness, sky sleeps when settled.
+v83-v89: phone smoothness, clock ring/date, lag purge, PC mouse.

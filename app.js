@@ -226,16 +226,21 @@
     document.body.classList.toggle("rtl", lang === "ar");
     document.title = CONFIG.site.name + " — " + t(CONFIG.texts.heroSlogan);
     if (metaDescEl) metaDescEl.setAttribute("content", t(CONFIG.site.metaDescription));
+    /* v94 write only what changed: re-setting dir+text on ~90 nodes
+       every render forced style/layout churn on language switch */
     textEls.forEach(function (el) {
-      el.setAttribute("dir", "auto");
-      el.textContent = t(CONFIG.texts[el.getAttribute("data-text")]);
+      var v = t(CONFIG.texts[el.getAttribute("data-text")]);
+      if (el.textContent !== v) el.textContent = v;
+      if (el.getAttribute("dir") !== "auto") el.setAttribute("dir", "auto");
     });
     uiEls.forEach(function (el) {
-      el.setAttribute("dir", "auto");
-      el.textContent = ui(el.getAttribute("data-ui"));
+      var v = ui(el.getAttribute("data-ui"));
+      if (el.textContent !== v) el.textContent = v;
+      if (el.getAttribute("dir") !== "auto") el.setAttribute("dir", "auto");
     });
     langBtns.forEach(function (b) {
-      b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
+      var v = b.getAttribute("data-lang") === lang ? "true" : "false";
+      if (b.getAttribute("aria-pressed") !== v) b.setAttribute("aria-pressed", v);
     });
     var vis = visibleProjects(); /* v85 one pass, safeUrl once per project */
     var visUrl = vis.map(function (p) { return safeUrl(p.url); });
@@ -1388,6 +1393,7 @@
     /* v89 defined once, outside showStars: drawFront uses it even when
        stars are off — the block-scoped def crashed the frame loop
        (ReferenceError every frame = lag) when showStars was false */
+    function wrap(v, m) { return ((v % m) + m) % m; } /* v94 hoisted out of frame */
     function drawLayerClipped(ctx, img, dx, dy) {
       var vx = Math.max(0, dx), vy = Math.max(0, dy);
       var vw = Math.min(W, dx + W + 80) - vx, vh = Math.min(H, dy + H + 88) - vy;
@@ -1446,7 +1452,6 @@
       mousePos.speed *= Math.exp(-dt * 3.5);
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
-      function wrap(v, m) { return ((v % m) + m) % m; }
       /* v87 PC idle throttle: alive drift/breathe are sub-pixel and
          slow, so a settled sky redraws ~12fps instead of repainting
          12 full-screen layers at 60fps forever (mouse felt heavy).
@@ -2777,18 +2782,22 @@
     /* v85 hand records preallocated, fields updated in place.
        v92 hands drive inside-dial stars, date letters and the
        reflection behind the glass logo frame. */
-    var hands = clockHands, handAngles = [handAng.s, handAng.m, handAng.h];
+    var hands = clockHands;
+    drawRing._ha = drawRing._ha || [0, 0, 0]; /* v94 no array per frame */
+    var handAngles = drawRing._ha;
+    handAngles[0] = handAng.s; handAngles[1] = handAng.m; handAngles[2] = handAng.h;
     for (var hi = 0; hi < 3; hi++) {
       var hh = hands[hi], ha = handAngles[hi];
       hh.tx = Math.sin(ha) * ringR * hh.len; hh.ty = -Math.cos(ha) * ringR * hh.len;
       hh.dx = Math.sin(ha) * ringR * hh.tip; hh.dy = -Math.cos(ha) * ringR * hh.tip;
-      hh.radPx = ringR * hh.rad;
+      hh.radPx = ringR * hh.rad; hh.rad62 = hh.radPx * 0.62; /* v94 */
       hh.ux = Math.cos(ha); hh.uy = Math.sin(ha);
       hh.rx = Math.sin(ha); hh.ry = -Math.cos(ha);
     }
     /* v68 stars inside the dial flee the hands crossing them */
     if (ssStars && !calm && drawStars) {
       var kids = ssStars.children;
+      var idamp = Math.exp(-dt * 6.3); /* v94 once per frame, was per star */
       for (var ki = 0; ki < kids.length; ki++) {
         var el = kids[ki];
         if (el._hx === undefined) continue;
@@ -2796,15 +2805,14 @@
         var fx = -el._ox * 4.5, fy = -el._oy * 4.5;
         for (var hj = 0; hj < hands.length; hj++) {
           var hsd = segDist(px, py, hands[hj].tx, hands[hj].ty);
-          if (hsd.d < hands[hj].radPx * 0.62 && hsd.d > 0.01) {
-            var hf = (1 - hsd.d / (hands[hj].radPx * 0.62));
+          if (hsd.d < hands[hj].rad62 && hsd.d > 0.01) {
+            var hf = (1 - hsd.d / hands[hj].rad62);
             fx += hsd.dx / hsd.d * hf * hf * 2600;
             fy += hsd.dy / hsd.d * hf * hf * 2600;
           }
         }
         el._ox += fx * dt; el._oy += fy * dt;
-        var idamp = Math.exp(-dt * 6.3); /* v76 same feel at any fps */
-        el._ox *= idamp; el._oy *= idamp;
+        el._ox *= idamp; el._oy *= idamp; /* v76 same feel at any fps */
         var qx = Math.round(el._ox * 20) / 20, qy = Math.round(el._oy * 20) / 20;
         if (el._qx !== qx || el._qy !== qy) {
           el._qx = qx; el._qy = qy;
@@ -3556,16 +3564,25 @@
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
                   s: (innerWidth < 700 ? 1.14 : .85) + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
-                  delay: rnd(), ovx: 0, ovy: 0 }); /* v76 flee velocity: continuous, no snap */
+                  delay: rnd(), ovx: 0, ovy: 0, lane: 0, swirl: 0 }); /* v76 flee velocity: continuous, no snap */
+      var qp = ring[ring.length - 1];
+      qp.lane = 1.025 + (qp.o - 0.5) * 0.014 + Math.sin(qp.tw * 3) * 0.003; /* v94 precomputed, was sin/particle/frame */
+      qp.swirl = Math.sin(qp.tw) * 0.35;
     }
     /* free-star brain: shapes precomputed once, morphs on its own clock */
-    var shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
+    /* v94 shapes built lazily on first morph/descent: 13xN points +
+       NG7 text raster were pure boot cost while the orb is a sphere */
+    var shapeSets = null;
+    function ensureShapes() {
+      if (shapeSets) return;
+      shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
                      shapePoints(5, N, 1), shapePoints(1, N, 1),
                      shapePoints(6, N, 1), shapePoints(0, N, 1),
                      shapePoints(2, N, 1), shapePoints(7, N, 1),
                      shapePoints(8, N, 1), shapePoints(9, N, 1),
                      shapePoints(10, N, 1), shapePoints(11, N, 1),
                      shapePoints(12, N, 1)]; /* v74 luxury shapes */
+    }
     var shapeNames = ["star", "cube", "ring", "galaxy", "helix", "sphere", "NG7",
                       "diamond", "crown", "crescent", "infinity", "comet", "atom"];
     /* the shape that suits the place they are in (section mood) */
@@ -3645,6 +3662,7 @@
       startMorph(next, now);
     }
     function startMorph(next, now) { /* v76 snapshot current blend: interrupting a morph never jumps */
+      ensureShapes(); /* v94 */
       var sm0 = smooth01(brain.morph), from = brain.morphFromPts || shapeSets[brain.shapeFrom], to = shapeSets[brain.shapeTo];
       brain.morphFromPts = ring.map(function (q, i) {
         var smi = smooth01(sm0 * 1.35 - q.delay * 0.35);
@@ -3671,7 +3689,7 @@
       var mood = moodShape[brain.mood];
       var next;
       if (mood !== undefined && mood !== brain.shapeTo && brainRnd() < 0.65) next = mood;
-      else { do { next = Math.floor(brainRnd() * shapeSets.length); }
+      else { do { next = Math.floor(brainRnd() * shapeNames.length); } /* v94 */
              while (next === brain.shapeTo); }
       requestMorph(next, now);
       var base = prefs.mode === "calm" ? 12000
@@ -3785,8 +3803,12 @@
       /* v90 back at the hero the stars are the filled sphere again —
          a leftover companion/clock ring outline must morph home */
       if (heroHome && brain.shapeTo !== 5 && brain.morph >= 1 &&
-          !prefs.reduceMotion && brain.clock < 0.05)
-        startMorph(5, now);
+          !prefs.reduceMotion && brain.clock < 0.05) {
+        if (brain.e < 0.02) { /* v94 invisible: no morph snapshot at boot */
+          brain.shapeFrom = brain.shapeTo = 5; brain.morphFromPts = null;
+          P45.shapeName = "sphere";
+        } else startMorph(5, now);
+      }
       /* v76 critically-damped springs: reversing direction eases, never jerks */
       function springTo(cur, vel, target, omega) {
         var steps = dt > 0.034 ? 3 : 1, h = dt / steps;
@@ -3924,7 +3946,12 @@
       var cyr = Math.cos(rotY), syr = Math.sin(rotY);
       var cxt = Math.cos(tiltX), sxt = Math.sin(tiltX);
       var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.016;
-      var setA = brain.morphFromPts || shapeSets[brain.shapeFrom], setB = shapeSets[brain.shapeTo];
+      var setA = null, setB = null;
+      if (e > 0.001 || brain.morph < 1) { /* v94 shapes only when visible */
+        ensureShapes();
+        setA = brain.morphFromPts || shapeSets[brain.shapeFrom];
+        setB = shapeSets[brain.shapeTo];
+      }
       var sm = smooth01(brain.morph);
       /* lean into their own travel, like a living thing turning */
       brain.rotLean += (Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006)) - brain.rotLean) *
@@ -3946,13 +3973,16 @@
         var persp = 1 + depth * 0.10;
         var ringX = homeCx + x1 * orbR * breathe * persp;
         var ringY = homeCy + y2 * orbR * breathe * persp;
-        var pa = setA[i], pb = setB[i];
-        var smi = smooth01(sm * 1.35 - q.delay * 0.35);
-        var sx = pa.x + (pb.x - pa.x) * smi, sy = pa.y + (pb.y - pa.y) * smi;
-        var sz = pa.z + (pb.z - pa.z) * smi;
+        var sx = 0, sy = 0, sz = 0;
+        if (setB) {
+          var pa = setA[i], pb = setB[i];
+          var smi = sm >= 1 ? 1 : smooth01(sm * 1.35 - q.delay * 0.35); /* v94 fast path */
+          sx = pa.x + (pb.x - pa.x) * smi; sy = pa.y + (pb.y - pa.y) * smi;
+          sz = pa.z + (pb.z - pa.z) * smi;
+        }
         var shapeX = cx + (sx * ca - sz * sa) * R;
         var shapeY = cy + sy * R;
-        var ei = smooth01(e * 1.35 - q.delay * 0.35);
+        var ei = e <= 0 ? 0 : e >= 1 ? 1 : smooth01(e * 1.35 - q.delay * 0.35); /* v94 */
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
         var clockCi = 0;
@@ -3960,10 +3990,9 @@
           /* v84 orbit the clock like before: a true circular ring
              turning as one shape — same angular speed for every star
              (PC and phone), so the rotation never shears or flattens */
-          var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
+          var ci = clockBlend >= 1 ? 1 : smooth01(clockBlend * 1.35 - q.delay * 0.35); /* v94 */
           clockCi = ci;
-          /* v88 companion stars join the same close frame band */
-          var lane = 1.025 + (q.o - 0.5) * 0.014 + Math.sin(q.tw * 3) * 0.003;
+          var lane = q.lane; /* v88 companion stars join the same close frame band */
           var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase);
           var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
           var orbitY = clockCy + Math.sin(oAng) * clockR * lane;
@@ -3983,7 +4012,7 @@
             var push = fall * (22 + ((depth + 1) / 2) * 46)
                      * (1 + Math.min(orbMouse.speed / (pcMouse ? 820 : 1100), pcMouse ? 1.18 : 0.85))
                      * (orbMouse.touch ? 0.55 : pcMouse ? 1.82 : 1);
-            var swirl = Math.sin(q.tw) * 0.35;
+            var swirl = q.swirl; /* v94 */
             tx = (ddx / dd - ddy / dd * swirl) * push;
             ty = (ddy / dd + ddx / dd * swirl) * push;
           }
@@ -4014,7 +4043,7 @@
         var alpha = Math.min(1, q.o * tw * 1.3 * (1 - 0.38 * ei) * (0.48 + d01 * 0.72));
         /* v76 depth/text dimming blend gradually — no pop crossing equator or letters */
         if (x < -36 || x > W + 36 || yy < -36 || yy > H + 36) continue; /* v77 cull offscreen */
-        var bf = smooth01((depth + 0.09) / 0.18);
+        var bf = depth <= -0.09 ? 0 : depth >= 0.09 ? 1 : smooth01((depth + 0.09) / 0.18); /* v94 */
         /* depth/text dimming blend gradually — no pop crossing equator or letters */
         var textDim = 1;
         if (ei < 0.9) {
@@ -4095,6 +4124,14 @@
       var gt = Math.pow(rnd(), 0.62), ga = (i2 % 2) * Math.PI + gt * 5.2 + (rnd() - .5) * (0.25 + gt * 0.7);
       galPts.push({ t: gt, a: ga, s: 0.5 + rnd() * (gt < .2 ? 1.8 : 1.2), o: 0.25 + rnd() * 0.75, warm: rnd() });
     }
+    /* v94 galaxy points pre-bucketed by colour x alpha (both static):
+       draw was 24 full scans of 1500-3200 points every frame */
+    var galBuckets = [];
+    for (i2 = 0; i2 < 24; i2++) galBuckets.push([]);
+    galPts.forEach(function (q) {
+      var gc0 = q.warm < 0.45 ? 0 : q.warm < 0.8 ? 1 : 2;
+      galBuckets[gc0 * 8 + Math.min(7, (q.o * (1 - q.t * 0.45) * 8) | 0)].push(q);
+    });
     for (i2 = 0; i2 < (phone ? 260 : 520); i2++)
       nebPts.push({ x: rnd(), y: rnd(), r: 30 + rnd() * 130, hue: Math.floor(rnd() * 4), o: 0.05 + rnd() * 0.10 });
     for (i2 = 0; i2 < 26; i2++) { /* molten cracks: glowing polylines */
@@ -4142,6 +4179,16 @@
       surfPts.push({ x: Math.cos(sa) * sr2, y: Math.sin(sa) * sr2,
                      r: 0.008 + surfRnd() * 0.045, l: surfRnd() });
     }
+    /* v94 surface points pre-bucketed (side/lit are static): draw was
+       12 full scans of 420 points per planet per frame */
+    var surfBuckets = [];
+    for (var sbi = 0; sbi < 12; sbi++) surfBuckets.push([]);
+    surfPts.forEach(function (q, idx) {
+      q.i = idx;
+      var lit0 = 0.5 - (q.x + q.y) * 0.42;
+      if (lit0 < 0.08) return;
+      surfBuckets[(q.l < 0.5 ? 0 : 6) + Math.min(5, (lit0 * 6) | 0)].push(q);
+    });
     function planet(g, x, y, R, c1, c2, rim) {
       /* v68 detailed planet: atmosphere, surface texture, terminator */
       var atmo = g.createRadialGradient(x, y, R * .92, x, y, R * 1.22);
@@ -4157,16 +4204,15 @@
          instead of up to 420 arc+fill+string builds per planet/frame */
       for (var side = 0; side < 2; side++) {
         for (var ab = 0; ab < 6; ab++) {
+          var sBucket = surfBuckets[side * 6 + ab]; /* v94 pre-bucketed */
           g.fillStyle = side === 0
             ? "rgba(255,255,255," + (0.10 * (ab + 0.5) / 6).toFixed(3) + ")"
             : "rgba(0,0,0," + (0.16 * (ab + 0.5) / 6).toFixed(3) + ")";
           g.beginPath();
           var anyS = false;
-          for (var pi = 0; pi < surfN; pi++) {
-            var q = surfPts[pi];
-            if ((q.l < 0.5 ? 0 : 1) !== side) continue;
-            var lit = 0.5 - (q.x + q.y) * 0.42;
-            if (lit < 0.08 || Math.min(5, (lit * 6) | 0) !== ab) continue;
+          for (var pi = 0; pi < sBucket.length; pi++) {
+            var q = sBucket[pi];
+            if (q.i >= surfN) continue; /* detail-by-size cutoff kept */
             anyS = true;
             var sr = Math.max(0.6, q.r * R);
             g.moveTo(x + q.x * R + sr, y + q.y * R);
@@ -4193,28 +4239,40 @@
       /* accretion disk: gold/blue-white one side, red-orange the other.
          v85 batched by color x alpha bucket: ~48 fills, not 950. */
       var bhCols = ["#eaf2ff", "#bcd4ff", "#ffe9c4", "#ff8a4a"];
+      /* v94 ONE pass: colour/alpha depend on the moving angle, so the
+         old 32 bucket scans recomputed cos/sin 32x per point per frame
+         (30k-70k trig calls). Collect into reused flat buckets, then
+         fill in the same colour/alpha order as before. */
+      if (!drawBH._buckets) {
+        drawBH._buckets = [];
+        for (var bbi = 0; bbi < 32; bbi++) drawBH._buckets.push([]);
+      }
+      var bhBuckets = drawBH._buckets;
+      for (var bbr = 0; bbr < 32; bbr++) bhBuckets[bbr].length = 0;
+      var bhSpin = prefs.reduceMotion ? 0 : 1;
+      for (var bqi = 0; bqi < P45.bhPts.length; bqi++) {
+        var q = P45.bhPts[bqi];
+        var a = q.a + t * q.w * bhSpin;
+        var ca2 = Math.cos(a), sa2 = Math.sin(a);
+        var col = ca2 < 0 ? (q.r < 1.8 ? 0 : 1) : (q.r < 1.8 ? 2 : 3);
+        var beam = 0.35 + 0.65 * Math.max(0, -sa2);
+        var behind = sa2 < 0 && Math.abs(ca2) < 0.5;
+        var pa = q.o * beam * (behind ? 0.22 : 0.95);
+        bhBuckets[col * 8 + Math.min(7, (pa * 8) | 0)].push(
+          cx + ca2 * q.r * R * 2.35, cy + sa2 * q.r * R * 0.60, q.s);
+      }
       for (var bc = 0; bc < 4; bc++) {
         g.fillStyle = bhCols[bc];
         for (var ba = 0; ba < 8; ba++) {
+          var bhArr = bhBuckets[bc * 8 + ba];
+          if (!bhArr.length) continue;
           g.globalAlpha = alpha * (ba + 0.5) / 8;
           g.beginPath();
-          var anyBh = false;
-          for (var bqi = 0; bqi < P45.bhPts.length; bqi++) {
-            var q = P45.bhPts[bqi];
-            var a = q.a + t * q.w * (prefs.reduceMotion ? 0 : 1);
-            var col = Math.cos(a) < 0 ? (q.r < 1.8 ? 0 : 1) : (q.r < 1.8 ? 2 : 3);
-            if (col !== bc) continue;
-            var beam = 0.35 + 0.65 * Math.max(0, -Math.sin(a));
-            var behind = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.5;
-            var pa = q.o * beam * (behind ? 0.22 : 0.95);
-            if (Math.min(7, (pa * 8) | 0) !== ba) continue;
-            anyBh = true;
-            var bx = cx + Math.cos(a) * q.r * R * 2.35;
-            var by = cy + Math.sin(a) * q.r * R * 0.60;
-            g.moveTo(bx + q.s, by);
-            g.arc(bx, by, q.s, 0, 6.283);
+          for (var bhj = 0; bhj < bhArr.length; bhj += 3) {
+            g.moveTo(bhArr[bhj] + bhArr[bhj + 2], bhArr[bhj + 1]);
+            g.arc(bhArr[bhj], bhArr[bhj + 1], bhArr[bhj + 2], 0, 6.283);
           }
-          if (anyBh) g.fill();
+          g.fill();
         }
       }
       g.globalAlpha = 1;
@@ -4250,27 +4308,26 @@
       core.addColorStop(0.25, "rgba(255,214,160," + (0.45 * alpha) + ")");
       core.addColorStop(1, "rgba(255,190,120,0)");
       g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * 0.55, 0, 6.283); g.fill();
-      /* v85 galaxy batched by color x alpha bucket (~24 fills, not 1500) */
+      /* v85 galaxy batched by color x alpha bucket (~24 fills, not 1500);
+         v94 buckets precomputed: one pass over each point, not 24 */
       var galCols = ["#ffe3b8", "#dfe9ff", "#a9c6ff"];
+      var galSpin = prefs.reduceMotion ? 0 : 1;
       for (var gc = 0; gc < 3; gc++) {
         g.fillStyle = galCols[gc];
         for (var ga2 = 0; ga2 < 8; ga2++) {
+          var bucket = galBuckets[gc * 8 + ga2];
+          if (!bucket.length) continue;
           g.globalAlpha = alpha * (ga2 + 0.5) / 8;
           g.beginPath();
-          var anyG = false;
-          for (var gqi = 0; gqi < galPts.length; gqi++) {
-            var q = galPts[gqi];
-            if ((q.warm < 0.45 ? 0 : q.warm < 0.8 ? 1 : 2) !== gc) continue;
-            var pa2 = q.o * (1 - q.t * 0.45);
-            if (Math.min(7, (pa2 * 8) | 0) !== ga2) continue;
-            anyG = true;
-            var a = q.a + t * 0.03 * (1.2 - q.t) * (prefs.reduceMotion ? 0 : 1);
+          for (var gqi = 0; gqi < bucket.length; gqi++) {
+            var q = bucket[gqi];
+            var a = q.a + t * 0.03 * (1.2 - q.t) * galSpin;
             var gx = cx + Math.cos(a) * q.t * R * 1.25;
             var gy = cy + Math.sin(a) * q.t * R * 0.52;
             g.moveTo(gx + q.s, gy);
             g.arc(gx, gy, q.s, 0, 6.283);
           }
-          if (anyG) g.fill();
+          g.fill();
         }
       }
       g.globalAlpha = 1;
