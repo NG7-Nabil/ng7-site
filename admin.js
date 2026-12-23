@@ -180,8 +180,27 @@
     remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
-  var cfg = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
-  (cfg.projects || []).forEach(function (p) {
+  function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+  var savedCfg = loadJSON("ng7-config-v1");
+  if (!isObj(savedCfg)) savedCfg = {};
+  var cfg = deepMerge(window.NG7_DEFAULTS, savedCfg);
+  if (!isObj(cfg)) cfg = deepMerge(window.NG7_DEFAULTS, {});
+  ["site", "texts", "appearance", "sections", "starfield"].forEach(function (k) {
+    if (!isObj(cfg[k])) cfg[k] = Object.assign({}, window.NG7_DEFAULTS[k]);
+  });
+  if (!Array.isArray(cfg.projects) || !cfg.projects.length)
+    cfg.projects = window.NG7_DEFAULTS.projects.slice();
+  cfg.projects = cfg.projects.filter(isObj).slice(0, 50);
+  if (!cfg.projects.length) cfg.projects = window.NG7_DEFAULTS.projects.slice();
+  /* v78 old saved copy resets to the human defaults once; Admin saves
+     stamp copyVersion 2 so its text edits then stick everywhere */
+  if (!(savedCfg.copyVersion >= 2)) {
+    Object.keys(window.NG7_DEFAULTS.texts).forEach(function (k) {
+      cfg.texts[k] = Object.assign({}, window.NG7_DEFAULTS.texts[k]);
+    });
+  }
+  cfg.copyVersion = 2;
+  cfg.projects.forEach(function (p) {
     if (typeof p.ready !== "boolean") p.ready = !!(p.url && p.url !== "https://");
   });
   var lang = store.get("ng7-lang");
@@ -245,6 +264,9 @@
   function getPath(path) { return path.split(".").reduce(function (o, k) { return o == null ? o : o[k]; }, cfg); }
   function setPath(path, val) {
     var parts = path.split("."), o = cfg;
+    if (parts.some(function (p) {
+      return p === "__proto__" || p === "constructor" || p === "prototype";
+    })) return;
     for (var i = 0; i < parts.length - 1; i++) { o[parts[i]] = o[parts[i]] || {}; o = o[parts[i]]; }
     o[parts[parts.length - 1]] = val;
   }
@@ -384,13 +406,21 @@
     showPage(currentPage, false);
     moveLangThumbs();
   }
-  var previewTimer = null;
+  var previewTimer = null, lastSavedCfg = null;
+  function persistCfg() {
+    cfg.copyVersion = 2;
+    var text = JSON.stringify(cfg);
+    var changed = text !== lastSavedCfg;
+    lastSavedCfg = text;
+    store.set("ng7-config-v1", text);
+    return changed;
+  }
   function schedulePreview() {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(function () {
-      store.set("ng7-config-v1", JSON.stringify(cfg));
-      var f = document.getElementById("preview");
-      if (f) f.src = "index.html?t=" + Date.now();
+      /* v78 store only: the preview reloads once via the storage event
+         (was reloading twice — storage + src — on every edit) */
+      persistCfg();
     }, 700);
   }
   function bind() {
@@ -488,19 +518,22 @@
       render(); schedulePreview();
     });
   }
-  var toastEl = document.getElementById("toast");
+  var toastEl = document.getElementById("toast"), toastTimer = null;
   function toast(msg, onTap) {
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     toastEl.onclick = onTap || null;
     toastEl.style.cursor = onTap ? "pointer" : "";
     toastEl.style.pointerEvents = onTap ? "auto" : "";
-    setTimeout(function () { toastEl.classList.remove("show"); }, onTap ? 9000 : 2600);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, onTap ? 9000 : 2600);
   }
   function save(showToast) {
-    store.set("ng7-config-v1", JSON.stringify(cfg));
-    var f = document.getElementById("preview");
-    if (f) f.src = "index.html?t=" + Date.now();
+    var changed = persistCfg();
+    if (!changed) { /* nothing new for the storage event: refresh manually */
+      var f = document.getElementById("preview");
+      if (f) f.src = "index.html?t=" + Date.now();
+    }
     if (showToast) toast(a("saved"));
   }
   document.getElementById("saveBtn").addEventListener("click", function () { save(true); });
@@ -529,14 +562,24 @@
   document.getElementById("importFile").addEventListener("change", function (e) {
     var file = e.target.files[0];
     if (!file || file.size > 262144) { toast(a("importError")); e.target.value = ""; return; }
-    file.text().then(function (text) {
+    var readText = file.text ? file.text() : new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = reject;
+      reader.readAsText(file);
+    });
+    readText.then(function (text) {
       try {
         var parsed = JSON.parse(text);
         if (!parsed || !Array.isArray(parsed.projects) || parsed.projects.length > 50 || !parsed.texts || typeof parsed.texts !== "object") throw new Error("bad");
         cfg = deepMerge(window.NG7_DEFAULTS, parsed);
+        cfg.projects = cfg.projects.filter(isObj).slice(0, 50);
+        if (!cfg.projects.length) throw new Error("bad");
+        cfg.copyVersion = 2;
+        lastSavedCfg = null;
         save(false); render(); toast(a("imported"));
       } catch (err) { toast(a("importError")); }
-    });
+    }).catch(function () { toast(a("importError")); });
     e.target.value = "";
   });
   document.getElementById("copyConfigBtn").addEventListener("click", function () { copyText(siteURL()); });
@@ -544,6 +587,7 @@
     if (!confirm(a("confirmReset"))) return;
     store.remove("ng7-config-v1");
     cfg = deepMerge(window.NG7_DEFAULTS, {});
+    cfg.copyVersion = 2; lastSavedCfg = null;
     render(); save(false);
   });
   function siteURL() { return new URL("index.html", location.href).href; }
@@ -577,29 +621,41 @@
     var c = document.getElementById("stars");
     if (!c) return;
     var ctx = c.getContext("2d");
+    var seed = 97, drawnW = 0, drawnH = 0, resizeTimer = 0;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     function draw() {
+      /* v78 same seeded sky every redraw; URL-bar height wobble ignored */
+      if (Math.abs(innerWidth - drawnW) < 3 && Math.abs(innerHeight - drawnH) < 140 && drawnW) return;
+      drawnW = innerWidth; drawnH = innerHeight; seed = 97;
       var dpr = Math.min(devicePixelRatio || 1, 1.5);
       c.width = innerWidth * dpr; c.height = innerHeight * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, innerWidth, innerHeight);
       var count = Math.min(220, Math.round(innerWidth * innerHeight / 9000));
       for (var i = 0; i < count; i++) {
-        ctx.globalAlpha = 0.25 + Math.random() * 0.7;
+        ctx.globalAlpha = 0.25 + rnd() * 0.7;
         ctx.fillStyle = "#e8ecf4";
         ctx.beginPath();
-        ctx.arc(Math.random() * innerWidth, Math.random() * innerHeight,
-                0.5 + Math.random() * 1.2, 0, Math.PI * 2);
+        ctx.arc(rnd() * innerWidth, rnd() * innerHeight,
+                0.5 + rnd() * 1.2, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
     draw();
-    addEventListener("resize", draw);
+    addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(draw, 180);
+    }, { passive: true });
   })();
   var PIN_KEY = "ng7-admin-pin-v1", LOCK_KEY = "ng7-admin-lockout-v1",
       SESSION_KEY = "ng7-admin-unlocked";
   var started = false, lockMode = "unlock";
-  function pinRecord() { return loadJSON(PIN_KEY); }
+  function pinRecord() {
+    var rec = loadJSON(PIN_KEY);
+    return rec && typeof rec.salt === "string" && typeof rec.hash === "string" &&
+      rec.salt && rec.hash ? rec : null;
+  }
   function randomSalt() {
     var bytes = new Uint8Array(16);
     if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
@@ -649,7 +705,12 @@
     return hashPin(pin, rec.salt, rec.algo).then(function (r) { var d = r.hash.length ^ rec.hash.length; for (var i = 0; i < r.hash.length && i < rec.hash.length; i++) d |= r.hash.charCodeAt(i) ^ rec.hash.charCodeAt(i); return d === 0; });
   }
   var lockError = document.getElementById("lockError");
-  function lockoutState() { return loadJSON(LOCK_KEY) || { fails: 0, until: 0 }; }
+  function lockoutState() {
+    var st = loadJSON(LOCK_KEY);
+    if (!st || typeof st !== "object") return { fails: 0, until: 0 };
+    return { fails: Math.max(0, Math.min(50, parseInt(st.fails, 10) || 0)),
+             until: Math.max(0, parseFloat(st.until) || 0) };
+  }
   function lockRemaining() {
     return Math.max(0, Math.ceil((lockoutState().until - Date.now()) / 1000));
   }
@@ -770,7 +831,10 @@
   });
   var BIO_KEY = "ng7-admin-bio-v1";
   var bioAvailableCache = null, bioOffered = false;
-  function bioRecord() { return loadJSON(BIO_KEY); }
+  function bioRecord() {
+    var rec = loadJSON(BIO_KEY);
+    return rec && typeof rec.id === "string" && /^[A-Za-z0-9_-]+$/.test(rec.id) ? rec : null;
+  }
   function b64url(buf) {
     var bytes = new Uint8Array(buf), bin = "";
     bytes.forEach(function (b) { bin += String.fromCharCode(b); });
@@ -896,7 +960,7 @@
         .then(function (key) {
           return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawSig, signed);
         });
-    }).catch(function () { return true; });
+    }).catch(function () { return false; }); /* v78 fail closed */
   }
   function unlockWithBiometric() {
     var rec = bioRecord();
@@ -939,6 +1003,8 @@
   });
   window.NG7Admin = { showPage: showPage, page: function () { return currentPage; },
     pages: PAGES.slice(), config: function () { return cfg; } };
-  if (pinRecord() && sessionStorage.getItem(SESSION_KEY)) startAdmin();
+  var sessionOn = false;
+  try { sessionOn = !!sessionStorage.getItem(SESSION_KEY); } catch (e) {}
+  if (pinRecord() && sessionOn) startAdmin();
   else showLock(pinRecord() ? "unlock" : "create");
 })();

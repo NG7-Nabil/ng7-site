@@ -17,18 +17,68 @@
     remove: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
   function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
-  var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
-  /* hero hint is forced below, after every config source */
-  /* v67: URL config injection removed (security) */
-  /* v48: hint always planets/space, overriding any saved/imported config */
-  try { CONFIG.texts = CONFIG.texts || {};
-    CONFIG.texts.heroHint = Object.assign({}, window.NG7_DEFAULTS.texts.heroHint);
-    /* v66: human copy always wins over any older saved config */
-    Object.keys(window.NG7_DEFAULTS.texts).forEach(function (k) {
-      CONFIG.texts[k] = Object.assign({}, window.NG7_DEFAULTS.texts[k]);
+  /* v78 sanitize every saved shape: poisoned/old storage can never crash
+     the site — each problem falls back to the shipped default */
+  function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+  var savedCfg = loadJSON("ng7-config-v1");
+  if (!isObj(savedCfg)) savedCfg = {};
+  var CONFIG = deepMerge(window.NG7_DEFAULTS, savedCfg);
+  if (!isObj(CONFIG)) CONFIG = deepMerge(window.NG7_DEFAULTS, {});
+  ["site", "texts", "appearance", "sections", "starfield"].forEach(function (k) {
+    if (!isObj(CONFIG[k])) CONFIG[k] = Object.assign({}, window.NG7_DEFAULTS[k]);
+  });
+  if (!Array.isArray(CONFIG.projects) || !CONFIG.projects.length)
+    CONFIG.projects = window.NG7_DEFAULTS.projects.slice();
+  CONFIG.projects = CONFIG.projects.filter(isObj).slice(0, 50);
+  if (!CONFIG.projects.length) CONFIG.projects = window.NG7_DEFAULTS.projects.slice();
+  CONFIG.projects.forEach(function (p, i) {
+    if (typeof p.id !== "string" || !p.id) p.id = "project-" + (i + 1);
+    if (typeof p.name !== "string" || !p.name) p.name = "NG7";
+    ["category", "short", "full", "note"].forEach(function (k) { if (!isObj(p[k])) p[k] = {}; });
+    if (!isObj(p.features)) p.features = {};
+    ["en", "fr", "ar"].forEach(function (l) {
+      if (!Array.isArray(p.features[l])) p.features[l] = [];
+      p.features[l] = p.features[l].filter(function (x) { return typeof x === "string"; }).slice(0, 24);
     });
-    if (CONFIG.appearance) CONFIG.appearance.starBrightness = Math.max(CONFIG.appearance.starBrightness || 1, 1.35);
+    if (!Array.isArray(p.tech)) p.tech = [];
+    p.tech = p.tech.filter(function (x) { return typeof x === "string"; }).slice(0, 24);
+    if (typeof p.url !== "string") p.url = "";
+  });
+  /* v66 human copy wins over OLD saved configs; v78: once Admin saves
+     (copyVersion 2 stamp) its text edits are respected — Admin really
+     controls everything, including the hero hint */
+  try {
+    if (!(savedCfg.copyVersion >= 2)) {
+      Object.keys(window.NG7_DEFAULTS.texts).forEach(function (k) {
+        CONFIG.texts[k] = Object.assign({}, window.NG7_DEFAULTS.texts[k]);
+      });
+    }
+    CONFIG.appearance.starBrightness = Math.max(
+      parseFloat(CONFIG.appearance.starBrightness) || 1, 1.35);
   } catch (e) {}
+  /* v78 last-resort recovery: an unexpected error must never leave the
+     page locked behind a stuck overlay; canvas GPU resets rebuild */
+  var recovering = false;
+  function recoverStuckUI() {
+    if (recovering) return; recovering = true;
+    setTimeout(function () { recovering = false; }, 1000);
+    try {
+      document.documentElement.classList.remove("detail-lock");
+      document.body.classList.remove("intro-playing", "intro-fade", "screensaver-on");
+      var intro = document.getElementById("intro");
+      if (intro) intro.classList.remove("active");
+      var ss = document.getElementById("screensaver");
+      if (ss) ss.setAttribute("aria-hidden", "true");
+    } catch (e) {}
+  }
+  addEventListener("error", recoverStuckUI);
+  addEventListener("unhandledrejection", recoverStuckUI);
+  document.addEventListener("contextlost", function (e) {
+    if (e.target && e.target.tagName === "CANVAS") e.preventDefault();
+  }, true);
+  document.addEventListener("contextrestored", function () {
+    try { dispatchEvent(new Event("resize")); } catch (e) {}
+  }, true);
   var UI = {
     en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
       screensaver:"Space screensaver", spaceHint:"Scroll to travel through space",
@@ -83,7 +133,9 @@
     return UI[nav] ? nav : "en";
   }
   var lang = detectLang();
-  var prefs = deepMerge(CONFIG.appearance, loadJSON("ng7-prefs-v1") || {});
+  var savedPrefs = loadJSON("ng7-prefs-v1");
+  var prefs = deepMerge(CONFIG.appearance, isObj(savedPrefs) ? savedPrefs : {});
+  if (!isObj(prefs)) prefs = Object.assign({}, CONFIG.appearance);
   /* v75 clamp every numeric pref: bad saved values can never break the site */
   [["starBrightness",0.3,1.6],["glass",0.4,1.6],["soundVolume",0,1.5],
    ["behavior",0.25,2.5],["screensaverDelay",5,180],["showSeconds",8,90],
@@ -93,7 +145,7 @@
   });
   if (["calm","dynamic","cinematic"].indexOf(prefs.mode) === -1) prefs.mode = "dynamic";
   if (prefs.theme !== "light") prefs.theme = "dark";
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches && !loadJSON("ng7-prefs-v1"))
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches && !isObj(savedPrefs))
     prefs.reduceMotion = true;
   var langAnimTimer = null;
   function moveLangThumbs() {
@@ -416,7 +468,13 @@
       if (flipSource) { flipSource.classList.remove("detail-source"); flipSource.style.opacity = ""; }
       modalEl.style.cssText = ""; modalBody.style.opacity = ""; modalBody.style.transform = "";
       modalBack.style.backgroundColor = "";
+      var backTo = flipSource;
       flipSource = null; detailState = "closed"; detailProgress = 0;
+      /* v78 focus returns to the card that opened the detail */
+      if (backTo && backTo.isConnected) {
+        var btn = backTo.querySelector("[data-detail]") || backTo;
+        try { btn.focus({ preventScroll: true }); } catch (e) {}
+      }
       modalEl.classList.remove("animating");
       setSkyPaused(false); detailDebug();
     };
@@ -445,6 +503,20 @@
     if (e.key === "Escape") {
       closeCard(true); closeDetail(); setDock(false);
       if (window.NG7) window.NG7.exitSpaceMode();
+    }
+    /* v78 modal focus trap: Tab cycles inside the open detail */
+    if (e.key === "Tab" && modalBack.classList.contains("open")) {
+      var focusables = modalBack.querySelectorAll(
+        'a[href], button:not([disabled])');
+      if (!focusables.length) return;
+      var first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      } else if (!modalBack.contains(document.activeElement)) {
+        e.preventDefault(); first.focus();
+      }
     }
   });
   function savePrefs() { store.set("ng7-prefs-v1", JSON.stringify(prefs)); }
@@ -952,7 +1024,7 @@
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       audioCtx = audioCtx || new AC();
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state === "suspended" && audioCtx.resume) { var rp = audioCtx.resume(); if (rp && rp.catch) rp.catch(function () {}); }
       return audioCtx;
     } catch (e) { return null; }
   }
@@ -1454,7 +1526,18 @@
     setInterval(function () {
       if (!paused && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion && !running && !sleeping) start();
     }, 4000);
-    addEventListener("resize", function () { resize(); if (!running) drawStatic(); });
+    var resizeTimer = 0;
+    addEventListener("resize", function () {
+      /* v78 URL-bar height wobble on phones fired full sky rebuilds
+         mid-scroll (a hitch). Width changes apply fast; height-only
+         settles first, then one smooth rebuild. */
+      var widthChanged = Math.abs(innerWidth - W) > 2;
+      var bigHeight = Math.abs(innerHeight - H) > 140;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        resize(); if (!running) drawStatic();
+      }, widthChanged || bigHeight ? 60 : 320);
+    }, { passive: true });
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) stop();
       else if (prefs.stars && !prefs.reduceMotion) start();
@@ -2299,6 +2382,7 @@
     brandBtn.classList.add("droplet-press");
     setTimeout(function () { brandBtn.classList.remove("droplet-press"); }, 650);
     blip("click");
+    flyBrandToClock(true); /* v78 small logo flies to the clock */
   });
   var tapStars = 0;
   document.addEventListener("pointerdown", function (e) {
@@ -2619,8 +2703,8 @@
     return inPreview || document.hidden || spaceActive || !!fxActive ||
            modalBack.classList.contains("open") || dock.classList.contains("open");
   }
-  function showScreensaver() {
-    if (ssActive || prefs.screensaver === false || ssBlocked()) { scheduleIdle(); return; }
+  function showScreensaver(force) {
+    if (ssActive || (!force && prefs.screensaver === false) || ssBlocked()) { scheduleIdle(); return; }
     ssActive = true;
     ssLastMin = "";
     ssPointer.x = ssPointer.y = -9999; ssPointer.down = ssPointer.moved = false;
@@ -2640,13 +2724,130 @@
     if (!ssActive) return;
     ssActive = false;
     document.body.classList.remove("screensaver-on");
+    /* v78 logo returns home as the clock fades */
+    if (brandFlying) pendingReturn = true;
+    else if (document.body.classList.contains("logo-in-clock")) flyClockToBrand();
+    else document.body.classList.remove("logo-flying");
     ssEl.setAttribute("aria-hidden", "true");
     if (clockRaf) { cancelAnimationFrame(clockRaf); clockRaf = null; }
+  }
+  /* v78 tap the small top-left logo: it flies to the centre, the clock
+     appears around it, then it settles into the NG7 below the centre.
+     Direct motion, no rebound; tap anywhere wakes as before. */
+  var brandFlying = false, pendingReturn = false;
+  function flyBrandToClock(force) {
+    if (brandFlying || ssActive || fxActive || spaceActive ||
+        modalBack.classList.contains("open") || (!force && ssBlocked())) {
+      if (!force) scheduleIdle();
+      return;
+    }
+    var img = brandBtn ? brandBtn.querySelector("img") : null;
+    var mark = ssEl ? ssEl.querySelector(".ss-mark") : null;
+    if (!img || !mark || prefs.reduceMotion || !img.animate) {
+      showScreensaver(force); return;
+    }
+    var from = img.getBoundingClientRect();
+    if (!from.width) { showScreensaver(force); return; }
+    brandFlying = true;
+    document.body.classList.add("logo-flying", "logo-in-clock");
+    var clone = img.cloneNode(false);
+    clone.className = "logo-fly";
+    clone.setAttribute("aria-hidden", "true");
+    clone.style.left = from.left + "px";
+    clone.style.top = from.top + "px";
+    clone.style.width = from.width + "px";
+    document.body.appendChild(clone);
+    /* clock appears while the logo travels to the centre */
+    setTimeout(function () { showScreensaver(force); }, 260);
+    requestAnimationFrame(function () {
+      var to = mark.getBoundingClientRect();
+      var centerW = Math.min(innerWidth * 0.46, 220);
+      var centerScale = centerW / from.width;
+      var centerX = innerWidth / 2 - centerW / 2 - from.left;
+      var centerY = innerHeight / 2 - (from.height * centerScale) / 2 - from.top;
+      var markScale = to.width / from.width;
+      var markX = to.left - from.left, markY = to.top - from.top;
+      var anim = clone.animate([
+        { transform: "translate(0px,0px) scale(1)", opacity: 1, offset: 0 },
+        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
+          opacity: 1, offset: 0.45 },
+        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
+          opacity: 1, offset: 0.60 },
+        { transform: "translate(" + markX + "px," + markY + "px) scale(" + markScale + ")",
+          opacity: 0.85, offset: 1 }
+      ], { duration: 1250, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
+      var finished = false;
+      var done = function () {
+        if (finished) return; finished = true;
+        clone.remove();
+        document.body.classList.remove("logo-flying");
+        brandFlying = false;
+        if (!ssActive && pendingReturn) { pendingReturn = false; flyClockToBrand(); }
+        else if (!ssActive) document.body.classList.remove("logo-in-clock");
+      };
+      if (anim && anim.finished && anim.finished.then)
+        anim.finished.then(done, done);
+      else setTimeout(done, 1300);
+      setTimeout(done, 1800); /* fallback: clone can never get stuck */
+    });
+  }
+  /* v78 clock goes -> the logo flies back: clock NG7 -> centre -> the
+     small top-left logo, same smooth direct motion in reverse */
+  function flyClockToBrand() {
+    var img = brandBtn ? brandBtn.querySelector("img") : null;
+    var mark = ssEl ? ssEl.querySelector(".ss-mark") : null;
+    if (!img || !mark || prefs.reduceMotion || !img.animate || brandFlying) {
+      document.body.classList.remove("logo-in-clock", "logo-flying");
+      return;
+    }
+    var from = mark.getBoundingClientRect();
+    var to = img.getBoundingClientRect();
+    if (!from.width || !to.width) {
+      document.body.classList.remove("logo-in-clock", "logo-flying");
+      return;
+    }
+    brandFlying = true;
+    document.body.classList.add("logo-flying", "logo-in-clock");
+    var clone = img.cloneNode(false);
+    clone.className = "logo-fly";
+    clone.setAttribute("aria-hidden", "true");
+    clone.style.left = from.left + "px";
+    clone.style.top = from.top + "px";
+    clone.style.width = from.width + "px";
+    document.body.appendChild(clone);
+    requestAnimationFrame(function () {
+      var centerW = Math.min(innerWidth * 0.46, 220);
+      var centerScale = centerW / from.width;
+      var centerX = innerWidth / 2 - centerW / 2 - from.left;
+      var centerY = innerHeight / 2 - (from.height * centerScale) / 2 - from.top;
+      var brandScale = to.width / from.width;
+      var brandX = to.left - from.left, brandY = to.top - from.top;
+      var anim = clone.animate([
+        { transform: "translate(0px,0px) scale(1)", opacity: 0.85, offset: 0 },
+        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
+          opacity: 1, offset: 0.38 },
+        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
+          opacity: 1, offset: 0.52 },
+        { transform: "translate(" + brandX + "px," + brandY + "px) scale(" + brandScale + ")",
+          opacity: 1, offset: 1 }
+      ], { duration: 1150, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
+      var finished = false;
+      var done = function () {
+        if (finished) return; finished = true;
+        clone.remove();
+        document.body.classList.remove("logo-flying", "logo-in-clock");
+        brandFlying = false;
+      };
+      if (anim && anim.finished && anim.finished.then)
+        anim.finished.then(done, done);
+      else setTimeout(done, 1200);
+      setTimeout(done, 1700); /* fallback: clone can never get stuck */
+    });
   }
   function scheduleIdle() {
     if (idleTimer) clearTimeout(idleTimer);
     if (prefs.screensaver === false || inPreview) return;
-    idleTimer = setTimeout(showScreensaver, ssDelayMs());
+    idleTimer = setTimeout(function () { flyBrandToClock(false); }, ssDelayMs()); /* v78 idle clock arrives with the same logo flight */
   }
   var lastMove = 0;
   function onActivity(e) {
@@ -2693,7 +2894,7 @@
     else scheduleIdle();
   });
   scheduleIdle();
-  window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver,
+  window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver, flyBrandToClock: flyBrandToClock, flyClockToBrand: flyClockToBrand,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },
                  clockRingStars: function () { return ringStars.length; },
@@ -2732,6 +2933,10 @@
   if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
     addEventListener("load", function () {
       navigator.serviceWorker.register("sw.js").then(function (reg) {
+        /* v78 check for a new version when returning to the app */
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden && reg.update) reg.update().catch(function () {});
+        });
         reg.addEventListener("updatefound", function () {
           var worker = reg.installing;
           if (!worker) return;
@@ -3218,9 +3423,11 @@
     window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") orbMouseGone(); }, { passive: true });
     window.addEventListener("pointercancel", orbMouseGone, { passive: true });
     window.addEventListener("blur", orbMouseGone);
+    var orbRunning = false;
     function frame(now) {
+      if (document.hidden) { orbRunning = false; lastT = 0; return; }
       requestAnimationFrame(frame);
-      if (document.hidden || fxActive || spaceActive ||
+      if (fxActive || spaceActive ||
           modalBack.classList.contains("open") || !prefs.stars || prefs.orbStars === false) return;
       /* v69 stars stay alive for the clock: they travel to it, orbit
          it, and glide back to the site when it closes */
@@ -3230,8 +3437,9 @@
       var W = innerWidth, H = innerHeight;
       var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.6); /* v63 phone DPR */
       [back, front].forEach(function (cv) {
-        if (cv.width !== Math.round(W * dpr)) {
-          cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        var tw = Math.round(W * dpr), th = Math.round(H * dpr);
+        if (cv.width !== tw || Math.abs(cv.height - th) > 140 * dpr) {
+          cv.width = tw; cv.height = th;
         }
       });
       var gb = gbCtx, gf = gfCtx; /* v63 cached contexts */
@@ -3282,7 +3490,7 @@
       /* BIG orb: ~92% of phone width, centred just below the logo */
       var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
       P45.orbR = Math.round(orbR);
-      var orbCx = logoCx, orbCy = logoCy + lr.height * 0.36;
+      var orbCx = logoCx, orbCy = logoCy + lr.height * 0.06; /* v78 orb centred on the logo, not sagging below it (phone screenshot) */
       /* intelligence: notice the place they are in; a new section makes
          them choose a fitting shape soon and drift to a fresh side */
       /* v77 stars know where they are, but react when you settle there —
@@ -3483,7 +3691,14 @@
       }
       gb.globalAlpha = 1; gf.globalAlpha = 1;
     }
-    requestAnimationFrame(frame);
+    function orbStart() {
+      if (orbRunning || document.hidden) return;
+      orbRunning = true; requestAnimationFrame(frame);
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) orbStart();
+    });
+    orbStart();
   }
   /* 4: v64 Space mode scroll journey — black hole at top, scenes morph
      smoothly on scroll: galaxy, molten planet, ringed planet + moon,
@@ -3756,9 +3971,11 @@
       g.globalAlpha = 1;
     }
     var SCENES = [drawBH, drawGalaxy, drawMolten, drawRinged, drawTwins, drawFinale];
+    var spaceRunning = false;
     function frame(now) {
+      if (document.hidden) { spaceRunning = false; lastNow = now; return; }
       requestAnimationFrame(frame);
-      if (!spaceActive || document.hidden) { lastNow = now; return; }
+      if (!spaceActive) { lastNow = now; return; }
       var dt = Math.min(0.05, (now - lastNow) / 1000 || 0.016); lastNow = now;
       var max = journey.scrollHeight - journey.clientHeight;
       var target = max > 0 ? Math.max(0, Math.min(1, journey.scrollTop / max)) : 0;
@@ -3772,7 +3989,8 @@
       }
       var dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 2); /* v68 4K-like detail */
       var W = innerWidth, H = innerHeight;
-      if (cv.width !== Math.round(W * dpr)) {
+      if (cv.width !== Math.round(W * dpr) ||
+          Math.abs(cv.height - Math.round(H * dpr)) > 140 * dpr) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       }
       var g = cv.getContext("2d");
@@ -3812,7 +4030,14 @@
         g.globalAlpha = 1;
       }
     }
-    requestAnimationFrame(frame);
+    function spaceStart() {
+      if (spaceRunning || document.hidden) return;
+      spaceRunning = true; requestAnimationFrame(frame);
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) spaceStart();
+    });
+    spaceStart();
   }
   /* 5: cinematic scroll — word-by-word headlines, cards slide in */
   function splitHeadlines() {
@@ -3824,15 +4049,18 @@
       }).join(" ");
     });
   }
+  var cineIO = null;
   function initCinematic() {
     document.documentElement.classList.add("cinematic-armed");
     splitHeadlines();
+    if (cineIO) cineIO.disconnect(); /* v78 no observer leak per render */
     var io2 = "IntersectionObserver" in window ? new IntersectionObserver(function (en) {
       en.forEach(function (e) {
         if (e.isIntersecting) { e.target.classList.add("cine-in"); io2.unobserve(e.target);
           setTimeout(function () { e.target.style.transitionDelay = "0s"; }, 1400); }
       });
     }, { threshold: 0.12, rootMargin: "0px 0px 10% 0px" }) : null;
+    cineIO = io2;
     document.querySelectorAll(".section-head, .card, .about, .eco").forEach(function (el, i) {
       el.style.setProperty("--ci", i % 4);
       if (io2 && !prefs.reduceMotion) io2.observe(el);
@@ -3869,7 +4097,11 @@
     ar:{k:"✦ / الكون",t:"استكشف كون NG7.",s:"خمسة عوالم. نجوم مخفية. هوية واحدة.",prog:"الاكتشافات",enter:"ادخل",found:"وجدت اكتشافًا",all:"انفتح الكون — وجدت كل النجوم ✦",mode:"التجربة",
       worlds:[["CORE","مركز NG7.","core"],["MIND","مختبر ذاكرة.","mind"],["STUDIO","ورشة إبداعية.","studio"],["FITNESS","قوة تُقاس.","fitness"],["GLASS","بيئة Liquid Glass.","glass"]]}
   };
-  var discoveries = loadJSON("ng7-discoveries-v1") || [];
+  var discoveries = loadJSON("ng7-discoveries-v1");
+  discoveries = Array.isArray(discoveries)
+    ? discoveries.filter(function (n, i, a) {
+        return Number.isInteger(n) && n >= 0 && n < 7 && a.indexOf(n) === i;
+      }) : [];
   function uniToast(msg){ var el=document.getElementById("discoveryToast"); if(!el)return;
     el.textContent=msg; el.classList.add("on"); clearTimeout(el._t);
     el._t=setTimeout(function(){el.classList.remove("on");},2600); }

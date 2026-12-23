@@ -817,3 +817,19 @@ html.reduce-motion .dock-panel,html.reduce-motion .dock-panel-inner>*{transition
 /* v68 card detail silky: compositor-only flight, no shadow paint */
 .modal.animating{box-shadow:none!important;will-change:transform}
 .modal-back.open .modal{backface-visibility:hidden}
+
+/* v78 small logo flies to the clock */
+.logo-fly{position:fixed;z-index:90;pointer-events:none;transform-origin:0 0;will-change:transform,opacity;height:auto}
+body.logo-in-clock .topbar .brand-glass img{opacity:0;transition:opacity .3s ease}
+.topbar .brand-glass img{transition:opacity .3s ease}
+body.logo-flying .ss-mark{opacity:0}
+.ss-mark{transition:opacity .45s ease}
+html[data-theme="light"] .logo-fly{filter:invert(.88)}
+
+/* v78 pro polish */
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}
+@media(forced-colors:active){
+  .glass,.card,.dock-bar,.topbar-inner{border:1px solid CanvasText}
+  .btn-primary{forced-color-adjust:none}
+}

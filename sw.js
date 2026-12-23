@@ -1,4 +1,4 @@
-var CACHE = "ng7-v80";
+var CACHE = "ng7-v81";
 var SHELL = [
   "./",
   "./index.html",
@@ -45,18 +45,32 @@ self.addEventListener("activate", function (e) {
 });
 self.addEventListener("fetch", function (e) {
   var req = e.request;
-  if (req.method !== "GET") return;
+  if (req.method !== "GET" || req.headers.get("range")) return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   var isCode = req.mode === "navigate" || /\.(?:html|js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith("/");
+  function store(res) {
+    if (res && res.ok && res.type === "basic") {
+      var copy = res.clone();
+      e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(req, copy); })
+        .catch(function () {}));
+    }
+    return res;
+  }
   if (isCode) {
+    /* v78 network-first with a timeout: a slow network falls back to the
+       cached shell instead of a blank wait (pro PWA practice) */
+    var timedOut = new Promise(function (resolve) {
+      setTimeout(function () { resolve(null); }, 3500);
+    });
     e.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
+      Promise.race([fetch(req).then(store), timedOut]).then(function (res) {
+        if (res) return res;
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+          if (hit) return hit;
+          var page = url.pathname.indexOf("admin") !== -1 ? "./admin.html" : "./index.html";
+          return caches.match(page, { ignoreSearch: true });
+        });
       }).catch(function () {
         return caches.match(req, { ignoreSearch: true }).then(function (hit) {
           if (hit) return hit;
@@ -67,16 +81,12 @@ self.addEventListener("fetch", function (e) {
     );
     return;
   }
+  /* assets: stale-while-revalidate */
   e.respondWith(
     caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      var network = fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () { return hit; });
-      return hit || network;
+      var network = fetch(req).then(store).catch(function () { return hit; });
+      if (hit) { e.waitUntil(network.catch(function () {})); return hit; }
+      return network;
     })
   );
 });

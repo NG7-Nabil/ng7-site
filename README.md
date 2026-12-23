@@ -1,14 +1,21 @@
-# NG7 — v77
+# NG7 — v78
 
-Stars follow smoothly, never tied to scroll: the orb's home centre is its
-own capped-speed smoothed state (fast scroll no longer drags/tears the
-cluster), section mood/shape/anchor changes react only once you settle in
-a place, morphs queue instead of interrupting (4.2s), place radius and
-travel lean ease. Scroll lag removed: the sky always draws the same
-pre-rendered layers (front near-stars included, crossfaded on rebuild),
-quality changes only when settled, orb particles use a pre-rendered dot
-sprite with offscreen culling and a sleeping front canvas in companion
-mode. Menu opens gradually: panel rises over .62s, rows stagger in.
+Pro hardening + logo/clock flights. Tap the small top-left logo: it flies
+to the centre, the clock appears around it, then it settles into the NG7
+below the centre. When the clock goes, the logo flies back home the same
+smooth way — and the 30s idle clock arrives with the same flight.
+
+Hardening (research-backed: INP/yield, PWA caching strategies): every
+saved config/prefs/discoveries shape is sanitized with fallbacks (poisoned
+storage can never crash the site), Admin text edits now truly stick
+(copyVersion stamp; old copy still resets once), global error recovery
+unsticks overlays, canvas GPU-context restore rebuilds, modal focus trap
++ focus return, mobile URL-bar resize wobble no longer rebuilds the sky
+mid-scroll, orb/space loops pause when hidden, service worker
+network-first with 3.5s timeout fallback + stale-while-revalidate assets
++ update check on return, Admin fail-closed biometric verify, PIN/bio/
+lockout shape checks, single-reload preview, seeded Admin sky, noscript
+fallback, fetchpriority hero logo.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
