@@ -108,3 +108,5 @@ body{background:#000}
 button,a,.btn,.chip,.lang-pill button,.seg button{transition:transform .25s cubic-bezier(.22,1,.36,1),background-color .25s ease,color .25s ease,box-shadow .25s ease}
 button:active,.btn:active,.chip:active{transform:scale(.97)}
 .lang-thumb{transition:transform .4s cubic-bezier(.22,1,.36,1),width .4s cubic-bezier(.22,1,.36,1)}
+
+.lock-card{padding-top:34px}.lock-mark{max-width:72%;height:auto;display:block;margin:0 auto}

@@ -1748,10 +1748,10 @@
         fxCtx.fillRect(0, 0, W, H);
       });
       fxCtx.save();
-      fxCtx.globalAlpha = alpha * 0.5;
-      fxCtx.translate(W * 0.82, H * 0.16);
+      fxCtx.globalAlpha = alpha * 0.34;
+      fxCtx.translate(W * 0.76, H * 0.15);
       fxCtx.rotate(-0.5 + tSec * 0.008);
-      fxCtx.drawImage(art.spiral, -U * 0.31, -U * 0.31, U * 0.62, U * 0.62);
+      fxCtx.drawImage(art.spiral, -U * 0.24, -U * 0.24, U * 0.48, U * 0.48);
       fxCtx.restore();
       fxCtx.restore();
       /* solar system plane */
@@ -1799,11 +1799,11 @@
           var rx2 = as.r * U * fit, ry2 = rx2 * tiltNow;
           var ex2 = Math.cos(th2) * rx2, ey2 = Math.sin(th2) * ry2;
           var ca2 = Math.cos(ORBIT_ROT), sa2 = Math.sin(ORBIT_ROT);
-          fxCtx.globalAlpha = alpha * as.o * 0.7 * seg(p, .10, .34);
+          fxCtx.globalAlpha = alpha * as.o * 0.38 * seg(p, .10, .34);
           fxCtx.fillStyle = "#cfc4ae";
           fxCtx.beginPath();
           fxCtx.arc(sunX + ex2 * ca2 - ey2 * sa2, sunY + ex2 * sa2 + ey2 * ca2,
-                    as.s * (near ? 1.25 : 0.8), 0, 6.283);
+                    as.s * (near ? 0.9 : 0.6), 0, 6.283);
           fxCtx.fill();
         });
         fxCtx.globalAlpha = alpha;
@@ -1816,7 +1816,7 @@
       fxCtx.globalAlpha = alpha * seg(p, 0, .20);
       fxCtx.translate(sunX, sunY);
       fxCtx.rotate(Math.sin(now * .00005) * .02);
-      var sunScale = 0.72 * (0.7 + seg(p, 0, .20) * 0.3);
+      var sunScale = 0.62 * (0.7 + seg(p, 0, .20) * 0.3);
       fxCtx.drawImage(art.sun.cv, -art.sun.half * sunScale, -art.sun.half * sunScale,
                       art.sun.half * sunScale * 2, art.sun.half * sunScale * 2);
       fxCtx.restore();
@@ -2414,10 +2414,13 @@
         out.push({ x: Math.cos(a) * t * 1.25, y: Math.sin(a) * t * .48, z: (rnd() - .5) * .18 });
       } else if (kind === 2) { /* NG7 text (unit space, scaled at draw) */
         out.push({ x: 0, y: 0, z: 0 });
-      } else if (kind === 3) { /* star */
-        a = rnd() * 6.283; t = Math.pow(rnd(), .6);
-        var rr = t * (0.55 + 0.45 * Math.abs(Math.cos(a * 2.5)));
-        out.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, z: (rnd() - .5) * .2 });
+      } else if (kind === 3) { /* star outline */
+        var seg5 = Math.floor(rnd() * 10), u5 = rnd();
+        var r1 = seg5 % 2 ? 0.42 : 0.95, r2 = seg5 % 2 ? 0.95 : 0.42;
+        var a1 = seg5 * Math.PI / 5 - Math.PI / 2, a2 = a1 + Math.PI / 5;
+        out.push({ x: Math.cos(a1) * r1 + (Math.cos(a2) * r2 - Math.cos(a1) * r1) * u5,
+                   y: Math.sin(a1) * r1 + (Math.sin(a2) * r2 - Math.sin(a1) * r1) * u5,
+                   z: (rnd() - .5) * .15 });
       } else if (kind === 4) { /* cube edges */
         var e = Math.floor(rnd() * 12), u = rnd() * 2 - 1, c = [-.62, .62];
         var A = [[c[0],c[0],c[0]],[c[1],c[0],c[0]],[c[1],c[1],c[0]],[c[0],c[1],c[0]],
@@ -2667,7 +2670,7 @@
     var g = cv.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    var R = Math.min(W, H) * 0.30, cx = W / 2, cy = H * 0.40;
+    var R = Math.min(W, H) * 0.26, cx = W / 2, cy = H * 0.45;
     P45.introPts.forEach(function (q) {
       var m = Math.max(0, Math.min(1, (p - q.d) / (1 - q.d)));
       var e = 1 - Math.pow(1 - m, 3);
