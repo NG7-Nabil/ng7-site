@@ -2703,7 +2703,8 @@
     };
     window.NG7.p45 = function () { return { ring: !!P45.ringCv,
       companion: !!P45.scrollCv, ring3d: true, orb: true, alive: true,
-      lead: P45.lead || 0, orbR: P45.orbR || 0, blend: P45.blend || 0,
+      lead: 0, orbR: P45.orbR || 0, blend: P45.blend || 0,
+      free: true, shape: P45.shapeName || "star", mood: P45.mood || "core",
       blackHole: !!P45.bhCv,
       bhPts: P45.bhPts.length }; };
     window.NG7.logoTap = logoTap;
@@ -2777,15 +2778,18 @@
     }
     return out;
   }
-  /* 1+2+3 v51: ONE particle system, BIG CLEAR ORB. A large bright 3D
-     particle sphere (like Nabil's screenshot, bigger and clearer) lives
-     around/behind the logo: back hemisphere behind the letters, front
-     hemisphere in front but dimmed over the letters/slogan so text stays
-     clean (depth occlusion). The orb rotates and breathes CONTINUOUSLY —
-     the site is alive, never waiting. On scroll the SAME stars precede
-     you: blend/shape/centre are computed from a predicted scroll position
-     (velocity lead), so they move ahead of you and morph smoothly into
-     section shapes; nothing ever spawns or despawns. */
+  /* 1+2+3 v60: ONE particle system, BIG CLEAR ORB, FREE LIVING STARS.
+     A large bright 3D particle sphere lives around/behind the logo: back
+     hemisphere behind the letters, front hemisphere in front but dimmed
+     over the letters/slogan so text stays clean (depth occlusion). The
+     orb rotates and breathes CONTINUOUSLY — the site is alive, never
+     waiting. v60 (Nabil): the stars are NOT tied to scrolling. They have
+     their own brain and clock: when the logo leaves view they descend
+     smoothly on their own timing (never dragged by scroll position or
+     speed), then wander/orbit freely around where they are, morph on
+     their own schedule into shapes that suit the section they are in,
+     lean curiously toward the pointer, play wider when you are idle and
+     calm down while you read. Nothing ever spawns or despawns. */
   function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
   function initLogoRing3D() {
     var btn = document.getElementById("logoBtn");
@@ -2808,28 +2812,50 @@
                   s: .85 + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd() }); /* per-particle stagger: transforms wave, never snap */
     }
-    /* section shapes precomputed once; scroll blends between neighbours */
+    /* free-star brain: shapes precomputed once, morphs on its own clock */
     var shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
-                     shapePoints(5, N, 1), shapePoints(1, N, 1)];
-    var zoneIds = ["collection", "about", "ecosystem"];
-    function shapeAt(y, H) {
-      /* fractional shape index from scroll: continuous, no discrete trigger */
-      var anchors = [];
-      for (var i = 0; i < zoneIds.length; i++) {
-        var el = document.getElementById(zoneIds[i]);
-        anchors.push(el ? el.offsetTop - H * 0.55 : 1e9);
-      }
-      anchors.push(document.documentElement.scrollHeight - H);
-      if (y <= anchors[0]) return 0;
-      for (var k = 0; k < 3; k++) {
-        if (y < anchors[k + 1]) {
-          var span = Math.max(1, anchors[k + 1] - anchors[k]);
-          return k + smooth01((y - anchors[k]) / span);
-        }
-      }
-      return 3;
+                     shapePoints(5, N, 1), shapePoints(1, N, 1),
+                     shapePoints(6, N, 1), shapePoints(0, N, 1),
+                     shapePoints(2, N, 1)];
+    var shapeNames = ["star", "cube", "ring", "galaxy", "helix", "sphere", "NG7"];
+    /* the shape that suits the place they are in (section mood) */
+    var moodShape = { collection: 0, universe: 3, about: 2, principles: 1,
+                      showcase: 4, roadmap: 2, faq: 5, ecosystem: 3 };
+    var brain = { e: 0, cx: -1, cy: -1, vx: 0, vy: 0,
+                  shapeFrom: 0, shapeTo: 0, morph: 1, morphStart: 0,
+                  nextMorph: 0, anchorX: 0.5, anchorY: 0.4, nextAnchor: 0,
+                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37 };
+    P45.shapeName = "star"; P45.mood = "core";
+    function brainRnd() { /* own deterministic wander stream */
+      brain.seed = (brain.seed * 9301 + 49297) % 233280;
+      return brain.seed / 233280;
     }
-    var lastY = scrollY || 0, lastT = 0, vel = 0, leadY = lastY;
+    function pickAnchor(now) {
+      /* a new free home in the viewport, alternating sides, never centre-locked */
+      brain.anchorSide = -brain.anchorSide;
+      brain.anchorX = 0.5 + brain.anchorSide * (0.06 + brainRnd() * 0.16);
+      brain.anchorY = 0.30 + brainRnd() * 0.26;
+      brain.nextAnchor = now + 7000 + brainRnd() * 5000;
+    }
+    function pickShape(now) {
+      var mood = moodShape[brain.mood];
+      var next;
+      if (mood !== undefined && mood !== brain.shapeTo && brainRnd() < 0.65) next = mood;
+      else { do { next = Math.floor(brainRnd() * shapeSets.length); }
+             while (next === brain.shapeTo); }
+      brain.shapeFrom = brain.shapeTo; brain.shapeTo = next;
+      brain.morph = 0; brain.morphStart = now;
+      var base = prefs.mode === "calm" ? 12000
+               : prefs.mode === "cinematic" ? 6000 : 8500;
+      brain.nextMorph = now + base + brainRnd() * 3500;
+      P45.shapeName = shapeNames[next];
+    }
+    var lastT = 0;
+    ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
+      window.addEventListener(ev, function () {
+        brain.lastInteract = performance.now();
+      }, { passive: true });
+    });
     /* mouse scatter lives HERE now: the rotating orb/companion particles
        flee the cursor, background stars stay calm (Nabil clarification) */
     var orbMouse = { x: -9999, y: -9999, active: false, speed: 0, lastT: 0, touch: false };
@@ -2868,39 +2894,72 @@
       var lr = btn.getBoundingClientRect();
       if (!lr.width) return;
       var sr = slogan ? slogan.getBoundingClientRect() : null;
-      var y = scrollY || 0;
-      /* SCROLL LEAD: stars precede you — predict where you are heading
-         from scroll velocity and drive blend/shape/centre from there */
       var dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000));
       lastT = now; orbMouse.speed *= Math.exp(-dt * 3.5);
-      var instVel = (y - lastY) / dt; lastY = y;
-      vel += (instVel - vel) * (1 - Math.exp(-dt / 0.09));
-      if (Math.abs(vel) < 4) vel = 0;
-      var leadTarget = y + Math.max(-H * 0.5, Math.min(H * 0.5, vel * 0.34));
-      leadY += (leadTarget - leadY) * (1 - Math.exp(-dt / 0.07));
-      P45.lead = Math.round(leadY - y);
-      /* scroll blend: 0 = orb around logo, 1 = companion shape (led) */
-      var e = smooth01(leadY / (H * 0.85));
-      P45.blend = e;
+      if (orbMouse.active) brain.lastInteract = now;
+      /* FREE DESCENT: only whether the logo is in view matters, never the
+         scroll position/speed. e glides on the stars' own clock (~2.6s),
+         so they descend smoothly and return smoothly, at their pace. */
+      var heroHome = lr.bottom > H * 0.16 && lr.top < H * 0.8;
+      var eTarget = heroHome ? 0 : 1;
+      var eStep = dt / (prefs.reduceMotion ? 0.9 : 2.6);
+      brain.e += Math.max(-eStep, Math.min(eStep, eTarget - brain.e));
+      var e = smooth01(brain.e);
+      P45.blend = e; P45.lead = 0;
       var logoCx = lr.left + lr.width / 2, logoCy = lr.top + lr.height / 2;
       /* BIG orb: ~92% of phone width, centred just below the logo */
       var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
       P45.orbR = Math.round(orbR);
       var orbCx = logoCx, orbCy = logoCy + lr.height * 0.36;
-      var leadShift = Math.max(-80, Math.min(100, vel * 0.055));
-      var cx = orbCx + (W / 2 - orbCx) * e;
-      var cy = orbCy + (H * 0.42 + leadShift - orbCy) * e
-             + (prefs.reduceMotion ? 0 : Math.sin(now * 0.0006) * 8 * e); /* alive bob */
-      var R = Math.min(W, H) * 0.34
+      /* intelligence: notice the place they are in; a new section makes
+         them choose a fitting shape soon and drift to a fresh side */
+      var mood = document.body.getAttribute("data-atmo") || "core";
+      if (mood !== brain.mood) {
+        brain.mood = mood; P45.mood = mood;
+        if (e > 0.4) {
+          brain.nextMorph = Math.min(brain.nextMorph || now + 1400, now + 1400);
+          pickAnchor(now);
+        }
+      }
+      if (!brain.nextMorph) brain.nextMorph = now + 5000;
+      if (!brain.nextAnchor) pickAnchor(now);
+      if (now >= brain.nextAnchor && e > 0.4) pickAnchor(now);
+      if (now >= brain.nextMorph && e > 0.3 && !prefs.reduceMotion) pickShape(now);
+      if (brain.morph < 1)
+        brain.morph = Math.min(1, (now - brain.morphStart) / 3200);
+      /* free wander: lissajous play around their anchor; wider when idle,
+         calmer while you interact/read; curious lean toward the pointer */
+      var idleFor = now - (brain.lastInteract || now);
+      var play = prefs.reduceMotion ? 0 : idleFor > 6000 ? 1 : 0.45;
+      var wx = Math.sin(now * 0.00021) * W * 0.055 * play
+             + Math.sin(now * 0.000083 + 1.7) * W * 0.04 * play;
+      var wy = Math.sin(now * 0.00031 + 0.6) * H * 0.045 * play
+             + Math.cos(now * 0.00011) * H * 0.03 * play;
+      var txC = brain.anchorX * W + wx, tyC = brain.anchorY * H + wy;
+      if (orbMouse.active && !orbMouse.touch && e > 0.4) {
+        txC += Math.max(-70, Math.min(70, (orbMouse.x - txC) * 0.16));
+        tyC += Math.max(-50, Math.min(50, (orbMouse.y - tyC) * 0.16));
+      }
+      if (brain.cx < 0) { brain.cx = orbCx; brain.cy = orbCy; }
+      var px0 = brain.cx, py0 = brain.cy;
+      var ck = 1 - Math.exp(-dt / 1.15); /* critically damped: no overshoot */
+      brain.cx += (txC - brain.cx) * ck;
+      brain.cy += (tyC - brain.cy) * ck;
+      brain.vx = (brain.cx - px0) / dt; brain.vy = (brain.cy - py0) / dt;
+      var cx = brain.cx, cy = brain.cy;
+      var morphDip = 1 - Math.sin(smooth01(brain.morph) * Math.PI) * 0.05;
+      var R = Math.min(W, H) * 0.34 * morphDip
             * (prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.00045) * 0.03); /* shape pulse */
       var rotY = prefs.reduceMotion ? 0.6 : now * 0.00022; /* continuous spin */
       var tiltX = 0.42 + (prefs.reduceMotion ? 0 : Math.sin(now * 0.00011) * 0.09);
       var cyr = Math.cos(rotY), syr = Math.sin(rotY);
       var cxt = Math.cos(tiltX), sxt = Math.sin(tiltX);
       var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.016;
-      var sf = shapeAt(leadY, H), si = Math.min(2, Math.floor(sf)), sm = sf - si;
-      var setA = shapeSets[si], setB = shapeSets[si + 1];
-      var shapeRot = prefs.reduceMotion ? 0.4 : now * 0.00014; /* never waits */
+      var setA = shapeSets[brain.shapeFrom], setB = shapeSets[brain.shapeTo];
+      var sm = smooth01(brain.morph);
+      /* lean into their own travel, like a living thing turning */
+      var shapeRot = prefs.reduceMotion ? 0.4
+        : now * 0.00014 + Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006));
       var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
       var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
       for (var i = 0; i < N; i++) {
