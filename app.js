@@ -2405,6 +2405,108 @@
     tick.style.transform = "rotate(" + (ti * 6) + "deg)";
     ssFace.appendChild(tick);
   }
+  /* v65 clock star ring: stars live around the dial and flee the
+     clock hands and the pointer, then glide home smoothly */
+  var ssRing = document.getElementById("ssRing");
+  var ssClockEl = ssEl ? ssEl.querySelector(".ss-clock") : null;
+  var ringCtx = ssRing && ssRing.getContext ? ssRing.getContext("2d") : null;
+  var ringStars = [], ringSize = 0, ringR = 0, ringLast = 0;
+  var handAng = { h: 0, m: 0, s: 0 };
+  var ssPointer = { x: -9999, y: -9999, down: false, moved: false, dx: 0, dy: 0 };
+  (function buildRing() {
+    var seed = 41;
+    var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    var count = Math.min(innerWidth, innerHeight) < 500 ? 150 : 230;
+    for (var i = 0; i < count; i++) {
+      ringStars.push({
+        a: rnd() * Math.PI * 2,            /* home angle on the ring */
+        rf: 1.05 + Math.pow(rnd(), 1.6) * 0.30, /* home radius / dial R */
+        x: 0, y: 0, vx: 0, vy: 0, init: false,
+        sz: rnd() < 0.10 ? 2.4 : rnd() < 0.38 ? 1.6 : 1,
+        al: 0.35 + rnd() * 0.65,
+        drift: (rnd() - 0.5) * 0.014,      /* slow orbital drift rad/s */
+        tw: rnd() * Math.PI * 2            /* twinkle phase */
+      });
+    }
+  })();
+  function ringResize() {
+    if (!ssRing || !ssClockEl) return;
+    var w = ssClockEl.clientWidth || 320;
+    var dpr = Math.min(window.devicePixelRatio || 1, w < 500 ? 1.15 : 1.5);
+    ringSize = w * 1.44; ringR = w / 2;
+    ssRing.width = Math.round(ringSize * dpr);
+    ssRing.height = Math.round(ringSize * dpr);
+    if (ringCtx) ringCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ringStars.forEach(function (st) { st.init = false; });
+  }
+  function segDist(px, py, tx, ty) {
+    var tt = Math.max(0, Math.min(1, (px * tx + py * ty) / (tx * tx + ty * ty || 1)));
+    var dx = px - tx * tt, dy = py - ty * tt;
+    return { d: Math.sqrt(dx * dx + dy * dy), dx: dx, dy: dy };
+  }
+  function drawRing(nowMs) {
+    if (!ringCtx || !ringR) return;
+    var dt = Math.min(0.05, ringLast ? (nowMs - ringLast) / 1000 : 0.016);
+    ringLast = nowMs;
+    var c = ringSize / 2, calm = !!prefs.reduceMotion;
+    /* hand tips: hour .48R, minute .72R, second .84R (hand heights) */
+    var hands = [
+      { a: handAng.s, len: 0.84, rad: 0.46, pow: 3400 },
+      { a: handAng.m, len: 0.72, rad: 0.34, pow: 1500 },
+      { a: handAng.h, len: 0.48, rad: 0.30, pow: 1100 }
+    ].map(function (h) {
+      return { tx: Math.sin(h.a) * ringR * h.len, ty: -Math.cos(h.a) * ringR * h.len,
+               rad: ringR * h.rad, pow: h.pow };
+    });
+    ringCtx.clearRect(0, 0, ringSize, ringSize);
+    for (var i = 0; i < ringStars.length; i++) {
+      var st = ringStars[i];
+      if (!calm) st.a += st.drift * dt;
+      var hx = Math.cos(st.a) * ringR * st.rf, hy = Math.sin(st.a) * ringR * st.rf;
+      if (!st.init) { st.x = hx; st.y = hy; st.vx = st.vy = 0; st.init = true; }
+      if (!calm) {
+        /* spring home + damping = smooth return, no rebound snap */
+        st.vx += (hx - st.x) * 3.2 * dt; st.vy += (hy - st.y) * 3.2 * dt;
+        for (var j = 0; j < hands.length; j++) {
+          var sd = segDist(st.x, st.y, hands[j].tx, hands[j].ty);
+          if (sd.d < hands[j].rad && sd.d > 0.01) {
+            var f = (1 - sd.d / hands[j].rad); f = f * f * hands[j].pow * dt / sd.d;
+            st.vx += sd.dx * f; st.vy += sd.dy * f;
+          }
+        }
+        /* pointer / touch flee */
+        var pdx = st.x - ssPointer.x, pdy = st.y - ssPointer.y;
+        var pd = Math.sqrt(pdx * pdx + pdy * pdy), prad = Math.max(70, ringR * 0.42);
+        if (pd < prad) {
+          if (pd <= 0.01) { var pl = Math.sqrt(st.x * st.x + st.y * st.y) || 1; pdx = st.x / pl; pdy = st.y / pl; pd = 1; }
+          var pf = (1 - pd / prad); pf = pf * pf * 4200 * dt / pd;
+          st.vx += pdx * pf; st.vy += pdy * pf;
+        }
+        var damp = Math.pow(0.12, dt); /* frame-rate independent */
+        st.vx *= damp; st.vy *= damp;
+        st.x += st.vx * dt; st.y += st.vy * dt;
+      } else { st.x = hx; st.y = hy; }
+      var tw = calm ? 1 : 0.78 + 0.22 * Math.sin(nowMs / 900 + st.tw);
+      ringCtx.globalAlpha = st.al * tw;
+      ringCtx.fillStyle = "#eef1f6";
+      ringCtx.beginPath();
+      ringCtx.arc(c + st.x, c + st.y, st.sz, 0, 6.2832);
+      ringCtx.fill();
+      if (st.sz > 2) {
+        ringCtx.globalAlpha = st.al * tw * 0.16;
+        ringCtx.beginPath();
+        ringCtx.arc(c + st.x, c + st.y, st.sz * 3.2, 0, 6.2832);
+        ringCtx.fill();
+      }
+    }
+    ringCtx.globalAlpha = 1;
+  }
+  function ssPointerPos(e) {
+    if (!ssClockEl) return;
+    var r = ssClockEl.getBoundingClientRect();
+    ssPointer.x = e.clientX - (r.left + r.width / 2);
+    ssPointer.y = e.clientY - (r.top + r.height / 2);
+  }
   var idleTimer = null, clockRaf = null, ssActive = false, ssLastMin = "";
   var inPreview = false;
   try { inPreview = window.self !== window.top; } catch (e) { inPreview = true; }
@@ -2414,6 +2516,7 @@
     var sec = now.getSeconds() + now.getMilliseconds() / 1000;
     var min = now.getMinutes() + sec / 60;
     var hr = (now.getHours() % 12) + min / 60;
+    handAng.h = hr * Math.PI / 6; handAng.m = min * Math.PI / 30; handAng.s = sec * Math.PI / 30;
     if (ssHour) ssHour.style.transform = "rotate(" + (hr * 30) + "deg)";
     if (ssMinute) ssMinute.style.transform = "rotate(" + (min * 6) + "deg)";
     if (ssSecond) ssSecond.style.transform = "rotate(" + (sec * 6) + "deg)";
@@ -2437,12 +2540,15 @@
     if (ssActive || prefs.screensaver === false || ssBlocked()) { scheduleIdle(); return; }
     ssActive = true;
     ssLastMin = "";
+    ssPointer.x = ssPointer.y = -9999; ssPointer.down = ssPointer.moved = false;
+    ringLast = 0; ringResize();
     document.body.classList.add("screensaver-on");
     ssEl.setAttribute("aria-hidden", "false");
     /* continuous sweep: second hand glides via rAF, no stepping */
-    var sweep = function () {
+    var sweep = function (ts) {
       if (!ssActive) return;
       updateClock();
+      drawRing(ts || performance.now());
       clockRaf = requestAnimationFrame(sweep);
     };
     sweep();
@@ -2461,7 +2567,32 @@
   }
   var lastMove = 0;
   function onActivity(e) {
-    if (ssActive) { hideScreensaver(); scheduleIdle(); return; }
+    if (ssActive) {
+      /* v65: dismiss ONLY on click/tap — mouse move plays with the
+         ring stars and never wakes; drag plays too, tap wakes */
+      if (e.type === "pointermove" || e.type === "touchmove") {
+        var t = e.touches && e.touches[0] ? e.touches[0] : e;
+        ssPointerPos(t);
+        if (ssPointer.down &&
+            Math.abs(t.clientX - ssPointer.dx) + Math.abs(t.clientY - ssPointer.dy) > 14)
+          ssPointer.moved = true;
+        return;
+      }
+      if (e.type === "pointerdown" || e.type === "touchstart") {
+        var d = e.touches && e.touches[0] ? e.touches[0] : e;
+        ssPointer.down = true; ssPointer.moved = false;
+        ssPointer.dx = d.clientX; ssPointer.dy = d.clientY;
+        ssPointerPos(d);
+        return;
+      }
+      if (e.type === "pointerup" || e.type === "touchend") {
+        var wasTap = ssPointer.down && !ssPointer.moved;
+        ssPointer.down = false; ssPointer.moved = false;
+        if (wasTap) { hideScreensaver(); scheduleIdle(); }
+        return;
+      }
+      return; /* keydown / wheel / scroll never dismiss the clock */
+    }
     if (e && (e.type === "pointermove" || e.type === "scroll" || e.type === "wheel")) {
       var now = Date.now();
       if (now - lastMove < 400) return;
@@ -2469,9 +2600,11 @@
     }
     scheduleIdle();
   }
-  ["pointerdown", "pointermove", "pointerup", "keydown", "scroll", "touchstart", "touchmove", "wheel"].forEach(function (ev) {
+  ["pointerdown", "pointermove", "pointerup", "keydown", "scroll", "touchstart", "touchmove", "touchend", "wheel"].forEach(function (ev) {
     addEventListener(ev, onActivity, { passive: true });
   });
+  addEventListener("resize", function () { if (ssActive) ringResize(); }, { passive: true });
+  document.addEventListener("pointerleave", function () { ssPointer.x = ssPointer.y = -9999; });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { hideScreensaver(); if (idleTimer) clearTimeout(idleTimer); }
     else scheduleIdle();
@@ -2480,6 +2613,7 @@
   window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },
+                 clockRingStars: function () { return ringStars.length; },
                  isSpaceModeOn: function () { return spaceActive; } };
   var toastEl = document.getElementById("toast"), toastTimer = null;
   function showToast(msg, onTap) {

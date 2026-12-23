@@ -10,6 +10,15 @@
 - المشاريع: NG7 // STUDIO · MIND · FITNESS · GLASS (قريبًا)، مع مفتاح
   جاهز/غير جاهز لكل مشروع من Admin.
 
+## v65 — clock star ring
+Idle clock (30s) now has a living star ring around the dial
+(150 phone / 230 desktop, silver, slow drift + twinkle). Stars flee
+the clock hands as they approach (second hand strongest) and flee
+mouse/touch, then glide home on a damped spring — smooth, no snap.
+Clock dismisses ONLY on click/tap: mouse move and drag play with
+the stars and never wake it; keydown/wheel/scroll do not dismiss.
+Reduced-motion = calm static ring. Regression 408/408, SW ng7-v68.
+
 ## v64 — Space mode scroll journey
 Space mode reworked: black hole at top (Interstellar-style accretion
 disk, gold/blue-white one side, red-orange other, lensing halo above
