@@ -1169,11 +1169,12 @@
        fixed with gentle parallax only, no scatter/drift (Nabil) */
     var tiltTarget = { x: 0, y: 0 };
     var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
+    var skyPhone = Math.min(innerWidth, innerHeight) < 500; /* v83 phone smoothness */
     var tiltAmp = 1.7; /* same strength in main UI and space mode (Nabil) */
     /* background stars: fixed, calm parallax only — no drift, no scatter.
        (Alive motion lives in the orb, glass sheen, logo breathing.) */
     function aliveOff(layer, now) { /* v55 living universe: barely-there drift, deeper = slower */
-      if (!now || prefs.reduceMotion) return { x: 0, y: 0 };
+      if (!now || prefs.reduceMotion || skyPhone) return { x: 0, y: 0 }; /* v83 sub-3px drift is invisible on phone but kept 12 full-screen layers repainting forever */
       var amp = 0.5 + layer * 0.55, t = now / 1000;
       return { x: Math.sin(t * 0.05 + layer * 1.7) * amp, y: Math.cos(t * 0.04 + layer * 2.3) * amp * 0.7 };
     }
@@ -1220,7 +1221,7 @@
     function resize() {
       var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
       var oldW = W, oldH = H; /* v76 keep the same stars, scaled — never a sudden new sky */
-      W = innerWidth; H = innerHeight;
+      W = innerWidth; H = innerHeight; skyPhone = Math.min(W, H) < 500;
       [starCanvas, meteorCanvas, frontCanvas].forEach(function (c) { if (!c) return;
         c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
       });
@@ -1374,8 +1375,9 @@
         if (tiltSmooth[mi].x !== tiltTarget.x || tiltSmooth[mi].y !== tiltTarget.y) mouseSettled = false;
       }
       var mOff = mouseOffsets();
+      var anyFading = false;
       for (var fdi = 0; fdi < stars.length; fdi++)
-        if (stars[fdi].fade < 1) stars[fdi].fade = Math.min(1, stars[fdi].fade + dt / 1.4); /* v76 fade-in */
+        if (stars[fdi].fade < 1) { anyFading = true; stars[fdi].fade = Math.min(1, stars[fdi].fade + dt / 1.4); } /* v76 fade-in */
       /* v77 background stars stay calm — no drift, no scatter, and no
          per-star redraw while scrolling: pre-rendered layers only, so
          scroll speed can never change how the sky is drawn */
@@ -1420,7 +1422,7 @@
                           LAYERS[LAYERS.length - 1].factor * parAmt + fav.y, H + 8);
           var fdx = mOff[LAYERS.length - 1].x + fav.x - 40;
           var fdy = mOff[LAYERS.length - 1].y - 40;
-          var breatheA = prefs.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(now / 760);
+          var breatheA = prefs.reduceMotion ? 1 : skyPhone ? 0.96 : 0.93 + 0.07 * Math.sin(now / 760); /* v83 constant on phone so the sky can sleep */
           function drawFront(img, a) {
             if (!img || a <= 0.003) return;
             fctx.globalAlpha = a;
@@ -1458,7 +1460,8 @@
       });
       /* calm sky sleeps when settled (meteors wake it); alive motion is
          in the orb/glass/logo, background stars stay fixed + parallax */
-      if (!staticFrame && prefs.reduceMotion && meteors.length === 0 && mouseSettled && scatterSettled &&
+      if (!staticFrame && (prefs.reduceMotion || skyPhone) && meteors.length === 0 && mouseSettled && scatterSettled &&
+          !anyFading && layerFade >= 1 && Math.abs(parAmt - (prefs.parallax ? 1 : 0)) < 0.01 &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -1466,7 +1469,7 @@
         clearTimeout(sleepTimer);
         sleepTimer = setTimeout(function () {
           sleeping = false; meteorTimer = 0;
-          if (showStars && prefs.stars && !prefs.reduceMotion && !document.hidden) start();
+          if (showStars && prefs.stars && !document.hidden) start(); /* v83 meteors wake the sleeping phone sky */
         }, Math.min(Math.max(meteorTimer, 0.4), 7) * 1000);
       }
     }
@@ -1478,7 +1481,7 @@
     }
     function stop() { running = false; sleeping = false; clearTimeout(sleepTimer); cancelAnimationFrame(raf); }
     function wakeOnScroll() {
-      if (sleeping && showStars && prefs.stars && !prefs.reduceMotion) start();
+      if (sleeping && showStars && prefs.stars) start(); /* v83 scroll wakes it instantly */
     }
     window.addEventListener("scroll", wakeOnScroll, { passive: true });
     window.addEventListener("pointermove", function (e) {
@@ -3342,7 +3345,7 @@
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
     var slogan = document.querySelector(".hero-slogan");
-    var rnd = p45rand(777), N = innerWidth < 700 ? 340 : 820, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
+    var rnd = p45rand(777), N = innerWidth < 700 ? 300 : 820 /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
     for (var i = 0; i < N; i++) {
       /* Fibonacci sphere: even, clear coverage like the screenshot */
       var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
@@ -3350,7 +3353,7 @@
       var shell = 0.94 + rnd() * 0.10;
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
-                  s: (innerWidth < 700 ? 1.05 : .85) + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
+                  s: (innerWidth < 700 ? 1.14 : .85) + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd(), ovx: 0, ovy: 0 }); /* v76 flee velocity: continuous, no snap */
     }
     /* free-star brain: shapes precomputed once, morphs on its own clock */
@@ -3763,7 +3766,7 @@
             var dys = Math.max(sr.top - yy, 0, yy - sr.bottom);
             rd = Math.min(rd, dxs * dxs + dys * dys);
           }
-          textDim = 0.14 + 0.86 * smooth01(Math.sqrt(rd) / 48);
+          textDim = rd >= 2304 ? 1 : 0.14 + 0.86 * smooth01(Math.sqrt(rd) / 48); /* v83 no sqrt for far particles */
         }
         var frontA = alpha * bf * (1 - ei) * textDim;
         var backA = alpha * (1 - bf * (1 - ei));
@@ -4059,7 +4062,7 @@
       g.globalAlpha = 1;
     }
     var SCENES = [drawBH, drawGalaxy, drawMolten, drawRinged, drawTwins, drawFinale];
-    var spaceRunning = false;
+    var spaceRunning = false, spaceCtx = null;
     function frame(now) {
       if (document.hidden) { spaceRunning = false; lastNow = now; return; }
       requestAnimationFrame(frame);
@@ -4075,13 +4078,13 @@
         lastScene = scene;
         caption.textContent = (CAP[lang] || CAP.en)[scene];
       }
-      var dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 2); /* v68 4K-like detail */
+      var dpr = Math.min(devicePixelRatio || 1, phone ? 1.5 : 2); /* v83 phone smoothness: 1.5 still crisp, 44% fewer pixels than DPR2 */
       var W = innerWidth, H = innerHeight;
       if (cv.width !== Math.round(W * dpr) ||
           Math.abs(cv.height - Math.round(H * dpr)) > 140 * dpr) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       }
-      var g = cv.getContext("2d");
+      var g = spaceCtx || (spaceCtx = cv.getContext("2d")); /* v83 cached */
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
       var t = now * 0.001;
@@ -4104,17 +4107,15 @@
       }
       if (warp > 0.18 && !prefs.reduceMotion) { /* star streaks between places */
         g.strokeStyle = "rgba(230,238,250,.5)"; g.lineCap = "round";
+        g.globalAlpha = (warp - 0.18) * 0.55; g.lineWidth = 1.3; g.beginPath(); /* v83 one batched stroke, not 46 */
         for (var wi = 0; wi < 46; wi++) {
           var wa = (wi * 2.39996 + Math.floor(t * 2) * 0.7) % 6.283;
           var wr = (0.16 + ((wi * 37) % 70) / 100) * Math.min(W, H);
           var wl = warp * 90;
-          g.globalAlpha = (warp - 0.18) * 0.55;
-          g.lineWidth = 1.3;
-          g.beginPath();
           g.moveTo(W / 2 + Math.cos(wa) * wr, H * 0.46 + Math.sin(wa) * wr);
           g.lineTo(W / 2 + Math.cos(wa) * (wr + wl), H * 0.46 + Math.sin(wa) * (wr + wl));
-          g.stroke();
         }
+        g.stroke();
         g.globalAlpha = 1;
       }
     }
@@ -4216,16 +4217,23 @@
         orb.style.transform="translate("+x.toFixed(1)+"px,"+y.toFixed(1)+"px) scale("+(1+Math.min(.12,Math.abs(vy)*.004))+")";
         if(Math.abs(x)+Math.abs(y)+Math.abs(vx)+Math.abs(vy)>0.15) raf=requestAnimationFrame(spring); }
       function impulse(dx,dy){ if(prefs.reduceMotion)return; vx+=dx; vy+=dy; if(!raf)raf=requestAnimationFrame(spring); }
-      orb.addEventListener("pointermove",function(e){ var r=orb.getBoundingClientRect();
+      var orbRect=null;
+      orb.addEventListener("pointerenter",function(){ orbRect=orb.getBoundingClientRect(); },{passive:true});
+      orb.addEventListener("pointerleave",function(){ orbRect=null; },{passive:true});
+      orb.addEventListener("pointermove",function(e){ var r=orbRect||(orbRect=orb.getBoundingClientRect()); /* v83 cached rect */
         impulse((e.clientX-r.left-r.width/2)*0.012,(e.clientY-r.top-r.height/2)*0.012); },{passive:true});
       orb.addEventListener("click",function(){ impulse((Math.random()-0.5)*7,-6); blip(); });
       orb.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){e.preventDefault();impulse(0,-6);} });
     });
     box.querySelectorAll(".world-enter").forEach(function(b){
       b.addEventListener("click",function(){ var id=b.getAttribute("data-world");
-        portalTo(function(){ if(id==="core"){ document.getElementById("top").scrollIntoView({behavior:prefs.reduceMotion?"auto":"smooth"}); }
+        portalTo(function(){ var beh=prefs.reduceMotion?"auto":"smooth";
+          function go(el,center){ if(!el)return;
+            if(el.scrollIntoView)el.scrollIntoView({behavior:beh,block:center?"center":"start"}); /* v83 guard old webviews */
+            else window.scrollTo({top:0,behavior:beh}); }
+          if(id==="core"){ go(document.getElementById("top")); }
           else { var card=document.querySelector('#cards .card[data-card="ng7-'+id+'"]')||document.querySelector("#cards .card");
-            if(card){ card.scrollIntoView({behavior:prefs.reduceMotion?"auto":"smooth",block:"center"}); setTimeout(function(){openDetail('ng7-'+id,card);},prefs.reduceMotion?0:650); } } }); });
+            if(card){ go(card,true); setTimeout(function(){openDetail('ng7-'+id,card);},prefs.reduceMotion?0:650); } } }); });
     });
     uniProgress();
   }

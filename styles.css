@@ -694,7 +694,7 @@ body.is-scrolling .card::after,body.is-scrolling .about::after,body.is-scrolling
 .card{position:relative;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.85;background:radial-gradient(420px 240px at 85% -10%,color-mix(in srgb,var(--accent,#c9d2e4) 16%,transparent),transparent 65%)}
 .card:hover{border-color:color-mix(in srgb,var(--accent,#c9d2e4) 45%,rgba(255,255,255,.14))}
-.reveal{transition:opacity .95s var(--lux),transform .95s var(--lux),filter .95s var(--lux)}
+.reveal{transition:opacity .95s var(--lux),transform .95s var(--lux)} /* v83 no filter transition: costly, nothing to animate */
 .section-head h2{text-shadow:0 0 34px rgba(170,190,235,.14)}
 body.is-scrolling #atmo .neb,body.is-scrolling .galaxy-glow{animation-play-state:paused}
 @media(max-width:760px){#atmo .neb{filter:blur(44px);opacity:.38}#cursorLight{display:none}}
@@ -833,4 +833,14 @@ p{text-wrap:pretty}
 @media(forced-colors:active){
   .glass,.card,.dock-bar,.topbar-inner{border:1px solid CanvasText}
   .btn-primary{forced-color-adjust:none}
+}
+
+/* v83 phone smoothness: full-screen #atmo filters (hue-rotate/saturate)
+   repainted the whole animated nebula every frame on mobile GPUs.
+   Same mood via opacity only; world orbs drop will-change/shadow cost. */
+@media(max-width:760px){
+  body[data-atmo] #atmo,html[data-mode="cinematic"] #atmo{filter:none}
+  html[data-mode="cinematic"] #atmo{opacity:1}
+  .world-orb{will-change:auto;box-shadow:0 0 20px rgba(150,180,235,.28),inset -12px -14px 28px rgba(0,0,0,.65)}
+  body.is-scrolling .discovery,body.is-scrolling .ss-orbit{animation-play-state:paused}
 }
