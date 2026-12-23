@@ -959,7 +959,7 @@
       else if (kind === "close") seq = [[.8, 0, .9], [.65, .14, .5]];
       else if (kind === "language") seq = [[1.1, 0, .8], [1.4, .12, .75]];
       else if (kind === "logo") seq = [[.95, 0, .8], [1.15, .11, .8], [1.35, .22, .78], [1.6, .35, .7]];
-      else if (kind === "fx-galaxy") seq = [[1.4, 0, .55], [1.1, .5, .55], [.85, 1, .6]];
+      else if (kind === "fx-galaxy") seq = [[1.15, 0, .7]]; /* once only (Nabil) */
       else seq = [[1, 0, .9]];
       seq.forEach(function (n) { dropNote(ctx, n[0], n[1], n[2]); });
     } catch (e) {   }
@@ -1328,8 +1328,8 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  /* one logo effect only: the space / planets scene (10s), 7s rest after */
-  var LOGO_FX = [{ id: "galaxy", dur: 10000 }];
+  /* one logo effect only: the space / planets scene (15s), 7s rest after */
+  var LOGO_FX = [{ id: "galaxy", dur: 15000 }];
   var LOGO_COOLDOWN = 7000;
   var fxActive = null, fxStart = 0, fxRaf = 0;
   var fxHandledAt = -1000, fxCooldownUntil = 0;
@@ -1354,14 +1354,14 @@
   /* orbital system (reel recreation): o = orbit radius x min(W,H),
      w = angular speed rad/s, ph = start phase, r = planet radius x min(W,H) */
   var PLANETS = [
-    { o: .155, w: .55, ph: 2.45, r: .0115, c1: "#ddd3c2", c2: "#5f574c", type: "mercury", atm: "rgba(220,205,180," },
-    { o: .235, w: .42, ph: 5.55, r: .019,  c1: "#f4e0b4", c2: "#8f6f42", type: "venus", atm: "rgba(250,220,165," },
-    { o: .325, w: .34, ph: 4.49, r: .021,  c1: "#b7d9f2", c2: "#274f78", type: "earth", atm: "rgba(140,195,255," },
-    { o: .415, w: .27, ph: 3.65, r: .016,  c1: "#efa87f", c2: "#7c3f27", type: "mars", atm: "rgba(240,175,135," },
-    { o: .575, w: .175, ph: 2.95, r: .047, c1: "#f0dcba", c2: "#8f6c44", type: "jupiter", atm: "rgba(245,222,180," },
-    { o: .755, w: .128, ph: 3.40, r: .039, c1: "#f5e7c0", c2: "#97804f", type: "saturn", ring: true, atm: "rgba(248,230,185," },
-    { o: .935, w: .092, ph: 1.55, r: .027, c1: "#c8e8ea", c2: "#4f7d88", type: "uranus", atm: "rgba(175,230,235," },
-    { o: 1.10, w: .072, ph: 4.35, r: .026, c1: "#b4cbf2", c2: "#314f88", type: "neptune", atm: "rgba(150,185,255," }
+    { o: 0.090, w: .55, ph: 2.45, r: 0.010, c1: "#ddd3c2", c2: "#5f574c", type: "mercury", atm: "rgba(220,205,180," },
+    { o: 0.140, w: .42, ph: 5.55, r: 0.016,  c1: "#f4e0b4", c2: "#8f6f42", type: "venus", atm: "rgba(250,220,165," },
+    { o: 0.190, w: .34, ph: 4.49, r: 0.018,  c1: "#b7d9f2", c2: "#274f78", type: "earth", atm: "rgba(140,195,255," },
+    { o: 0.240, w: .27, ph: 3.65, r: 0.014,  c1: "#efa87f", c2: "#7c3f27", type: "mars", atm: "rgba(240,175,135," },
+    { o: 0.320, w: .175, ph: 2.95, r: 0.040, c1: "#f0dcba", c2: "#8f6c44", type: "jupiter", atm: "rgba(245,222,180," },
+    { o: 0.380, w: .128, ph: 3.40, r: 0.033, c1: "#f5e7c0", c2: "#97804f", type: "saturn", ring: true, atm: "rgba(248,230,185," },
+    { o: 0.420, w: .092, ph: 1.55, r: 0.023, c1: "#c8e8ea", c2: "#4f7d88", type: "uranus", atm: "rgba(175,230,235," },
+    { o: 0.460, w: .072, ph: 4.35, r: 0.022, c1: "#b4cbf2", c2: "#314f88", type: "neptune", atm: "rgba(150,185,255," }
   ];
   var ORBIT_TILT = 0.42, ORBIT_ROT = -0.07;
   function galSeed(seed) {
@@ -1642,8 +1642,8 @@
     if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
     } else {
-      /* reel recreation: Sun near center, planets on tilted elliptical
-         orbits over a Milky Way band, camera drifts + zooms toward Earth */
+      /* Sun near center, all 8 planets framed on tilted elliptical orbits
+         over a Milky Way band; camera rotates gently, slight push-in only */
       var fadeIn = seg(p, 0, .14), fadeOut = 1 - seg(p, .86, 1);
       var alpha = Math.min(fadeIn, fadeOut);
       var tSec = (now - fxStart) / 1000;
@@ -1653,31 +1653,31 @@
       fxCtx.fillStyle = "rgba(0,0,0," + (0.97 * alpha) + ")";
       fxCtx.fillRect(0, 0, W, H);
       /* planet positions this frame */
+      var fit = Math.min(1, (W / 2 - 16) / (0.46 * U * 1.08),
+                            (H / 2 - 16) / (0.46 * U * ORBIT_TILT * 1.08 + U * 0.05));
       var bodies = PLANETS.map(function (pl, j) {
         var th = pl.ph + tSec * pl.w;
-        var rx = pl.o * U, ry = rx * ORBIT_TILT;
+        var rx = pl.o * U * fit, ry = rx * ORBIT_TILT;
         var ex = Math.cos(th) * rx, ey = Math.sin(th) * ry;
         var ca = Math.cos(ORBIT_ROT), sa = Math.sin(ORBIT_ROT);
         var depth = (Math.sin(th) + 1) / 2; /* 0 far side, 1 near side */
         return { pl: pl, j: j, th: th, rx: rx, ry: ry, depth: depth,
                  x: sunX + ex * ca - ey * sa, y: sunY + ex * sa + ey * ca,
-                 pr: Math.max(2.6, pl.r * U) * (0.80 + depth * 0.42) };
+                 pr: Math.max(2.4, pl.r * U * fit) * (0.85 + depth * 0.30) };
       });
-      var earth = bodies[2];
-      /* camera: slow push-in toward Earth, then ease back for the return */
-      var zoomIn = seg(p, .06, .80) * (1 - seg(p, .86, .99));
-      var camZ = 1 + zoomIn * 0.80;
-      var focX = sunX + (earth.x - sunX) * zoomIn * 0.58;
-      var focY = sunY + (earth.y - sunY) * zoomIn * 0.58;
-      var driftX = Math.sin(tSec * 0.11) * W * 0.008;
-      var driftY = Math.cos(tSec * 0.09) * H * 0.006;
+      /* camera (Nabil): NO zoom onto Earth — gentle rotation to show all
+         planets + only a slight push-in to clarify, focus stays on Sun */
+      var zoomIn = seg(p, .08, .82) * (1 - seg(p, .88, .99));
+      var camZ = 1 + zoomIn * 0.07;
+      var camRot = (seg(p, .05, .95) - .5) * 0.07;
+      var driftX = Math.sin(tSec * 0.07) * W * 0.006;
+      var driftY = Math.cos(tSec * 0.06) * H * 0.004;
       function cam(par) {
         var z = 1 + (camZ - 1) * par;
         fxCtx.translate(W / 2 + driftX * par, H / 2 + driftY * par);
-        fxCtx.rotate((seg(p, 0, 1) - .5) * 0.010 * par);
+        fxCtx.rotate(camRot * par);
         fxCtx.scale(z, z);
-        fxCtx.translate(-(W / 2 + (focX - W / 2) * par),
-                        -(H / 2 + (focY - H / 2) * par));
+        fxCtx.translate(-W / 2, -H / 2);
       }
       /* background: Milky Way + dense stars, gentler parallax */
       fxCtx.save(); fxCtx.globalAlpha = alpha; cam(0.30);
