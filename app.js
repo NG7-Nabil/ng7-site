@@ -167,7 +167,7 @@
       b.setAttribute("aria-pressed", b.getAttribute("data-lang") === lang ? "true" : "false");
     });
     cardsEl.innerHTML = visibleProjects().map(function (p, i) {
-      return '<article class="card glass" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
+      return '<article class="card glass proj-' + esc(String(p.id).replace(/[^a-z0-9-]/gi, '')) + '" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
         '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
@@ -1047,7 +1047,11 @@
     var tiltAmp = 1.7; /* same strength in main UI and space mode (Nabil) */
     /* background stars: fixed, calm parallax only — no drift, no scatter.
        (Alive motion lives in the orb, glass sheen, logo breathing.) */
-    function aliveOff(layer, now) { return { x: 0, y: 0 }; }
+    function aliveOff(layer, now) { /* v55 living universe: barely-there drift, deeper = slower */
+      if (!now || prefs.reduceMotion) return { x: 0, y: 0 };
+      var amp = 0.5 + layer * 0.55, t = now / 1000;
+      return { x: Math.sin(t * 0.05 + layer * 1.7) * amp, y: Math.cos(t * 0.04 + layer * 2.3) * amp * 0.7 };
+    }
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
         return { x: mouseSmooth[i].x * L.mouse * parAmt + tiltSmooth[i].x * tiltAmp * L.mouse,
@@ -1275,7 +1279,7 @@
           var av2 = aliveOff(s.layer, now);
           var x = wrap(s.x + mOff[s.layer].x + av2.x, W + 8) - 4 + s.ox;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y + av2.y, H + 8) - 4 + s.oy;
-          var twk = 1; /* calm background: no twinkle */
+          var twk = s.hero ? 0.86 + 0.14 * Math.sin(now / 850 + s.phase * 7) : 1; /* v55 gentle twinkle, hero stars only */
           var alpha = Math.min(1, s.a * bright * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
@@ -1297,7 +1301,7 @@
           var av3 = aliveOff(fs.layer, now);
           var fx = wrap(fs.x + mOff[fs.layer].x + av3.x, W + 8) - 4 + fs.ox;
           var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y + av3.y, H + 8) - 4 + fs.oy;
-          var ftwk = 1; /* calm background: no twinkle */
+          var ftwk = 0.9 + 0.1 * Math.sin(now / 760 + fs.phase * 9); /* v55 gentle twinkle front layer */
           var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (0.92 + 0.14 * ftwk);
           var falpha = Math.min(1, fs.a * bright * ftwk * (0.75 + fz * 0.45)) * (light ? 0.5 : 1);
           var fstretch = staticFrame ? 0
@@ -1337,7 +1341,7 @@
       });
       /* calm sky sleeps when settled (meteors wake it); alive motion is
          in the orb/glass/logo, background stars stay fixed + parallax */
-      if (!staticFrame && meteors.length === 0 && mouseSettled && scatterSettled &&
+      if (!staticFrame && prefs.reduceMotion && meteors.length === 0 && mouseSettled && scatterSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
         running = false; sleeping = true;
@@ -2836,6 +2840,24 @@
       else el.classList.add("cine-in");
     });
   }
+  (function initCursorLight() { /* v55 cursor-following light, inertia lerp */
+    var el = document.getElementById("cursorLight");
+    if (!el || prefs.reduceMotion || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;
+    var tx = innerWidth / 2, ty = innerHeight / 3, x = tx, y = ty, raf = 0, on = false;
+    function loop() {
+      raf = 0; x += (tx - x) * 0.08; y += (ty - y) * 0.08;
+      el.style.transform = "translate(" + (x - 260) + "px," + (y - 260) + "px)";
+      if (on && (Math.abs(tx - x) > 0.4 || Math.abs(ty - y) > 0.4)) raf = requestAnimationFrame(loop);
+    }
+    addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      tx = e.clientX; ty = e.clientY;
+      if (!on) { on = true; el.classList.add("on"); }
+      if (!raf && !document.hidden) raf = requestAnimationFrame(loop);
+    }, { passive: true });
+    document.addEventListener("mouseleave", function () { on = false; el.classList.remove("on"); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; } });
+  })();
   initLogoRing3D(); initBlackHole();
   render();
   applyPrefs();

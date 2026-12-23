@@ -675,3 +675,26 @@ body.is-scrolling .topbar-inner,body.is-scrolling .dock{-webkit-backdrop-filter:
 body.is-scrolling .card::after,body.is-scrolling .about::after,body.is-scrolling .eco::after,body.is-scrolling .marquee-track,body.is-scrolling .logo-btn,body.is-scrolling .orbit i,body.is-scrolling .hero-slogan,body.is-scrolling .chip i,body.is-scrolling .hero-hint,body.is-scrolling .dock-bar .ic,body.is-scrolling .bento-mark,body.is-scrolling .tl-dot{animation-play-state:paused}
 .reveal,.card,.about,.eco{transform:translateZ(0)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/*v55 Living Digital Universe: nebula atmosphere, cursor light, project identities*/
+#atmo{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+#atmo .neb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.5;will-change:transform,opacity}
+.neb-a{width:62vmax;height:62vmax;left:-22vmax;top:-28vmax;background:radial-gradient(circle,rgba(88,120,190,.16),rgba(50,70,130,.06) 55%,transparent 72%);animation:nebDrift 64s ease-in-out infinite alternate}
+.neb-b{width:54vmax;height:54vmax;right:-20vmax;top:32vh;background:radial-gradient(circle,rgba(150,165,205,.12),rgba(90,105,160,.05) 55%,transparent 72%);animation:nebDrift 82s ease-in-out infinite alternate-reverse}
+.neb-c{width:46vmax;height:46vmax;left:8vw;bottom:-26vmax;background:radial-gradient(circle,rgba(120,130,180,.10),transparent 70%);animation:nebDrift 96s ease-in-out infinite alternate}
+.galaxy-glow{position:absolute;width:34vmax;height:12vmax;right:4vw;top:12vh;border-radius:50%;transform:rotate(-24deg);background:radial-gradient(ellipse,rgba(235,240,250,.10),rgba(160,175,215,.05) 45%,transparent 72%);filter:blur(28px);animation:galPulse 18s ease-in-out infinite}
+@keyframes nebDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(4vmax,2.5vmax,0) scale(1.08)}}
+@keyframes galPulse{0%,100%{opacity:.55}50%{opacity:.95}}
+#cursorLight{position:fixed;left:0;top:0;width:520px;height:520px;border-radius:50%;pointer-events:none;z-index:2;opacity:0;transition:opacity .6s ease;background:radial-gradient(circle,rgba(190,205,240,.09),rgba(140,160,215,.04) 42%,transparent 68%);mix-blend-mode:screen;will-change:transform}
+#cursorLight.on{opacity:1}
+.glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -18px 34px rgba(120,145,205,.05),0 24px 60px rgba(0,0,0,.45)}
+.card{position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.85;background:radial-gradient(420px 240px at 85% -10%,color-mix(in srgb,var(--accent,#c9d2e4) 16%,transparent),transparent 65%)}
+.card:hover{border-color:color-mix(in srgb,var(--accent,#c9d2e4) 45%,rgba(255,255,255,.14))}
+.reveal{transition:opacity .95s var(--lux),transform .95s var(--lux),filter .95s var(--lux)}
+.section-head h2{text-shadow:0 0 34px rgba(170,190,235,.14)}
+body.is-scrolling #atmo .neb,body.is-scrolling .galaxy-glow{animation-play-state:paused}
+@media(max-width:760px){#atmo .neb{filter:blur(44px);opacity:.38}#cursorLight{display:none}}
+html.reduce-motion #atmo .neb,html.reduce-motion .galaxy-glow{animation:none}
+html.reduce-motion #cursorLight{display:none}
+@media(prefers-reduced-motion:reduce){#atmo .neb,.galaxy-glow{animation:none}#cursorLight{display:none}}
