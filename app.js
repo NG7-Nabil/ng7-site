@@ -3677,10 +3677,10 @@
     var brain = { e: 0, cx: -1, cy: -1, vx: 0, vy: 0,
                   shapeFrom: 0, shapeTo: 0, morph: 1, morphStart: 0,
                   nextMorph: 0, anchorX: 0.5, anchorY: 0.4, nextAnchor: 0,
-                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37, clock: 0,
-                  eVel: 0, clockVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
+                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37,
+                  eVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
                   anchorCurX: 0.5, anchorCurY: 0.4, rotPhase: 0, shapePhase: 0.4, pulsePhase: 0,
-                  clockPhase: 0, morphFromPts: null, hx: -1, hy: -1, placeR: 1,
+                  morphFromPts: null, hx: -1, hy: -1, placeR: 1,
                   rotLean: 0, moodCand: null, moodSince: 0, pendingShape: -1 }; /* v77 decoupled follow state */
     P45.shapeName = "star"; P45.mood = "core";
     /* v70 star behaviour system: 10 places x 10 behaviours = 100
@@ -3827,11 +3827,11 @@
     function frame(now) {
       if (document.hidden) { orbRunning = false; lastT = 0; return; }
       requestAnimationFrame(frame);
-      if (fxActive || spaceActive ||
+      if (fxActive || spaceActive || ssActive ||
           modalBack.classList.contains("open") || !prefs.stars || prefs.orbStars === false) {
-        /* v90 never leave a frozen companion ring hanging over the
-           planet show / space mode / a card */
-        if (!orbCleared) {
+        /* v91 clock keeps ONE star ring (the close frame ring);
+           the second companion circle is deleted, never drawn */
+        if (!orbCleared && !ssActive) { /* v91 clock: CSS fades canvases, no clear-pop */
           orbCleared = true;
           gbCtx.setTransform(1, 0, 0, 1, 0, 0);
           gbCtx.clearRect(0, 0, back.width, back.height);
@@ -3841,8 +3841,6 @@
         return;
       }
       orbCleared = false;
-      /* v69 stars stay alive for the clock: they travel to it, orbit
-         it, and glide back to the site when it closes */
       /* v63: while touch-scrolling on phone, orb renders every 2nd frame
          (scroll itself stays native 60fps; stars still glide smoothly) */
       orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
@@ -3888,7 +3886,7 @@
       /* v90 back at the hero the stars are the filled sphere again —
          a leftover companion/clock ring outline must morph home */
       if (heroHome && brain.shapeTo !== 5 && brain.morph >= 1 &&
-          !prefs.reduceMotion && brain.clock < 0.05)
+          !prefs.reduceMotion)
         startMorph(5, now);
       /* v76 critically-damped springs: reversing direction eases, never jerks */
       function springTo(cur, vel, target, omega) {
@@ -3906,14 +3904,6 @@
       if ((brain.e === 0 && brain.eVel < 0) || (brain.e === 1 && brain.eVel > 0)) brain.eVel = 0;
       var e = smooth01(brain.e);
       P45.blend = e; P45.lead = 0;
-      var clockTarget = ssActive ? 1 : 0;
-      var cRes = springTo(brain.clock, brain.clockVel, clockTarget, prefs.reduceMotion ? 3.2 : 1.7);
-      brain.clock = Math.max(0, Math.min(1, cRes[0])); brain.clockVel = cRes[1];
-      if ((brain.clock === 0 && brain.clockVel < 0) || (brain.clock === 1 && brain.clockVel > 0)) brain.clockVel = 0;
-      var clockBlend = smooth01(brain.clock);
-      P45.clockBlend = clockBlend;
-      var clockCx = W / 2, clockCy = H / 2;
-      var clockR = Math.min(W * 0.92, H * 0.86, 540) / 2;
       var logoCx = lr.left + lr.width / 2, logoCy = lr.top + lr.height / 2;
       /* BIG orb: ~92% of phone width, centred just below the logo */
       var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
@@ -4016,7 +4006,6 @@
         brain.pulsePhase += dt * 0.45 * bp.speed;
         brain.rotPhase += dt * 0.22 * bp.spin;
         brain.shapePhase += dt * 0.14 * bp.spin;
-        brain.clockPhase += dt * 0.16;
       }
       brain.placeR += (((PLACE_PROFILE[brain.mood] || {}).r || 1) - brain.placeR) *
                       (1 - Math.exp(-dt / 1.6)); /* v77 place radius eases, never snaps per section */
@@ -4058,22 +4047,6 @@
         var ei = smooth01(e * 1.35 - q.delay * 0.35);
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
-        var clockCi = 0;
-        if (clockBlend > 0.001) {
-          /* v84 orbit the clock like before: a true circular ring
-             turning as one shape — same angular speed for every star
-             (PC and phone), so the rotation never shears or flattens */
-          var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
-          clockCi = ci;
-          /* v88 companion stars join the same close frame band */
-          var lane = 1.025 + (q.o - 0.5) * 0.014 + Math.sin(q.tw * 3) * 0.003;
-          var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase);
-          var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
-          var orbitY = clockCy + Math.sin(oAng) * clockR * lane;
-          var arc = Math.sin(ci * Math.PI) * 34;
-          x += (orbitX - x) * ci;
-          yy += (orbitY - yy) * ci - arc * (0.4 + q.o * 0.6);
-        }
         /* orb particles flee the mouse (depth-scaled), then glide home */
         var tx = 0, ty = 0;
         var pcMouse = pcOrb && orbMouse.active && !orbMouse.touch; /* v81 stronger PC mouse flee only */
@@ -4096,21 +4069,6 @@
         q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * dt;
         q.ox += q.ovx * dt; q.oy += q.ovy * dt;
         x += q.ox; yy += q.oy;
-        if (clockCi > 0.001) {
-          /* v88 no second far circle on PC: while orbiting the clock,
-             companion stars stay in the same close band as ring stars;
-             the clamp eases in with clockCi, so no snap either way */
-          var cdx = x - clockCx, cdy = yy - clockCy;
-          var cdc = Math.sqrt(cdx * cdx + cdy * cdy) || 1;
-          var cMax = clockR * 1.15, cMin = clockR * 1.002;
-          if (cdc > cMax) {
-            x += (clockCx + cdx * cMax / cdc - x) * clockCi;
-            yy += (clockCy + cdy * cMax / cdc - yy) * clockCi;
-          } else if (cdc < cMin && clockCi > 0.5) {
-            x += (clockCx + cdx * cMin / cdc - x) * clockCi;
-            yy += (clockCy + cdy * cMin / cdc - yy) * clockCi;
-          }
-        }
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);

@@ -455,10 +455,10 @@ body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .s
 :root{--ease20:cubic-bezier(.32,.72,0,1)}
 .card.detail-source{transition:none}
 #modalBody{will-change:opacity,transform}
-.brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015) 55%,rgba(0,0,0,.08));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.35);transition:transform .25s var(--ease20)}
+.brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05);transition:transform .25s var(--ease20)}
 .brand-glass:active{transform:scale(.96)}
 .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
-.brand-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.22),transparent 65%)}
+.brand-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.08),transparent 65%)}
 html[data-theme="light"] .brand-glass img{filter:invert(.88)}
 body.intro-playing .intro-line{animation:lineDraw20 .7s var(--ease20) .05s both}
 @keyframes lineDraw20{0%{opacity:0;transform:translate(-50%,-50%) scaleX(0)}45%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleX(1)}}
@@ -539,10 +539,9 @@ footer .brand{letter-spacing:.22em}
 .ss-date{position:absolute;left:12%;right:12%;top:35%;text-align:center;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(10px,2.4vw,14px);font-weight:600;color:rgba(255,255,255,.82);text-shadow:0 0 14px rgba(255,255,255,.25);pointer-events:none}
 .ss-date-letter{display:inline-block;transform-origin:50% 55%;white-space:pre} /* v89 no will-change per letter: ~20 permanent layers for a light ripple */
 .ss-date[dir=rtl]{letter-spacing:.02em}
-.ss-mark-frame{position:absolute;left:50%;top:61%;z-index:2;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;pointer-events:none;will-change:transform;transform:translateX(-50%) skewX(var(--mark-skew,0deg));background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 55%,rgba(0,0,0,.10));border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.35),0 0 calc(var(--mark-glow,0)*26px) rgba(255,255,255,.45);-webkit-backdrop-filter:blur(7px) saturate(1.5) brightness(calc(1 + var(--mark-glow,0)*.35));backdrop-filter:blur(7px) saturate(1.5) brightness(calc(1 + var(--mark-glow,0)*.35))}
-.ss-mark-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at 50% 0%,rgba(255,255,255,.38),transparent 65%);opacity:calc(.35 + var(--mark-glow,0)*.65)}
-.ss-mark{position:relative;z-index:1;width:58px;height:auto;display:block;opacity:.92;pointer-events:none;filter:brightness(calc(1 + var(--mark-glow,0)*.55)) drop-shadow(0 0 calc(var(--mark-glow,0)*14px) rgba(255,255,255,.75))}
-.ss-mark-glow{position:absolute;z-index:1;left:50%;top:61%;width:34%;aspect-ratio:2.2;transform:translate(-50%,-18%) scale(calc(.8 + var(--mark-glow,0)*.45));border-radius:50%;pointer-events:none;opacity:calc(var(--mark-glow,0)*.8);background:radial-gradient(ellipse at center,rgba(255,255,255,.42),rgba(190,205,230,.16) 42%,transparent 72%);filter:blur(6px)}
+.ss-mark-frame{position:absolute;left:50%;top:61%;z-index:2;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;pointer-events:none;will-change:transform;transform:translateX(-50%) skewX(var(--mark-skew,0deg));background:#000;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05);-webkit-backdrop-filter:blur(3px) saturate(1.05) brightness(calc(1 + var(--mark-glow,0)*.04));backdrop-filter:blur(3px) saturate(1.05) brightness(calc(1 + var(--mark-glow,0)*.04))} /* v91 AMOLED black logo, no glow halo */
+.ss-mark-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at 50% 0%,rgba(255,255,255,.10),transparent 65%);opacity:calc(.06 + var(--mark-glow,0)*.10)}
+.ss-mark{position:relative;z-index:1;width:58px;height:auto;display:block;opacity:.88;pointer-events:none;filter:brightness(calc(1 + var(--mark-glow,0)*.06))}
 .ss-tick{position:absolute;left:50%;top:50%;width:1px;height:50%;transform-origin:50% 0;pointer-events:none}
 .ss-tick::before{content:"";position:absolute;left:-.5px;bottom:3%;width:1px;height:9px;background:rgba(255,255,255,.34);border-radius:2px}
 .ss-tick-hour::before{left:-1px;width:2px;height:18px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));box-shadow:0 0 8px rgba(255,255,255,.45)}
@@ -699,7 +698,8 @@ html.reduce-motion #cursorLight{display:none}
 @media(prefers-reduced-motion:reduce){#atmo .neb,.galaxy-glow{animation:none}#cursorLight{display:none}}
 /* v56 Solar System Cinematic: elegant minimal controls + scene caption */
 body.fx-galaxy .logo-fx{pointer-events:auto;touch-action:none;cursor:grab}
-body.fx-galaxy .ring-back,body.fx-galaxy .ring-front{opacity:0!important} /* v90 no frozen companion ring over the show */
+body.fx-galaxy .ring-back,body.fx-galaxy .ring-front,body.screensaver-on .ring-back,body.screensaver-on .ring-front{opacity:0!important} /* v91 clock: one star ring only, second circle deleted */
+.ring-back,.ring-front{transition:opacity .45s ease}
 body.fx-galaxy .logo-fx:active{cursor:grabbing}
 .fx-ui{position:fixed;inset:0;z-index:300;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
 body.fx-galaxy .fx-ui{opacity:1;visibility:visible;transition:opacity .8s ease}

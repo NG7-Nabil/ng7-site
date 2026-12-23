@@ -1,4 +1,4 @@
-# NG7 — v90
+# NG7 — v91
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,12 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v91: clock logo pure AMOLED black (glow halo + drop-shadow deleted,
+brand pill matches so flight landing has no brightness jump);
+second companion star circle around the clock deleted outright —
+one close frame ring only, orb paused/hidden during the clock.
+SW ng7-v94.
 
 v90: planet show never an empty ring (immediate sun/planet reveal,
 frame guard + direct-draw fallback, frozen companion ring cleared/
