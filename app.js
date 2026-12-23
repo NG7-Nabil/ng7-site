@@ -1385,6 +1385,16 @@
       });
     }
     var meteorTimer = 0;
+    /* v89 defined once, outside showStars: drawFront uses it even when
+       stars are off — the block-scoped def crashed the frame loop
+       (ReferenceError every frame = lag) when showStars was false */
+    function drawLayerClipped(ctx, img, dx, dy) {
+      var vx = Math.max(0, dx), vy = Math.max(0, dy);
+      var vw = Math.min(W, dx + W + 80) - vx, vh = Math.min(H, dy + H + 88) - vy;
+      if (vw <= 0 || vh <= 0) return;
+      ctx.drawImage(img, (vx - dx) * curDpr, (vy - dy) * curDpr,
+                    vw * curDpr, vh * curDpr, vx, vy, vw, vh);
+    }
     function frame(now) {
       if (!running || paused) return;
       raf = requestAnimationFrame(frame);
@@ -1458,13 +1468,6 @@
         /* v87 clipped layer draw: only the visible slice of each
            full-screen layer is rasterised (was 12 whole-screen images
            per frame on PC, most of them off-screen) */
-        function drawLayerClipped(ctx, img, dx, dy) {
-          var vx = Math.max(0, dx), vy = Math.max(0, dy);
-          var vw = Math.min(W, dx + W + 80) - vx, vh = Math.min(H, dy + H + 88) - vy;
-          if (vw <= 0 || vh <= 0) return;
-          ctx.drawImage(img, (vx - dx) * curDpr, (vy - dy) * curDpr,
-                        vw * curDpr, vh * curDpr, vx, vy, vw, vh);
-        }
         function drawSky(layers, alphaMul) {
           if (!layers) return;
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
@@ -2894,7 +2897,7 @@
         var mrad = ringR * 0.30;
         if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
       }
-      var squashRad = ringR * 0.30;
+      var squashRad = ringR * 0.13; /* v89 only when a hand truly touches the letter */
       for (var li = 0; li < dateLetters.length; li++) {
         var L = dateLetters[li], target = 0;
         if (!calm) for (var lh = 0; lh < hands.length; lh++) {
@@ -2905,17 +2908,20 @@
             if (t2 > target) { target = t2; L.ux = hands[lh].rx; L.uy = hands[lh].ry; }
           }
         }
-        /* critically-damped rubber spring: squash and release, no jump */
-        L.v += ((target - L.p) * 169 - 26 * L.v) * dt;
-        L.p = Math.max(-0.12, Math.min(1.05, L.p + L.v * dt));
-        if (Math.abs(L.p) > 0.002 || Math.abs(L.v) > 0.01) {
-          var k = 0.30 * L.p, bulge = 0.16 * L.p;
+        /* v89 watery, light only (Nabil: date went crooked). Soft
+           spring, no overshoot past straight, tiny amplitude and
+           shear capped ~0.9deg — a ripple, never a bend. zero translation: in place */
+        L.v += ((target - L.p) * 90 - 19 * L.v) * dt;
+        L.p = Math.max(0, Math.min(1, L.p + L.v * dt));
+        if (L.p > 0.004 || Math.abs(L.v) > 0.01) {
+          var k = 0.07 * L.p, bulge = 0.05 * L.p;
           var ma = 1 - k * L.ux * L.ux + bulge * L.uy * L.uy;
           var md = 1 - k * L.uy * L.uy + bulge * L.ux * L.ux;
-          var mb = -(k + bulge) * L.ux * L.uy;
-          L.el.style.transform = "matrix(" + ma.toFixed(3) + "," + mb.toFixed(3) + "," +
-            mb.toFixed(3) + "," + md.toFixed(3) + ",0,0)"; /* zero translation: in place */
-        } else if (L.el.style.transform) L.el.style.transform = "";
+          var mb = -(k + bulge) * L.ux * L.uy * 0.25;
+          var tr = "matrix(" + ma.toFixed(3) + "," + mb.toFixed(3) + "," +
+            mb.toFixed(3) + "," + md.toFixed(3) + ",0,0)";
+          if (L._tr !== tr) { L._tr = tr; L.el.style.transform = tr; } /* v89 no redundant writes */
+        } else if (L._tr) { L._tr = ""; L.el.style.transform = ""; }
       }
       /* glow eases in/out smoothly, never pops */
       datePhys.glowV += ((glowTarget - datePhys.glow) * 26 - datePhys.glowV * 8) * dt;
@@ -2924,7 +2930,7 @@
       if (datePhys.glowQ !== glowQ) {
         datePhys.glowQ = glowQ;
         ssFace.style.setProperty("--mark-glow", glowQ.toFixed(3));
-        ssFace.style.setProperty("--mark-skew", (glowQ * 1.6).toFixed(2) + "deg");
+        ssFace.style.setProperty("--mark-skew", (glowQ * 0.6).toFixed(2) /* v89 light refraction, no crooked logo */ + "deg");
       }
     }
   }
@@ -2945,9 +2951,14 @@
     var min = now.getMinutes() + sec / 60;
     var hr = (now.getHours() % 12) + min / 60;
     handAng.h = hr * Math.PI / 6; handAng.m = min * Math.PI / 30; handAng.s = sec * Math.PI / 30;
-    if (ssHour) ssHour.style.transform = "rotate(" + (hr * 30) + "deg)";
-    if (ssMinute) ssMinute.style.transform = "rotate(" + (min * 6) + "deg)";
-    if (ssSecond) ssSecond.style.transform = "rotate(" + (sec * 6) + "deg)";
+    /* v89 quantised hand writes: hour/minute barely move per frame,
+       writing 3 transforms 60x/s was pure style churn. Second hand
+       stays a smooth sweep, rounded to 0.01deg. */
+    var hTr = "rotate(" + Math.round(hr * 6000) / 200 + "deg)";
+    if (updateClock._h !== hTr) { updateClock._h = hTr; if (ssHour) ssHour.style.transform = hTr; }
+    var mTr = "rotate(" + Math.round(min * 600) / 100 + "deg)";
+    if (updateClock._m !== mTr) { updateClock._m = mTr; if (ssMinute) ssMinute.style.transform = mTr; }
+    if (ssSecond) ssSecond.style.transform = "rotate(" + Math.round(sec * 600) / 100 + "deg)";
     var minKey = now.getHours() + ":" + now.getMinutes() + ":" + lang;
     if (minKey !== ssLastMin) {
       ssLastMin = minKey;
@@ -2971,7 +2982,7 @@
     ssPointer.x = ssPointer.y = -9999; ssPointer.down = ssPointer.moved = false;
     ringLast = 0; ringResize(); ssRect = null;
     datePhys.glow = datePhys.glowV = 0; datePhys.glowQ = -1;
-    dateLetters.forEach(function (L) { L.p = L.v = 0; L.el.style.transform = ""; });
+    dateLetters.forEach(function (L) { L.p = L.v = 0; L._tr = ""; L.el.style.transform = ""; });
     document.body.classList.add("screensaver-on");
     document.documentElement.classList.add("clock-lock"); /* v84 clock screen: no long page scrolling behind it */
     ssEl.setAttribute("aria-hidden", "false");

@@ -1,4 +1,4 @@
-# NG7 — v88
+# NG7 — v89
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -45,3 +45,16 @@ stars join the same close band, and a radial band clamp (1.002–1.14R
 ring / 1.15R companion) keeps hands/pointer from flinging stars into a
 second far circle. The useless tilted ss-orbit ellipse + planet around
 the dial removed (HTML/CSS/keyframes). Regression 654/654. SW ng7-v91.
+
+v89: full fix/test/smooth/light + date never crooked (Nabil) — date
+letters now only ripple watery-light when a hand truly touches them
+(radius 0.30R -> 0.13R, amplitude 0.30 -> 0.07, shear capped ~0.86deg
+was ~13deg, soft spring, no overshoot past straight, logo refraction
+1.6deg -> 0.6deg, no will-change layer per letter, no redundant
+transform writes). Slowness hunt with real tests (jsdom boot bench,
+76-click interaction sweep, numeric skew): found and fixed a real
+crash — drawLayerClipped was block-scoped inside showStars but
+drawFront used it, so turning stars off threw ReferenceError every
+frame; hoisted out. Clock hand writes quantised (hour/minute/second
+rounded, cached) instead of 3 style writes 60x/s. Regression
+666/666. SW ng7-v92.
