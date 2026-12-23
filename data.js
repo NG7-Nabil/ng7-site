@@ -49,7 +49,7 @@ window.NG7_DEFAULTS = {
     showcaseTile2Body: { en: "That’s how you fall into space.", fr: "C’est comme ça qu’on tombe dans l’espace.", ar: "هيك تقع في الفضاء." },
     showcaseTile3Title: { en: "Living motion", fr: "Mouvement vivant", ar: "حركة حيّة" },
     showcaseTile3Body: { en: "They wander, gather, and run from your finger.", fr: "Elles vagabondent, se rassemblent, fuient ton doigt.", ar: "تتجول وتتجمع وتهرب من إصبعك." },
-    showcaseTile4Title: { en: "Seven secrets", fr: "Sept secrets", ar: "سبعة أسرار" },
+    showcaseTile4Title: { en: "Six secrets", fr: "Six secrets", ar: "ستة أسرار" },
     showcaseTile4Body: { en: "Small stars are hidden around the page. Find them all.", fr: "De petites étoiles sont cachées dans la page. Trouve-les toutes.", ar: "نجوم صغيرة مخفية في الصفحة. لقّيها كلها." },
     roadmapKicker: { en: "05 / Roadmap", fr: "05 / Trajectoire", ar: "05 / المسار" },
     roadmapTitle: { en: "The orbit so far.", fr: "L’orbite jusqu’ici.", ar: "المدار حتى الآن." },

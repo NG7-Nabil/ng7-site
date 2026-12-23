@@ -4185,18 +4185,19 @@
     ar:{k:"✦ / الكون",t:"استكشف كون NG7.",s:"خمسة عوالم. نجوم مخفية. هوية واحدة.",prog:"الاكتشافات",enter:"ادخل",found:"وجدت اكتشافًا",all:"انفتح الكون — وجدت كل النجوم ✦",mode:"التجربة",
       worlds:[["CORE","مركز NG7.","core"],["MIND","مختبر ذاكرة.","mind"],["STUDIO","ورشة إبداعية.","studio"],["FITNESS","قوة تُقاس.","fitness"],["GLASS","بيئة Liquid Glass.","glass"]]}
   };
+  var DISC_TOTAL = 6; /* v82 hero discovery star removed; ids 1-6 kept so saved finds survive */
   var discoveries = loadJSON("ng7-discoveries-v1");
   discoveries = Array.isArray(discoveries)
     ? discoveries.filter(function (n, i, a) {
-        return Number.isInteger(n) && n >= 0 && n < 7 && a.indexOf(n) === i;
+        return Number.isInteger(n) && n >= 1 && n <= DISC_TOTAL && a.indexOf(n) === i;
       }) : [];
   function uniToast(msg){ var el=document.getElementById("discoveryToast"); if(!el)return;
     el.textContent=msg; el.classList.add("on"); clearTimeout(el._t);
     el._t=setTimeout(function(){el.classList.remove("on");},2600); }
   function uniProgress(){ var u=UNI[lang]||UNI.en;
     var c=document.getElementById("uniProgCount"),f=document.getElementById("uniBarFill"),l=document.getElementById("uniProgLabel");
-    if(c)c.textContent=discoveries.length+"/7"; if(f)f.style.width=(discoveries.length/7*100)+"%"; if(l)l.textContent=u.prog;
-    document.body.classList.toggle("universe-unlocked",discoveries.length>=7); }
+    if(c)c.textContent=discoveries.length+"/"+DISC_TOTAL; if(f)f.style.width=(discoveries.length/DISC_TOTAL*100)+"%"; if(l)l.textContent=u.prog;
+    document.body.classList.toggle("universe-unlocked",discoveries.length>=DISC_TOTAL); }
   function portalTo(fn){ var p=document.getElementById("portal");
     if(!p||prefs.reduceMotion){ fn(); return; }
     p.classList.remove("on"); void p.offsetWidth; p.classList.add("on"); blip();
@@ -4230,17 +4231,17 @@
   }
   function initDiscoveries(){
     if (prefs.discoveries === false) return; /* v73 Admin */
-    var spots=[["hero","12%","18%"],["collection","88%","6%"],["universe","6%","10%"],["about","90%","14%"],["showcase","8%","70%"],["roadmap","88%","60%"],["ecosystem","10%","84%"]];
-    spots.forEach(function(s,i){ var host=s[0]==="hero"?document.querySelector(".hero"):document.getElementById(s[0]);
+    var spots=[["collection","88%","6%",1],["universe","6%","10%",2],["about","90%","14%",3],["showcase","8%","70%",4],["roadmap","88%","60%",5],["ecosystem","10%","84%",6]];
+    spots.forEach(function(s){ var i=s[3], host=document.getElementById(s[0]);
       if(!host||host.querySelector('.discovery[data-disc="'+i+'"]'))return;
       if(getComputedStyle(host).position==="static")host.style.position="relative";
       var b=document.createElement("button"); b.type="button"; b.className="discovery"+(discoveries.indexOf(i)>-1?" found":"");
-      b.setAttribute("data-disc",i); b.setAttribute("aria-label","NG7 discovery "+(i+1)); b.textContent="✦";
+      b.setAttribute("data-disc",i); b.setAttribute("aria-label","NG7 discovery "+i); b.textContent="✦";
       b.style.left=s[1]; b.style.top=s[2];
       b.addEventListener("click",function(){ var u=UNI[lang]||UNI.en;
         if(discoveries.indexOf(i)===-1){ discoveries.push(i); store.set("ng7-discoveries-v1",JSON.stringify(discoveries));
           b.classList.add("found"); uniProgress(); blip();
-          uniToast(discoveries.length>=7?u.all:u.found+" · "+discoveries.length+"/7"); } });
+          uniToast(discoveries.length>=DISC_TOTAL?u.all:u.found+" · "+discoveries.length+"/"+DISC_TOTAL); } });
       host.appendChild(b); });
     uniProgress();
   }

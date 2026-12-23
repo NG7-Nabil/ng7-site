@@ -1,4 +1,4 @@
-# NG7 — v81
+# NG7 — v82
 
 Pro hardening + logo/clock flight. Tap the small top-left logo: it takes
 ONE smooth curved path straight to the NG7 below the clock centre — no
@@ -31,3 +31,8 @@ v81: PC only (desktop fine pointer) — star sphere sits lower around the
 logo and its particles flee the mouse more strongly (wider radius,
 stronger push/speed response, quicker continuous spring). Phone/tablet
 position and touch flee unchanged; SW ng7-v84.
+
+v82: hero top-left discovery star removed (Nabil's screenshot); six hidden
+stars remain (collection/universe/about/showcase/roadmap/ecosystem),
+progress/stats/copy updated to 6, saved finds preserved (ids 1-6);
+SW ng7-v85.
