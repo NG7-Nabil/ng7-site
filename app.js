@@ -1483,8 +1483,9 @@
     logoBtn.addEventListener(ev, cancelPress);
   });
   logoBtn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-  /* one logo effect only: the space / planets scene (15s), 7s rest after */
-  var LOGO_FX = [{ id: "galaxy", dur: 15000 }];
+  /* one logo effect only: Solar System Cinematic Experience (36s, 6 scenes),
+     tap advances scene / tap planet focuses, 7s rest after */
+  var LOGO_FX = [{ id: "galaxy", dur: 36000 }];
   var LOGO_COOLDOWN = 7000;
   var fxActive = null, fxStart = 0, fxRaf = 0;
   var fxHandledAt = -1000, fxCooldownUntil = 0;
@@ -1502,6 +1503,45 @@
   fxCanvas.setAttribute("aria-hidden", "true");
   document.body.appendChild(fxCanvas);
   var fxCtx = fxCanvas.getContext("2d");
+  /* v56 cinematic state + elegant minimal controls */
+  var fxSim = 0, fxElapsed = 0, fxPrevNow = 0, fxPaused = false, fxFree = false;
+  var fxFocus = -2, freeZoom = 1, freeRot = 0, freeTilt = 0, fxLow = false;
+  var fxBodies = [], fxSceneIdx = -1, fxDrag = null, fxPinch = 0;
+  var FX_SCENES = [
+    { at: 0, en: "01 — THE REVELATION", ar: "01 — الكشف", fr: "01 — LA RÉVÉLATION" },
+    { at: .14, en: "02 — THE ORBIT", ar: "02 — المدار", fr: "02 — L'ORBITE" },
+    { at: .30, en: "03 — INNER PLANETS", ar: "03 — الكواكب الداخلية", fr: "03 — PLANÈTES INTERNES" },
+    { at: .52, en: "04 — THE GIANTS", ar: "04 — العمالقة", fr: "04 — LES GÉANTES" },
+    { at: .74, en: "05 — THE OUTER PLANETS", ar: "05 — الكواكب الخارجية", fr: "05 — PLANÈTES EXTERNES" },
+    { at: .88, en: "06 — THE GRAND REVEAL", ar: "06 — الكشف الكبير", fr: "06 — LA GRANDE RÉVÉLATION" }
+  ];
+  var fxUI = document.createElement("div");
+  fxUI.className = "fx-ui"; fxUI.setAttribute("aria-hidden", "true");
+  fxUI.innerHTML = '<div class="fx-caption"></div><div class="fx-controls">' +
+    '<button type="button" data-fx="pause">❚❚</button>' +
+    '<button type="button" data-fx="mode">◎</button>' +
+    '<button type="button" data-fx="overview">⌂</button>' +
+    '<button type="button" data-fx="close">✕</button></div>';
+  document.body.appendChild(fxUI);
+  var fxCaption = fxUI.querySelector(".fx-caption");
+  function fxLabels() {
+    var L = { en: ["Pause", "Free / Cinematic", "Overview", "Close"],
+              ar: ["إيقاف", "حر / سينمائي", "نظرة شاملة", "إغلاق"],
+              fr: ["Pause", "Libre / Cinéma", "Vue d'ensemble", "Fermer"] }[lang] ||
+            ["Pause", "Free / Cinematic", "Overview", "Close"];
+    fxUI.querySelectorAll("button").forEach(function (b, i) {
+      b.title = L[i]; b.setAttribute("aria-label", L[i]);
+    });
+  }
+  fxUI.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  fxUI.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !fxActive) return;
+    var act = b.getAttribute("data-fx"); blip("click");
+    if (act === "pause") { fxPaused = !fxPaused; b.textContent = fxPaused ? "▶" : "❚❚"; }
+    else if (act === "mode") { fxFree = !fxFree; if (fxFree && fxFocus === -2) fxFocus = -1; }
+    else if (act === "overview") { fxFree = true; fxFocus = -1; freeZoom = 1; freeRot = 0; freeTilt = 0; }
+    else if (act === "close") endLogoEffect();
+  });
   var bgStars = [];
   for (var bi2 = 0; bi2 < 300; bi2++)
     bgStars.push({ x: Math.random(), y: Math.random(), s: 0.35 + Math.random() * 1.25,
@@ -1567,7 +1607,7 @@
       g.closePath(); g.fill(); g.globalAlpha = 1;
     }
     if (pl.type === "mercury" || pl.type === "mars") {
-      for (i = 0; i < 110; i++)
+      for (i = 0; i < 170; i++)
         blob((rnd() * 2 - 1) * pr * .92, (rnd() * 2 - 1) * pr * .92,
              pr * (.03 + rnd() * .10), pr * (.025 + rnd() * .08), rnd() * 3,
              pl.type === "mars" ? "#9c5638" : "#8a7f6e", .16 + rnd() * .22);
@@ -1584,7 +1624,7 @@
       blob(pr * .30, pr * .38, pr * .38, pr * .26, -.4, "#7fae72", .72);
       blob(pr * .52, -pr * .42, pr * .26, pr * .20, .3, "#8a9a63", .62);
       blob(-pr * .58, pr * .48, pr * .24, pr * .17, -.2, "#74996b", .6);
-      for (i = 0; i < 34; i++)
+      for (i = 0; i < 48; i++)
         blob((rnd() * 2 - 1) * pr * .9, (rnd() * 2 - 1) * pr * .9,
              pr * (.16 + rnd() * .3), pr * (.05 + rnd() * .09), (rnd() - .5) * .7,
              "#ffffff", .20 + rnd() * .30);
@@ -1617,7 +1657,7 @@
     g.fillStyle = limbP; g.fillRect(-pr, -pr, pr * 2, pr * 2);
     g.restore();
     if (pl.ring) ringArc(true);
-    return { cv: cv, half: pad, pr: pr };
+    return { cv: cv, half: pad, pr: pr, ss: ss };
   }
   function sunSprite(sunR) {
     var pad = sunR * 5.6, cv = galCanvas(pad * 2, pad * 2), g = cv.getContext("2d");
@@ -1644,7 +1684,7 @@
     }
     var streak = g.createLinearGradient(-pad, 0, pad, 0);
     streak.addColorStop(0, "rgba(255,225,170,0)");
-    streak.addColorStop(.5, "rgba(255,240,205,.34)");
+    streak.addColorStop(.5, "rgba(255,240,205,.15)");
     streak.addColorStop(1, "rgba(255,225,170,0)");
     g.fillStyle = streak;
     g.beginPath(); g.ellipse(0, 0, pad, sunR * .16, 0, 0, 6.283); g.fill();
@@ -1779,7 +1819,7 @@
     return galArt;
   }
   function fxResize() {
-    var dpr = Math.min(devicePixelRatio || 1, 2);
+    var dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.6 : 2); /* adaptive quality */
     fxCanvas.width = Math.round(innerWidth * dpr);
     fxCanvas.height = Math.round(innerHeight * dpr);
     fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1805,6 +1845,9 @@
   function startLogoEffect() {
     if (fxActive || Date.now() < fxCooldownUntil) return false;
     fxActive = LOGO_FX[0]; fxStart = performance.now();
+    fxSim = 0; fxElapsed = 0; fxPrevNow = 0; fxPaused = false; fxFree = false;
+    fxFocus = -2; freeZoom = 1; freeRot = 0; freeTilt = 0; fxSceneIdx = -1; fxLabels();
+    var pb = fxUI.querySelector('[data-fx="pause"]'); if (pb) pb.textContent = "❚❚";
     document.body.classList.add("fx-on", "fx-galaxy");
     blip("fx-galaxy");
     cancelAnimationFrame(fxRaf);
@@ -1821,107 +1864,178 @@
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
   }
+  /* camera keyframes: [p, focus(-1 sun/system, 0-7 planet), zoom, tilt, rot]
+     curved dolly/orbit travel between planets, smooth interpolation + inertia */
+  var FX_KEYS = [
+    [0, -1, .80, .42, -.10], [.07, -1, 1.02, .40, -.05],
+    [.14, -1, 2.05, .33, .02], [.20, -1, 1.50, .47, .10],
+    [.30, -1, 1.12, .53, .16], [.38, 2, 5.2, .37, .22],
+    [.46, 3, 4.6, .45, .28], [.54, 4, 3.4, .34, .34],
+    [.66, 5, 3.6, .50, .40], [.76, 7, 4.6, .41, .46],
+    [.84, 6, 4.2, .47, .50], [.92, -1, 1.06, .44, .54],
+    [1, -1, .94, .42, .56]
+  ];
+  var FX_SPIN = [.05, -.03, .16, .14, .30, .26, -.12, .15]; /* axial rotation */
+  var camSm = null; /* smoothed camera (inertia, never jumps) */
+  function fxCamera(p) {
+    var a = FX_KEYS[0], b = FX_KEYS[FX_KEYS.length - 1], i;
+    for (i = 0; i < FX_KEYS.length - 1; i++)
+      if (p >= FX_KEYS[i][0] && p <= FX_KEYS[i + 1][0]) { a = FX_KEYS[i]; b = FX_KEYS[i + 1]; break; }
+    var q = easeIO(clamp01((p - a[0]) / Math.max(.0001, b[0] - a[0])));
+    return { fa: a[1], fb: b[1], q: q,
+             zoom: Math.exp(Math.log(a[2]) + (Math.log(b[2]) - Math.log(a[2])) * q),
+             tilt: a[3] + (b[3] - a[3]) * q, rot: a[4] + (b[4] - a[4]) * q };
+  }
   function fxFrame(now) {
     if (!fxActive) return;
     var dur = prefs.reduceMotion ? 900 : fxActive.dur;
-    var p = clamp01((now - fxStart) / dur);
+    var dt = fxPrevNow ? Math.min(80, now - fxPrevNow) : 16;
+    fxPrevNow = now;
+    if (dt > 30) fxLow = true; /* adaptive quality on slow devices */
+    if (!fxPaused) {
+      fxSim += dt / 1000;
+      if (!fxFree) fxElapsed += dt;
+    }
+    var p = clamp01(fxElapsed / dur);
     var W = innerWidth, H = innerHeight;
     fxCtx.clearRect(0, 0, W, H);
     if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
     } else {
-      /* Sun near center, all 8 planets framed on tilted elliptical orbits
-         over a Milky Way band; camera rotates gently, slight push-in only */
-      var fadeIn = seg(p, 0, .22), fadeOut = 1 - seg(p, .84, 1); /* gradual spawn, never pop */
+      var fadeIn = seg(p, 0, .05), fadeOut = fxFree ? 1 : 1 - seg(p, .965, 1);
       var alpha = Math.min(fadeIn, fadeOut);
-      var tSec = (now - fxStart) / 1000;
-      var U = Math.min(W, H);
-      var sunX = W * 0.50, sunY = H * 0.44, sunR = U * 0.052;
+      var tSec = fxSim, U = Math.min(W, H);
       var art = buildGalaxyArt(W, H);
-      fxCtx.fillStyle = "rgba(0,0,0," + (0.97 * alpha) + ")";
+      fxCtx.fillStyle = "rgba(0,0,0," + (0.985 * alpha) + ")";
       fxCtx.fillRect(0, 0, W, H);
-      /* legendary cinematic camera (v44): closer framing, slow orbital
-         dolly arc around the system, pitch (orbit tilt) breathing,
-         ease in/out phases; all planets framed at start/end key moments,
-         no Earth focus. Reference spirit: close journey among big planets. */
-      var dolly = seg(p, .04, .46) * (1 - seg(p, .72, .97));
-      var camZ = 1.02 + dolly * 0.26;
-      var camRot = -0.08 + seg(p, .03, .97) * 0.16;
-      var tiltNow = 0.36 + seg(p, .06, .52) * 0.12 - seg(p, .58, .97) * 0.08;
-      var arcX = Math.sin(seg(p, .03, .97) * Math.PI) * W * 0.035;
-      var arcY = -Math.sin(seg(p, .03, .97) * Math.PI) * H * 0.020;
-      var driftX = Math.sin(tSec * 0.07) * W * 0.006;
-      var driftY = Math.cos(tSec * 0.06) * H * 0.004;
-      function cam(par) {
-        var z = 1 + (camZ - 1) * par;
-        fxCtx.translate(W / 2 + (driftX + arcX) * par, H / 2 + (driftY + arcY) * par);
-        fxCtx.rotate(camRot * par);
-        fxCtx.scale(z, z);
-        fxCtx.translate(-W / 2, -H / 2);
-      }
-      /* planet positions this frame */
-      var fit = Math.min(1, (W / 2 - 16) / (0.46 * U * 1.08),
-                            (H / 2 - 16) / (0.46 * U * tiltNow * 1.08 + U * 0.05));
-      var bodies = PLANETS.map(function (pl, j) {
+      var camK = fxCamera(p);
+      var tiltNow = Math.max(.22, Math.min(.68, camK.tilt + (fxFree ? freeTilt : 0)));
+      var camRot = camK.rot + (fxFree ? freeRot : 0);
+      var zoom = camK.zoom * (fxFree ? freeZoom : 1);
+      /* world positions (orbit radius in U units, tilted plane) */
+      var raw = PLANETS.map(function (pl, j) {
         var th = pl.ph + tSec * pl.w;
-        var rx = pl.o * U * fit, ry = rx * tiltNow;
-        var ex = Math.cos(th) * rx, ey = Math.sin(th) * ry;
-        var ca = Math.cos(ORBIT_ROT), sa = Math.sin(ORBIT_ROT);
-        var depth = (Math.sin(th) + 1) / 2; /* 0 far side, 1 near side */
-        var appear = seg(p, .03 + j * .016, .24 + j * .016) *
-                     (1 - seg(p, .82 + (7 - j) * .008, .98));
-        return { pl: pl, j: j, th: th, rx: rx, ry: ry, depth: depth, appear: appear,
-                 x: sunX + ex * ca - ey * sa, y: sunY + ex * sa + ey * ca,
-                 pr: Math.max(2.4, pl.r * U * fit * 1.05) * (0.90 + depth * 0.25) *
-                     (0.45 + appear * 0.55) };
+        return { pl: pl, j: j, th: th, depth: (Math.sin(th) + 1) / 2,
+                 wx: Math.cos(th) * pl.o, wy: Math.sin(th) * pl.o * tiltNow };
       });
-      /* background: Milky Way + dense stars, gentler parallax */
-      fxCtx.save(); fxCtx.globalAlpha = alpha; cam(0.30);
-      fxCtx.drawImage(art.milky[0], -W * 0.12, -H * 0.12, W * 1.24, H * 1.24);
+      function focusPt(f) { return f < 0 ? { x: 0, y: 0 } : { x: raw[f].wx, y: raw[f].wy }; }
+      var fA = focusPt(camK.fa), fB = focusPt(camK.fb);
+      var foc = fxFree ? focusPt(fxFocus < 0 ? -1 : fxFocus)
+        : { x: fA.x + (fB.x - fA.x) * camK.q, y: fA.y + (fB.y - fA.y) * camK.q };
+      if (!camSm) camSm = { x: foc.x, y: foc.y, zoom: zoom, rot: camRot };
+      var k = fxPaused ? 0 : Math.max(.16, 1 - Math.pow(.0018, dt / 1000)); /* inertia */
+      camSm.x += (foc.x - camSm.x) * k; camSm.y += (foc.y - camSm.y) * k;
+      camSm.zoom += (zoom - camSm.zoom) * k; camSm.rot += (camRot - camSm.rot) * k;
+      var scale = U * camSm.zoom, ca = Math.cos(ORBIT_ROT + camSm.rot),
+          sa = Math.sin(ORBIT_ROT + camSm.rot);
+      function proj(wx, wy) {
+        var dx = wx - camSm.x, dy = wy - camSm.y;
+        return { x: W / 2 + (dx * ca - dy * sa) * scale,
+                 y: H * .47 + (dx * sa + dy * ca) * scale };
+      }
+      var sunP = proj(0, 0), sunX = sunP.x, sunY = sunP.y;
+      var sunR = Math.max(6, U * .052 * camSm.zoom);
+      var bodies = raw.map(function (b) {
+        var s2 = proj(b.wx, b.wy);
+        var appear = seg(p, .01 + b.j * .008, .09 + b.j * .008);
+        return { pl: b.pl, j: b.j, th: b.th, depth: b.depth, appear: appear,
+                 x: s2.x, y: s2.y,
+                 pr: Math.max(2.2, b.pl.r * scale) * (0.92 + b.depth * 0.18) };
+      });
+      fxBodies = bodies;
+      /* scene caption */
+      var sIdx = 0;
+      FX_SCENES.forEach(function (sc, i) { if (p >= sc.at) sIdx = i; });
+      if (sIdx !== fxSceneIdx) {
+        fxSceneIdx = sIdx;
+        fxCaption.textContent = FX_SCENES[sIdx][lang] || FX_SCENES[sIdx].en;
+        fxCaption.classList.remove("show"); void fxCaption.offsetWidth;
+        fxCaption.classList.add("show");
+      }
+      /* background: milky way, nebula, spiral, layered stars (parallax) */
+      fxCtx.save(); fxCtx.globalAlpha = alpha;
+      var parX = -camSm.x * U * .18, parY = -camSm.y * U * .18;
+      fxCtx.drawImage(art.milky[0], -W * .12 + parX, -H * .12 + parY, W * 1.24, H * 1.24);
       bgStars.forEach(function (st) {
         var tw = .82 + .18 * Math.sin(now * .0006 + st.tw);
         fxCtx.globalAlpha = alpha * st.o * tw;
         fxCtx.fillStyle = st.z === 2 ? "#f2f5fb" : "#dbe3f0";
         fxCtx.beginPath();
-        fxCtx.arc(st.x * W * 1.24 - W * 0.12, st.y * H * 1.24 - H * 0.12, st.s, 0, 6.283);
+        fxCtx.arc(st.x * W * 1.24 - W * .12 + parX * (st.z + 1) * .5,
+                  st.y * H * 1.24 - H * .12 + parY * (st.z + 1) * .5, st.s, 0, 6.283);
         fxCtx.fill();
       });
-      fxCtx.globalAlpha = alpha * 0.92;
-      fxCtx.drawImage(art.milky[1], -W * 0.12, -H * 0.12, W * 1.24, H * 1.24);
-      /* faint coloured nebula wisps + distant spiral galaxy (reference
-         spirit, kept subtle for prestige) */
-      [[0.16, 0.20, 0.34, "120,140,220"], [0.86, 0.66, 0.30, "170,130,200"],
-       [0.72, 0.14, 0.24, "220,170,130"]].forEach(function (nb) {
-        var ng = fxCtx.createRadialGradient(W * nb[0], H * nb[1], 0,
-                                            W * nb[0], H * nb[1], U * nb[2]);
-        ng.addColorStop(0, "rgba(" + nb[3] + "," + (0.045 * alpha) + ")");
+      fxCtx.globalAlpha = alpha * .52;
+      fxCtx.drawImage(art.milky[1], -W * .12 + parX, -H * .12 + parY, W * 1.24, H * 1.24);
+      [[.16, .20, .34, "120,140,220"], [.86, .66, .30, "170,130,200"],
+       [.72, .14, .24, "220,170,130"]].forEach(function (nb) {
+        var ng = fxCtx.createRadialGradient(W * nb[0] + parX, H * nb[1] + parY, 0,
+                                            W * nb[0] + parX, H * nb[1] + parY, U * nb[2]);
+        ng.addColorStop(0, "rgba(" + nb[3] + "," + (.045 * alpha) + ")");
         ng.addColorStop(1, "rgba(" + nb[3] + ",0)");
-        fxCtx.fillStyle = ng;
-        fxCtx.fillRect(0, 0, W, H);
+        fxCtx.fillStyle = ng; fxCtx.fillRect(0, 0, W, H);
       });
-      fxCtx.save();
-      fxCtx.globalAlpha = alpha * 0.34;
-      fxCtx.translate(W * 0.76, H * 0.15);
-      fxCtx.rotate(-0.5 + tSec * 0.008);
-      fxCtx.drawImage(art.spiral, -U * 0.24, -U * 0.24, U * 0.48, U * 0.48);
-      fxCtx.restore();
-      fxCtx.restore();
-      /* solar system plane */
-      fxCtx.save(); fxCtx.globalAlpha = alpha; cam(1);
-      bodies.forEach(function (b) { /* orbital hairlines, barely there */
-        fxCtx.strokeStyle = "rgba(205,218,238," + (0.07 * b.appear) + ")";
-        fxCtx.lineWidth = 1 / camZ;
+      fxCtx.save(); fxCtx.globalAlpha = alpha * .34;
+      fxCtx.translate(W * .76 + parX, H * .15 + parY);
+      fxCtx.rotate(-.5 + tSec * .008);
+      fxCtx.drawImage(art.spiral, -U * .24, -U * .24, U * .48, U * .48);
+      fxCtx.restore(); fxCtx.restore();
+      /* orbital hairlines */
+      fxCtx.save(); fxCtx.globalAlpha = alpha;
+      bodies.forEach(function (b) {
+        fxCtx.strokeStyle = "rgba(205,218,238," + (.075 * b.appear) + ")";
+        fxCtx.lineWidth = 1;
         fxCtx.beginPath();
-        fxCtx.ellipse(sunX, sunY, b.rx, b.ry, ORBIT_ROT, 0, 6.283);
+        fxCtx.ellipse(sunX, sunY, b.pl.o * scale, b.pl.o * scale * tiltNow,
+                      ORBIT_ROT + camSm.rot, 0, 6.283);
         fxCtx.stroke();
       });
       function drawBody(b) {
-        if (b.appear <= 0.01) return;
+        if (b.appear <= .01 || b.x < -b.pr * 4 || b.x > W + b.pr * 4 ||
+            b.y < -b.pr * 4 || b.y > H + b.pr * 4) return;
         fxCtx.save();
-        fxCtx.globalAlpha = alpha * b.appear * (0.72 + b.depth * 0.28); /* depth haze */
-        var sp = art.planets[b.j];
-        var half = sp.half * (b.pr / sp.pr);
-        fxCtx.drawImage(sp.cv, b.x - half, b.y - half, half * 2, half * 2);
+        fxCtx.globalAlpha = alpha * b.appear * (.74 + b.depth * .26);
+        var sp = art.planets[b.j], half = sp.half * (b.pr / sp.pr);
+        if (b.pl.ring) { /* Saturn: rings slowly rotate/shimmer, planet disc axial band drift */
+          fxCtx.save(); fxCtx.translate(b.x, b.y);
+          fxCtx.rotate(Math.sin(tSec * .11) * .035);
+          fxCtx.drawImage(sp.cv, -half, -half, half * 2, half * 2);
+          fxCtx.restore();
+        } else { /* axial rotation: surface texture drifts across the disc */
+          fxCtx.drawImage(sp.cv, b.x - half, b.y - half, half * 2, half * 2);
+          /* axial rotation: surface features drift across the disc */
+          fxCtx.save();
+          fxCtx.beginPath(); fxCtx.arc(b.x, b.y, b.pr, 0, 6.283); fxCtx.clip();
+          var srnd2 = galSeed(3000 + b.j * 77);
+          for (var fi = 0; fi < 14; fi++) {
+            var fx0 = ((srnd2() * 2 - 1) * b.pr + tSec * FX_SPIN[b.j] * b.pr * 2) %
+                      (b.pr * 2);
+            if (fx0 > b.pr) fx0 -= b.pr * 2; if (fx0 < -b.pr) fx0 += b.pr * 2;
+            fxCtx.globalAlpha = alpha * b.appear * .13;
+            fxCtx.fillStyle = fi % 2 ? "#ffffff" : "#000000";
+            fxCtx.beginPath();
+            fxCtx.ellipse(b.x + fx0, b.y + (srnd2() * 2 - 1) * b.pr * .75,
+                          b.pr * (.14 + srnd2() * .2), b.pr * .06, 0, 0, 6.283);
+            fxCtx.fill();
+          }
+          fxCtx.restore();
+          if (b.pl.type === "earth") { /* rotating cloud layer */
+            fxCtx.save();
+            fxCtx.beginPath(); fxCtx.arc(b.x, b.y, b.pr, 0, 6.283); fxCtx.clip();
+            var crnd = galSeed(606);
+            for (var ci = 0; ci < 16; ci++) {
+              var cxp = b.x + (((crnd() * 2 - 1) * b.pr + tSec * b.pr * .05) %
+                        (b.pr * 2) + b.pr * 2) % (b.pr * 2) - b.pr;
+              fxCtx.globalAlpha = alpha * b.appear * .28;
+              fxCtx.fillStyle = "#ffffff";
+              fxCtx.beginPath();
+              fxCtx.ellipse(cxp, b.y + (crnd() * 2 - 1) * b.pr * .8,
+                            b.pr * (.18 + crnd() * .3), b.pr * .07, 0, 0, 6.283);
+              fxCtx.fill();
+            }
+            fxCtx.restore();
+          }
+        }
         /* night side + atmospheric rim, lit from the Sun */
         var la = Math.atan2(sunY - b.y, sunX - b.x);
         fxCtx.save();
@@ -1935,8 +2049,8 @@
         fxCtx.fillStyle = term;
         fxCtx.fillRect(-b.pr, -b.pr, b.pr * 2, b.pr * 2);
         fxCtx.restore();
-        [1.6, 0.8].forEach(function (lw, k) {
-          fxCtx.strokeStyle = b.pl.atm + (.06 + k * .12) + ")";
+        [1.6, .8].forEach(function (lw, kk) {
+          fxCtx.strokeStyle = b.pl.atm + (.06 + kk * .12) + ")";
           fxCtx.lineWidth = Math.max(.6, b.pr * .05 * lw);
           fxCtx.beginPath();
           fxCtx.arc(b.x, b.y, b.pr, la - 1.15, la + 1.15);
@@ -1948,53 +2062,43 @@
         art.belt.forEach(function (as) {
           var th2 = as.a + tSec * as.w;
           if ((Math.sin(th2) >= 0) !== near) return;
-          var rx2 = as.r * U * fit, ry2 = rx2 * tiltNow;
-          var ex2 = Math.cos(th2) * rx2, ey2 = Math.sin(th2) * ry2;
-          var ca2 = Math.cos(ORBIT_ROT), sa2 = Math.sin(ORBIT_ROT);
-          fxCtx.globalAlpha = alpha * as.o * 0.38 * seg(p, .10, .34);
+          var bp = proj(Math.cos(th2) * as.r, Math.sin(th2) * as.r * tiltNow);
+          fxCtx.globalAlpha = alpha * as.o * .38 * seg(p, .04, .16);
           fxCtx.fillStyle = "#cfc4ae";
           fxCtx.beginPath();
-          fxCtx.arc(sunX + ex2 * ca2 - ey2 * sa2, sunY + ex2 * sa2 + ey2 * ca2,
-                    as.s * (near ? 0.9 : 0.6), 0, 6.283);
+          fxCtx.arc(bp.x, bp.y, as.s * (near ? .9 : .6), 0, 6.283);
           fxCtx.fill();
         });
         fxCtx.globalAlpha = alpha;
       }
       drawBelt(false);
-      bodies.filter(function (b) { return b.depth < 0.5; })
-            .sort(function (a, b) { return a.depth - b.depth; })
-            .forEach(drawBody); /* far side: behind the Sun */
+      bodies.filter(function (b) { return b.depth < .5; })
+            .sort(function (a, b) { return a.depth - b.depth; }).forEach(drawBody);
+      /* Sun: corona bloom restrained, disc detailed */
       fxCtx.save();
-      fxCtx.globalAlpha = alpha * seg(p, 0, .20);
+      fxCtx.globalAlpha = alpha * seg(p, 0, .06);
       fxCtx.translate(sunX, sunY);
       fxCtx.rotate(Math.sin(now * .00005) * .02);
-      var sunScale = 0.62 * (0.7 + seg(p, 0, .20) * 0.3);
+      var sunScale = (sunR / (U * .115)) * (0.72 + seg(p, 0, .08) * .28);
       fxCtx.drawImage(art.sun.cv, -art.sun.half * sunScale, -art.sun.half * sunScale,
                       art.sun.half * sunScale * 2, art.sun.half * sunScale * 2);
       fxCtx.restore();
-      bodies.forEach(function (b) { /* near orbit arcs pass in front */
-        fxCtx.strokeStyle = "rgba(220,232,250,.10)";
-        fxCtx.lineWidth = 1 / camZ;
-        fxCtx.beginPath();
-        fxCtx.ellipse(sunX, sunY, b.rx, b.ry, ORBIT_ROT, 0.12, Math.PI - 0.12);
-        fxCtx.stroke();
-      });
-      bodies.filter(function (b) { return b.depth >= 0.5; })
-            .sort(function (a, b) { return a.depth - b.depth; })
-            .forEach(drawBody); /* near side: in front, larger */
+      bodies.filter(function (b) { return b.depth >= .5; })
+            .sort(function (a, b) { return a.depth - b.depth; }).forEach(drawBody);
       drawBelt(true);
       fxCtx.restore();
-      /* foreground dust motes rushing past the camera (journey depth) */
-      fxCtx.save();
-      art.motes.forEach(function (mo) {
-        var mx = ((mo.x - tSec * 0.008 * mo.z) % 1 + 1) % 1 * W;
-        var my = ((mo.y + tSec * 0.004 * mo.z) % 1 + 1) % 1 * H;
-        fxCtx.globalAlpha = alpha * mo.o * dolly;
-        fxCtx.fillStyle = "#e8ecf4";
-        fxCtx.beginPath(); fxCtx.arc(mx, my, mo.s * mo.z * 1.6, 0, 6.283); fxCtx.fill();
-      });
-      fxCtx.restore();
-      /* warm grade from the Sun + vignette + faint grain; no text */
+      /* foreground dust + grade + vignette + grain (skipped when low quality) */
+      if (!fxLow) {
+        fxCtx.save();
+        art.motes.forEach(function (mo) {
+          var mx = ((mo.x - tSec * .008 * mo.z) % 1 + 1) % 1 * W;
+          var my = ((mo.y + tSec * .004 * mo.z) % 1 + 1) % 1 * H;
+          fxCtx.globalAlpha = alpha * mo.o * .5;
+          fxCtx.fillStyle = "#e8ecf4";
+          fxCtx.beginPath(); fxCtx.arc(mx, my, mo.s * mo.z * 1.6, 0, 6.283); fxCtx.fill();
+        });
+        fxCtx.restore();
+      }
       fxCtx.globalCompositeOperation = "lighter";
       var grade = fxCtx.createRadialGradient(sunX, sunY, 0, sunX, sunY, U * 1.15);
       grade.addColorStop(0, "rgba(255,214,150," + (.05 * alpha) + ")");
@@ -2007,16 +2111,79 @@
       vig.addColorStop(0, "rgba(0,0,0,0)");
       vig.addColorStop(1, "rgba(0,0,0," + (.50 * alpha) + ")");
       fxCtx.fillStyle = vig; fxCtx.fillRect(0, 0, W, H);
-      fxCtx.save();
-      fxCtx.globalAlpha = .45 * alpha;
-      fxCtx.translate(-(Math.floor(now / 90) % 7) * 17, -(Math.floor(now / 90) % 5) * 23);
-      fxCtx.fillStyle = art.grain;
-      fxCtx.fillRect(0, 0, W + 140, H + 140);
-      fxCtx.restore();
+      if (!fxLow) {
+        fxCtx.save(); fxCtx.globalAlpha = .45 * alpha;
+        fxCtx.translate(-(Math.floor(now / 90) % 7) * 17, -(Math.floor(now / 90) % 5) * 23);
+        fxCtx.fillStyle = art.grain;
+        fxCtx.fillRect(0, 0, W + 140, H + 140);
+        fxCtx.restore();
+      }
     }
-    if (p >= 1) { endLogoEffect(); return; }
+    if (p >= 1 && !fxFree) { endLogoEffect(); return; }
     fxRaf = requestAnimationFrame(fxFrame);
   }
+  /* interaction: tap planet = focus, tap space = next scene (last = return),
+     drag = rotate view, pinch/wheel = zoom (free mode) */
+  var fxPointers = {};
+  fxCanvas.addEventListener("pointerdown", function (e) {
+    if (!fxActive) return;
+    fxCanvas.setPointerCapture && fxCanvas.setPointerCapture(e.pointerId);
+    fxPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    fxDrag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+    var ids = Object.keys(fxPointers);
+    if (ids.length === 2) {
+      var a = fxPointers[ids[0]], b = fxPointers[ids[1]];
+      fxPinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+  fxCanvas.addEventListener("pointermove", function (e) {
+    if (!fxActive || !fxPointers[e.pointerId]) return;
+    var prev = fxPointers[e.pointerId];
+    fxPointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var ids = Object.keys(fxPointers);
+    if (ids.length === 2 && fxPinch) {
+      var a = fxPointers[ids[0]], b = fxPointers[ids[1]];
+      var d = Math.hypot(a.x - b.x, a.y - b.y);
+      fxFree = true; if (fxFocus === -2) fxFocus = -1;
+      freeZoom = Math.max(.45, Math.min(4.5, freeZoom * d / fxPinch));
+      fxPinch = d; if (fxDrag) fxDrag.moved += 10;
+      return;
+    }
+    if (!fxDrag) return;
+    var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    fxDrag.moved += Math.abs(dx) + Math.abs(dy);
+    if (fxDrag.moved > 8) {
+      fxFree = true; if (fxFocus === -2) fxFocus = -1;
+      freeRot += dx * .0035;
+      freeTilt = Math.max(-.22, Math.min(.22, freeTilt + dy * .0012));
+    }
+  });
+  function fxPointerUp(e) {
+    delete fxPointers[e.pointerId];
+    if (!fxActive || !fxDrag) return;
+    var quick = performance.now() - fxDrag.t < 450, still = fxDrag.moved < 8;
+    fxDrag = null; fxPinch = 0;
+    if (!quick || !still) return;
+    fxHandledAt = performance.now();
+    var hit = null;
+    fxBodies.forEach(function (b) {
+      if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < Math.max(26, b.pr * 1.7)) hit = b;
+    });
+    if (hit) { fxFree = true; fxFocus = hit.j; freeZoom = Math.max(freeZoom, 1); blip("open"); return; }
+    if (fxFree) { fxFree = false; fxFocus = -2; blip("click"); return; }
+    var dur2 = fxActive.dur, p2 = fxElapsed / dur2, next = null;
+    FX_SCENES.forEach(function (sc) { if (sc.at > p2 + .01 && next === null) next = sc.at; });
+    if (next === null) { endLogoEffect(); return; }
+    fxElapsed = next * dur2; blip("click");
+  }
+  fxCanvas.addEventListener("pointerup", fxPointerUp);
+  fxCanvas.addEventListener("pointercancel", fxPointerUp);
+  fxCanvas.addEventListener("wheel", function (e) {
+    if (!fxActive) return;
+    e.preventDefault();
+    fxFree = true; if (fxFocus === -2) fxFocus = -1;
+    freeZoom = Math.max(.45, Math.min(4.5, freeZoom * Math.exp(-e.deltaY * .0012)));
+  }, { passive: false });
   function logoTap() {
     if (fxActive) return;
     if (performance.now() - fxHandledAt < 500) return;
@@ -2051,13 +2218,6 @@
     document.body.appendChild(st);
     setTimeout(function () { st.remove(); tapStars--; }, 1100);
   }, { passive: true });
-  document.addEventListener("pointerdown", function (e) {
-    if (!fxActive) return;
-    fxHandledAt = performance.now();
-    var dur = prefs.reduceMotion ? 900 : fxActive.dur;
-    fxStart = Math.min(fxStart, performance.now() - dur * .86);
-    blip("close");
-  }, true);
   var spaceActive = false;
   var tiltBase = null, tiltInput = { x: 0, y: 0 }, spaceDrag = null, spaceDragged = false;
   var tiltPermissionAsked = false;

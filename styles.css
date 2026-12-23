@@ -698,3 +698,16 @@ body.is-scrolling #atmo .neb,body.is-scrolling .galaxy-glow{animation-play-state
 html.reduce-motion #atmo .neb,html.reduce-motion .galaxy-glow{animation:none}
 html.reduce-motion #cursorLight{display:none}
 @media(prefers-reduced-motion:reduce){#atmo .neb,.galaxy-glow{animation:none}#cursorLight{display:none}}
+/* v56 Solar System Cinematic: elegant minimal controls + scene caption */
+body.fx-galaxy .logo-fx{pointer-events:auto;touch-action:none;cursor:grab}
+body.fx-galaxy .logo-fx:active{cursor:grabbing}
+.fx-ui{position:fixed;inset:0;z-index:45;pointer-events:none;opacity:0;transition:opacity .8s ease}
+body.fx-galaxy .fx-ui{opacity:1}
+.fx-caption{position:absolute;left:0;right:0;bottom:104px;text-align:center;color:rgba(235,240,250,.88);font-size:12px;letter-spacing:.42em;text-indent:.42em;font-weight:300;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0}
+.fx-caption.show{animation:fxCap 4.6s ease forwards}
+@keyframes fxCap{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
+.fx-controls{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto;padding:7px;border-radius:999px;background:rgba(14,18,28,.42);border:1px solid rgba(220,232,250,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fx-controls button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(220,232,250,.14);background:rgba(255,255,255,.05);color:rgba(238,243,252,.92);font-size:15px;cursor:pointer;transition:background .25s ease,transform .25s ease}
+.fx-controls button:hover{background:rgba(255,255,255,.13)}
+.fx-controls button:active{transform:scale(.93)}
+html.reduce-motion .fx-caption.show{animation:none;opacity:1}
