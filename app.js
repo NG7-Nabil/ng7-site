@@ -1002,10 +1002,14 @@
     var SCATTER_R = 150;
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     /* device tilt (deviceorientation / space drag): same luxury depth in
-       the main interface and space mode; no idle drift */
+       the main interface and space mode; background stars stay calm:
+       fixed with gentle parallax only, no scatter/drift (Nabil) */
     var tiltTarget = { x: 0, y: 0 };
     var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     var tiltAmp = 1.7; /* same strength in main UI and space mode (Nabil) */
+    /* background stars: fixed, calm parallax only — no drift, no scatter.
+       (Alive motion lives in the orb, glass sheen, logo breathing.) */
+    function aliveOff(layer, now) { return { x: 0, y: 0 }; }
     function mouseOffsets() {
       return LAYERS.map(function (L, i) {
         return { x: mouseSmooth[i].x * L.mouse * parAmt + tiltSmooth[i].x * tiltAmp * L.mouse,
@@ -1178,7 +1182,7 @@
          (fast out, slow home, critically damped — never overshoots) */
       scatterSettled = true; scatterDisplaced = 0; scatterMax = 0;
       mousePos.speed *= Math.exp(-dt * 3.5);
-      var scatterOn = (finePointer.matches || mousePos.touch) && !prefs.reduceMotion && showStars;
+      var scatterOn = false; /* v51: background stars stay calm — mouse scatter moved to the rotating orb particles (Nabil) */
       if (scatterOn || stars.some(function (st) { return st.ox || st.oy; })) {
         for (var si = 0; si < stars.length; si++) {
           var st2 = stars[si];
@@ -1221,17 +1225,20 @@
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
         if (!scatterActive && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
-            var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt, H + 8);
-            var dx = mOff[li2].x - 40, dy = mOff[li2].y - 40;
+            var av = aliveOff(li2, now);
+            var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt + av.y, H + 8);
+            var dx = mOff[li2].x + av.x - 40, dy = mOff[li2].y - 40;
             sctx.drawImage(layerCanvases[li2], dx, off - (H + 8) - 4 + dy, W + 80, H + 88);
             sctx.drawImage(layerCanvases[li2], dx, off - 4 + dy, W + 80, H + 88);
           }
         } else for (var i = 0; i < stars.length; i++) {
           var s = stars[i]; if (s.front) continue;
           var L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4 + s.ox;
-          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4 + s.oy;
-          var alpha = Math.min(1, s.a * bright * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
+          var av2 = aliveOff(s.layer, now);
+          var x = wrap(s.x + mOff[s.layer].x + av2.x, W + 8) - 4 + s.ox;
+          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y + av2.y, H + 8) - 4 + s.oy;
+          var twk = 1; /* calm background: no twinkle */
+          var alpha = Math.min(1, s.a * bright * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
@@ -1249,10 +1256,12 @@
         if (showStars) for (var fi = 0; fi < stars.length; fi++) {
           var fs = stars[fi]; if (!fs.front) continue;
           var fL = LAYERS[fs.layer], fz = Math.max(0, Math.min(1, fs.z));
-          var fx = wrap(fs.x + mOff[fs.layer].x, W + 8) - 4 + fs.ox;
-          var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y, H + 8) - 4 + fs.oy;
-          var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55);
-          var falpha = Math.min(1, fs.a * bright * (0.75 + fz * 0.45)) * (light ? 0.5 : 1);
+          var av3 = aliveOff(fs.layer, now);
+          var fx = wrap(fs.x + mOff[fs.layer].x + av3.x, W + 8) - 4 + fs.ox;
+          var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y + av3.y, H + 8) - 4 + fs.oy;
+          var ftwk = 1; /* calm background: no twinkle */
+          var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (0.92 + 0.14 * ftwk);
+          var falpha = Math.min(1, fs.a * bright * ftwk * (0.75 + fz * 0.45)) * (light ? 0.5 : 1);
           var fstretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
           var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
@@ -1288,6 +1297,8 @@
         mctx.drawImage(STAR_SPRITES.white, m.x - 7, m.y - 7, 14, 14);
         mctx.globalAlpha = 1;
       });
+      /* calm sky sleeps when settled (meteors wake it); alive motion is
+         in the orb/glass/logo, background stars stay fixed + parallax */
       if (!staticFrame && meteors.length === 0 && mouseSettled && scatterSettled &&
           Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
           Math.abs(scrollVel) < 2 && meteorTimer > 0.15) {
@@ -1394,7 +1405,7 @@
           layers: LAYERS.map(function (l) { return { factor: l.factor, tau: l.tau }; }),
           smoothScroll: smoothScroll.slice(),
           scrollVel: scrollVel, running: running, driftT: 0, quality: quality,
-          idleStatic: true, paused: paused,
+          idleStatic: true, alive: false, paused: paused,
           mouse: { fine: !!finePointer.matches,
                    target: { x: mouseTarget.x, y: mouseTarget.y },
                    offsets: mouseOffsets(),
@@ -2438,7 +2449,8 @@
                types: PLANETS.map(function (pl) { return pl.type; }) };
     };
     window.NG7.p45 = function () { return { ring: !!P45.ringCv,
-      companion: !!P45.scrollCv, ring3d: true, blend: P45.blend || 0,
+      companion: !!P45.scrollCv, ring3d: true, orb: true, alive: true,
+      lead: P45.lead || 0, orbR: P45.orbR || 0, blend: P45.blend || 0,
       blackHole: !!P45.bhCv,
       bhPts: P45.bhPts.length }; };
     window.NG7.logoTap = logoTap;
@@ -2446,7 +2458,7 @@
   }
   /* ===== v45 particle animations (adapted open MIT techniques:
      canvas particle sphere + particle-text morph; credited in README) ===== */
-  var P45 = { blend: 0, bhPts: [], bhCv: null, ringCv: null, scrollCv: null };
+  var P45 = { blend: 0, lead: 0, orbR: 0, bhPts: [], bhCv: null, ringCv: null, scrollCv: null };
   function p45rand(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
   function textPoints(text, n, w, h) {
     var cv = document.createElement("canvas"); cv.width = 480; cv.height = 180;
@@ -2512,12 +2524,15 @@
     }
     return out;
   }
-  /* 1+2+3 v50: ONE particle system. A 3D ring orbits the logo (front arc
-     passes in front of the letters, back arc behind them: two canvases
-     sandwiching the logo). On scroll the SAME particles detach smoothly,
-     descend with you and morph continuously between section shapes —
-     positions/opacity are interpolated every frame, nothing ever spawns
-     or despawns. */
+  /* 1+2+3 v51: ONE particle system, BIG CLEAR ORB. A large bright 3D
+     particle sphere (like Nabil's screenshot, bigger and clearer) lives
+     around/behind the logo: back hemisphere behind the letters, front
+     hemisphere in front but dimmed over the letters/slogan so text stays
+     clean (depth occlusion). The orb rotates and breathes CONTINUOUSLY —
+     the site is alive, never waiting. On scroll the SAME stars precede
+     you: blend/shape/centre are computed from a predicted scroll position
+     (velocity lead), so they move ahead of you and morph smoothly into
+     section shapes; nothing ever spawns or despawns. */
   function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
   function initLogoRing3D() {
     var btn = document.getElementById("logoBtn");
@@ -2528,12 +2543,18 @@
     front.className = "ring-front"; front.setAttribute("aria-hidden", "true");
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
-    var rnd = p45rand(777), N = innerWidth < 700 ? 420 : 620, ring = [];
-    for (var i = 0; i < N; i++)
-      ring.push({ a: i / N * 6.283 + (rnd() - .5) * .03,
-                  lane: (i % 3 - 1) * 9 + (rnd() - .5) * 6,
-                  s: .55 + rnd() * 1.15, o: .35 + rnd() * .65, tw: rnd() * 6.283,
+    var slogan = document.querySelector(".hero-slogan");
+    var rnd = p45rand(777), N = innerWidth < 700 ? 560 : 820, ring = [];
+    for (var i = 0; i < N; i++) {
+      /* Fibonacci sphere: even, clear coverage like the screenshot */
+      var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
+      var th = i * 2.399963 + (rnd() - .5) * .05;
+      var shell = 0.94 + rnd() * 0.10;
+      ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
+                  pz: Math.sin(th) * rad * shell,
+                  s: .85 + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd() }); /* per-particle stagger: transforms wave, never snap */
+    }
     /* section shapes precomputed once; scroll blends between neighbours */
     var shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
                      shapePoints(5, N, 1), shapePoints(1, N, 1)];
@@ -2555,6 +2576,28 @@
       }
       return 3;
     }
+    var lastY = scrollY || 0, lastT = 0, vel = 0, leadY = lastY;
+    /* mouse scatter lives HERE now: the rotating orb/companion particles
+       flee the cursor, background stars stay calm (Nabil clarification) */
+    var orbMouse = { x: -9999, y: -9999, active: false, speed: 0, lastT: 0, touch: false };
+    var fineOrb = window.matchMedia("(hover: hover) and (pointer: fine)");
+    window.addEventListener("pointermove", function (e) {
+      var isTouch = e.pointerType === "touch";
+      if (!isTouch && !fineOrb.matches) return;
+      var nowMs = performance.now();
+      if (orbMouse.active && orbMouse.lastT) {
+        var inst = Math.hypot(e.clientX - orbMouse.x, e.clientY - orbMouse.y) /
+                   Math.max((nowMs - orbMouse.lastT) / 1000, 0.008);
+        orbMouse.speed = Math.max(orbMouse.speed, Math.min(inst, 2600));
+      }
+      orbMouse.lastT = nowMs; orbMouse.touch = isTouch;
+      orbMouse.x = e.clientX; orbMouse.y = e.clientY; orbMouse.active = true;
+    }, { passive: true });
+    function orbMouseGone() { orbMouse.active = false; orbMouse.x = -9999; orbMouse.y = -9999; orbMouse.speed = 0; }
+    document.addEventListener("mouseleave", orbMouseGone);
+    window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") orbMouseGone(); }, { passive: true });
+    window.addEventListener("pointercancel", orbMouseGone, { passive: true });
+    window.addEventListener("blur", orbMouseGone);
     function frame(now) {
       requestAnimationFrame(frame);
       if (document.hidden || fxActive || spaceActive || ssActive ||
@@ -2571,29 +2614,50 @@
       gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
       var lr = btn.getBoundingClientRect();
       if (!lr.width) return;
+      var sr = slogan ? slogan.getBoundingClientRect() : null;
       var y = scrollY || 0;
-      /* scroll blend: 0 = ring around logo, 1 = companion shape */
-      var e = smooth01(y / (H * 0.9));
+      /* SCROLL LEAD: stars precede you — predict where you are heading
+         from scroll velocity and drive blend/shape/centre from there */
+      var dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000));
+      lastT = now; orbMouse.speed *= Math.exp(-dt * 3.5);
+      var instVel = (y - lastY) / dt; lastY = y;
+      vel += (instVel - vel) * (1 - Math.exp(-dt / 0.09));
+      if (Math.abs(vel) < 4) vel = 0;
+      var leadTarget = y + Math.max(-H * 0.5, Math.min(H * 0.5, vel * 0.34));
+      leadY += (leadTarget - leadY) * (1 - Math.exp(-dt / 0.07));
+      P45.lead = Math.round(leadY - y);
+      /* scroll blend: 0 = orb around logo, 1 = companion shape (led) */
+      var e = smooth01(leadY / (H * 0.85));
       P45.blend = e;
       var logoCx = lr.left + lr.width / 2, logoCy = lr.top + lr.height / 2;
-      var cx = logoCx + (W / 2 - logoCx) * e;
-      var cy = logoCy + (H * 0.42 - logoCy) * e;
-      var rx = lr.width / 2 + 30, ry = lr.height / 2 + 30;
-      var R = Math.min(W, H) * 0.30;
-      var rot = prefs.reduceMotion ? 0.6 : now * 0.00016;
-      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.012;
-      var sf = shapeAt(y, H), si = Math.min(2, Math.floor(sf)), sm = sf - si;
+      /* BIG orb: ~92% of phone width, centred just below the logo */
+      var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
+      P45.orbR = Math.round(orbR);
+      var orbCx = logoCx, orbCy = logoCy + lr.height * 0.36;
+      var leadShift = Math.max(-80, Math.min(100, vel * 0.055));
+      var cx = orbCx + (W / 2 - orbCx) * e;
+      var cy = orbCy + (H * 0.42 + leadShift - orbCy) * e
+             + (prefs.reduceMotion ? 0 : Math.sin(now * 0.0006) * 8 * e); /* alive bob */
+      var R = Math.min(W, H) * 0.34
+            * (prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.00045) * 0.03); /* shape pulse */
+      var rotY = prefs.reduceMotion ? 0.6 : now * 0.00022; /* continuous spin */
+      var tiltX = 0.42 + (prefs.reduceMotion ? 0 : Math.sin(now * 0.00011) * 0.09);
+      var cyr = Math.cos(rotY), syr = Math.sin(rotY);
+      var cxt = Math.cos(tiltX), sxt = Math.sin(tiltX);
+      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.016;
+      var sf = shapeAt(leadY, H), si = Math.min(2, Math.floor(sf)), sm = sf - si;
       var setA = shapeSets[si], setB = shapeSets[si + 1];
-      var shapeRot = prefs.reduceMotion ? 0.4 : now * 0.00008;
+      var shapeRot = prefs.reduceMotion ? 0.4 : now * 0.00014; /* never waits */
       var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
       var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
       for (var i = 0; i < N; i++) {
-        var q = ring[i], a = q.a + rot;
-        var sn = Math.sin(a), cs = Math.cos(a);
-        var depth = sn; /* -1 back arc .. +1 front arc */
-        var persp = 1 + depth * 0.05;
-        var ringX = logoCx + cs * (rx + q.lane) * breathe * persp;
-        var ringY = logoCy + sn * (ry + q.lane * .72) * breathe;
+        var q = ring[i];
+        /* rotate sphere point: Y spin then X tilt; depth = z after rotation */
+        var x1 = q.px * cyr + q.pz * syr, z1 = -q.px * syr + q.pz * cyr;
+        var y2 = q.py * cxt - z1 * sxt, depth = q.py * sxt + z1 * cxt;
+        var persp = 1 + depth * 0.10;
+        var ringX = orbCx + x1 * orbR * breathe * persp;
+        var ringY = orbCy + y2 * orbR * breathe * persp;
         var pa = setA[i], pb = setB[i];
         var smi = smooth01(sm * 1.35 - q.delay * 0.35);
         var sx = pa.x + (pb.x - pa.x) * smi, sy = pa.y + (pb.y - pa.y) * smi;
@@ -2603,16 +2667,38 @@
         var ei = smooth01(e * 1.35 - q.delay * 0.35);
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
-        var tw = prefs.reduceMotion ? .85 : .6 + .4 * Math.sin(now * 0.0016 + q.tw);
-        var depthScale = 0.72 + (depth + 1) * 0.24;
-        var size = q.s * (depthScale + (1.05 - depthScale) * ei);
-        var alpha = q.o * tw * (0.95 - 0.53 * ei) * (0.55 + (depth + 1) * 0.26);
+        /* orb particles flee the mouse (depth-scaled), then glide home */
+        var tx = 0, ty = 0;
+        if (orbMouse.active && !prefs.reduceMotion) {
+          var ddx = x - orbMouse.x, ddy = yy - orbMouse.y;
+          var RR = 150 * (0.7 + ((depth + 1) / 2) * 0.55);
+          var d2 = ddx * ddx + ddy * ddy;
+          if (d2 < RR * RR) {
+            var dd = Math.sqrt(d2) || 0.001, fall = 1 - dd / RR; fall *= fall;
+            var push = fall * (22 + ((depth + 1) / 2) * 46)
+                     * (1 + Math.min(orbMouse.speed / 1100, 0.85)) * (orbMouse.touch ? 0.55 : 1);
+            var swirl = Math.sin(q.tw) * 0.35;
+            tx = (ddx / dd - ddy / dd * swirl) * push;
+            ty = (ddy / dd + ddx / dd * swirl) * push;
+          }
+        }
+        var kk = 1 - Math.exp(-dt * ((tx || ty) ? 11 : 3.2));
+        q.ox += (tx - q.ox) * kk; q.oy += (ty - q.oy) * kk;
+        if (Math.abs(tx - q.ox) < 0.05) q.ox = tx;
+        if (Math.abs(ty - q.oy) < 0.05) q.oy = ty;
+        x += q.ox; yy += q.oy;
+        var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
+        var d01 = (depth + 1) / 2;
+        var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
+        var alpha = Math.min(1, q.o * tw * (1 - 0.38 * ei) * (0.38 + d01 * 0.72));
         var isFront = depth > 0;
         if (isFront && e < 1) {
-          /* front arc over the letters; crossfades to the back canvas as
-             you scroll so the hand-off never pops */
-          gf.globalAlpha = alpha * (1 - ei);
-          gf.fillStyle = "#eef2f8";
+          /* front hemisphere over the scene, but dimmed over the letters
+             and slogan (depth occlusion) so text stays clean and clear */
+          var overText = (x > lr.left - 6 && x < lr.right + 6 && yy > lr.top - 6 && yy < lr.bottom + 6)
+                      || (sr && x > sr.left - 4 && x < sr.right + 4 && yy > sr.top - 4 && yy < sr.bottom + 4);
+          gf.globalAlpha = alpha * (1 - ei) * (overText ? 0.14 : 1);
+          gf.fillStyle = "#f2f5fa";
           gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
           if (ei > 0.02) {
             gb.globalAlpha = alpha * ei;

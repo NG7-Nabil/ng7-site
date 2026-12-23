@@ -576,3 +576,36 @@ html.reduce-motion .cinematic-armed .card,html.reduce-motion .w-word{opacity:1!i
 @media(max-width:640px){.hero{padding-top:92px;padding-bottom:104px}.logo-btn{margin:12px 0 2px}.logo-btn img{width:min(84vw,440px)}.hero-slogan{margin-top:16px}.hero-sub{margin-bottom:14px}.hero-hint{margin-top:16px}}
 
 @media(min-width:1024px){.hero{padding-top:96px;padding-bottom:108px}.logo-btn img{width:min(46vw,600px)}.hero-slogan{margin-top:18px}.hero-sub{margin-bottom:14px}.hero-hint{margin-top:16px}}
+
+/*v51 ALIVE everywhere: continuous luxury motion, never waiting for input.
+  Transform/opacity only, long slow cycles, staggered — no lag, no chaos.
+  Disabled under reduce-motion (html class + media query).*/
+@keyframes aliveBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.012)}}
+@keyframes aliveOrbit{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes aliveSheen{0%{background-position:0 0,160% 0}55%,100%{background-position:0 0,-60% 0}}
+@keyframes aliveGlow{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes aliveChip{0%,100%{box-shadow:0 0 6px var(--accent,#e3e6ec)}50%{box-shadow:0 0 16px var(--accent,#e3e6ec)}}
+@keyframes aliveSlogan{0%,100%{background-position:50% 0}50%{background-position:50% 100%}}
+.logo-btn{animation:aliveBreathe 6.5s ease-in-out infinite}
+.orbit i:nth-child(2){animation:aliveOrbit 90s linear infinite}
+.orbit i:nth-child(1){animation:aliveOrbit 140s linear infinite reverse}
+.hero-slogan{background-size:100% 220%;animation:aliveSlogan 9s ease-in-out infinite}
+.card::after,.about::after,.eco::after{opacity:1;animation:aliveSheen 11s ease-in-out infinite}
+.card:nth-child(2)::after{animation-delay:-3.7s}
+.card:nth-child(3)::after{animation-delay:-7.3s}
+.card:nth-child(4)::after{animation-delay:-1.9s}
+.about::after{animation-delay:-5.1s}
+.eco::after{animation-delay:-8.6s}
+.chip i{animation:aliveChip 3.6s ease-in-out infinite}
+.hero-hint{animation:aliveGlow 5s ease-in-out infinite}
+.dock-bar .ic{animation:aliveGlow 7s ease-in-out infinite}
+.dock-bar a:nth-child(2) .ic,.dock-bar button:nth-child(2) .ic{animation-delay:-1.4s}
+.dock-bar a:nth-child(3) .ic,.dock-bar button:nth-child(3) .ic{animation-delay:-2.8s}
+.dock-bar a:nth-child(4) .ic,.dock-bar button:nth-child(4) .ic{animation-delay:-4.2s}
+.dock-bar a:nth-child(5) .ic,.dock-bar button:nth-child(5) .ic{animation-delay:-5.6s}
+html.reduce-motion .logo-btn,html.reduce-motion .orbit i,html.reduce-motion .hero-slogan,
+html.reduce-motion .card::after,html.reduce-motion .about::after,html.reduce-motion .eco::after,
+html.reduce-motion .chip i,html.reduce-motion .hero-hint,html.reduce-motion .dock-bar .ic{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+.logo-btn,.orbit i,.hero-slogan,.card::after,.about::after,.eco::after,.chip i,.hero-hint,.dock-bar .ic{animation:none!important}
+}
