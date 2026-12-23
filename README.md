@@ -1,4 +1,4 @@
-# NG7 — v83
+# NG7 — v84
 
 Pro hardening + logo/clock flight. Tap the small top-left logo: it takes
 ONE smooth curved path straight to the NG7 below the clock centre — no
@@ -7,17 +7,9 @@ moment it starts moving. When the clock goes, the logo flies back home
 along the same single path while the clock fades — and the 30s idle clock
 arrives with the same flight.
 
-Hardening (research-backed: INP/yield, PWA caching strategies): every
-saved config/prefs/discoveries shape is sanitized with fallbacks (poisoned
-storage can never crash the site), Admin text edits now truly stick
-(copyVersion stamp; old copy still resets once), global error recovery
-unsticks overlays, canvas GPU-context restore rebuilds, modal focus trap
-+ focus return, mobile URL-bar resize wobble no longer rebuilds the sky
-mid-scroll, orb/space loops pause when hidden, service worker
-network-first with 3.5s timeout fallback + stale-while-revalidate assets
-+ update check on return, Admin fail-closed biometric verify, PIN/bio/
-lockout shape checks, single-reload preview, seeded Admin sky, noscript
-fallback, fetchpriority hero logo.
+Hardening: sanitized saved shapes with fallbacks, Admin edits stick,
+error recovery, GPU-context rebuild, focus trap, PWA network-first
+timeout + stale-while-revalidate, fail-closed Admin biometric.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
@@ -50,3 +42,12 @@ every frame), reveal filter transition removed, world orbs lighter;
 scrollIntoView guarded for old webviews, world-orb rect cached.
 Regression 578/578 + 13 interactive control tests, zero errors.
 SW ng7-v86.
+
+v84: clock stars rotate like before — a true circular ring turning as
+one shape around the dial (same angular speed for every star, ring and
+companion stars alike, PC and phone), never shearing or flattening.
+The clock date no longer moves from its place: only its letters squash
+like rubber in place as a hand passes over them (compressed along the
+hand, bulging sideways, springing back; zero translation, hands only).
+Arabic letters stay joined (ZWJ). Clock screen locks page scroll
+(no long page scrolling behind it; position preserved). SW ng7-v87.

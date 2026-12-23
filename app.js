@@ -63,7 +63,7 @@
     if (recovering) return; recovering = true;
     setTimeout(function () { recovering = false; }, 1000);
     try {
-      document.documentElement.classList.remove("detail-lock");
+      document.documentElement.classList.remove("detail-lock", "clock-lock");
       document.body.classList.remove("intro-playing", "intro-fade", "screensaver-on");
       var intro = document.getElementById("intro");
       if (intro) intro.classList.remove("active");
@@ -2558,8 +2558,43 @@
   var ringStars = [], ringSize = 0, ringR = 0, ringLast = 0;
   var handAng = { h: 0, m: 0, s: 0 };
   var ssPointer = { x: -9999, y: -9999, down: false, moved: false, dx: 0, dy: 0 };
-  /* v79 elastic date + liquid-glass logo glow */
-  var datePhys = { x: 0, y: 0, vx: 0, vy: 0, glow: 0, glowV: 0 };
+  /* v84 fixed date, rubber letters + liquid-glass logo glow.
+     The date itself never moves: only each letter squashes in place
+     when a hand passes it (PC and phone alike). */
+  var datePhys = { glow: 0, glowV: 0 };
+  var dateLetters = [];
+  function cacheDateLetters() {
+    if (!ssDate || !ringR) return;
+    dateLetters.forEach(function (L) {
+      L.x = ssDate.offsetLeft + L.el.offsetLeft + L.el.offsetWidth / 2 - ringR;
+      L.y = ssDate.offsetTop + L.el.offsetTop + L.el.offsetHeight / 2 - ringR;
+    });
+  }
+  function buildDateLetters(text) {
+    if (!ssDate) return;
+    ssDate.textContent = "";
+    ssDate.setAttribute("aria-label", text);
+    ssDate.setAttribute("dir", /[\u0600-\u06FF]/.test(text) ? "rtl" : "ltr");
+    ssDate.style.transform = ""; /* v84 the date stays exactly in place */
+    dateLetters = [];
+    var chars = Array.from(text);
+    var dual = "بتثجحخسشصضطظعغفقكلمنهيئپچگڤ";
+    chars.forEach(function (ch, i) {
+      var el = document.createElement("span");
+      el.className = "ss-date-letter";
+      el.setAttribute("aria-hidden", "true");
+      if (ch === " ") el.textContent = "\u00a0";
+      else {
+        /* ZWJ keeps Arabic letters joined while each letter squashes */
+        var prev = chars[i - 1] || "", next = chars[i + 1] || "";
+        el.textContent = (dual.indexOf(prev) > -1 ? "\u200d" : "") + ch +
+          (dual.indexOf(ch) > -1 && next && next !== " " ? "\u200d" : "");
+      }
+      ssDate.appendChild(el);
+      dateLetters.push({ el: el, x: 0, y: 0, p: 0, v: 0, ux: 1, uy: 0 });
+    });
+    cacheDateLetters();
+  }
   (function buildRing() {
     var seed = 41;
     var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2571,7 +2606,7 @@
         x: 0, y: 0, vx: 0, vy: 0, init: false,
         sz: rnd() < 0.10 ? 2.4 : rnd() < 0.38 ? 1.6 : 1,
         al: 0.35 + rnd() * 0.65,
-        drift: (rnd() - 0.5) * 0.014,      /* slow orbital drift rad/s */
+        drift: 0.06,                      /* v84 one shared rotation: the ring keeps its shape, like before */
         tw: rnd() * Math.PI * 2            /* twinkle phase */
       });
     }
@@ -2585,6 +2620,7 @@
     if (prevRingR && prevRingR !== ringR) ringStars.forEach(function (st) {
       st.x *= ringR / prevRingR; st.y *= ringR / prevRingR;
       st.vx *= ringR / prevRingR; st.vy *= ringR / prevRingR; }); /* v76 scale, no teleport */
+    cacheDateLetters(); /* v84 letter homes follow the dial size, never drift */
     ssRing.width = Math.round(ringSize * dpr);
     ssRing.height = Math.round(ringSize * dpr);
     if (ringCtx) ringCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2603,13 +2639,15 @@
     /* v68 hands reach past the dial into the ring: second hand
        visibly sweeps stars aside, with a tangential push ahead */
     var hands = [
-      { a: handAng.s, len: 1.30, rad: 0.42, pow: 4500, sweep: 1300 },
-      { a: handAng.m, len: 1.08, rad: 0.36, pow: 2600, sweep: 500 },
-      { a: handAng.h, len: 0.80, rad: 0.32, pow: 2000, sweep: 220 }
+      { a: handAng.s, len: 1.30, tip: 0.84, rad: 0.42, pow: 4500, sweep: 1300, squash: 1 },
+      { a: handAng.m, len: 1.08, tip: 0.72, rad: 0.36, pow: 2600, sweep: 500, squash: 0.82 },
+      { a: handAng.h, len: 0.80, tip: 0.48, rad: 0.32, pow: 2000, sweep: 220, squash: 0.68 }
     ].map(function (h) {
       return { tx: Math.sin(h.a) * ringR * h.len, ty: -Math.cos(h.a) * ringR * h.len,
-               rad: ringR * h.rad, pow: h.pow, sweep: h.sweep,
-               ux: Math.cos(h.a), uy: Math.sin(h.a) };
+               dx: Math.sin(h.a) * ringR * h.tip, dy: -Math.cos(h.a) * ringR * h.tip,
+               rad: ringR * h.rad, pow: h.pow, sweep: h.sweep, squash: h.squash,
+               ux: Math.cos(h.a), uy: Math.sin(h.a),
+               rx: Math.sin(h.a), ry: -Math.cos(h.a) };
     });
     if (drawStars) ringCtx.clearRect(0, 0, ringSize, ringSize);
     for (var i = 0; drawStars && i < ringStars.length; i++) {
@@ -2684,42 +2722,41 @@
         else if (el.style.transform) el.style.transform = "";
       }
     }
-    /* v79 date sits closer to the centre and moves elastically when
-       any hand (or the pointer) approaches — like the stars fleeing
-       the mouse. A hand passing behind the NG7 mark makes it glow
-       and refract like liquid glass. Springs are critically damped:
-       smooth, direct, no rebound snap. */
+    /* v84 the date never moves from its place. Only the letters
+       squash like rubber as a hand passes over them: compressed
+       along the hand, bulging sideways, springing back in place.
+       No translation, no pointer effect — hands only, PC + phone.
+       A hand behind the NG7 mark still glows/refracts liquid glass. */
     if (ssDate && ssFace) {
-      var dateHome = { x: 0, y: -ringR * 0.13 };
-      var fx2 = -datePhys.x * 34, fy2 = -datePhys.y * 34, glowTarget = 0;
-      if (!calm) {
-        for (var dh = 0; dh < hands.length; dh++) {
-          var dsd = segDist(dateHome.x + datePhys.x, dateHome.y + datePhys.y, hands[dh].tx, hands[dh].ty);
-          var drad = ringR * 0.46;
-          if (dsd.d < drad && dsd.d > 0.01) {
-            var df = 1 - dsd.d / drad;
-            fx2 += dsd.dx / dsd.d * df * df * 1500 + hands[dh].ux * df * 420;
-            fy2 += dsd.dy / dsd.d * df * df * 1500 + hands[dh].uy * df * 420;
-          }
-          /* hand behind the NG7 mark (below centre) -> glow/refraction */
-          var msd = segDist(0, ringR * 0.16, hands[dh].tx, hands[dh].ty);
-          var mrad = ringR * 0.30;
-          if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
-        }
-        var pdx2 = dateHome.x + datePhys.x - ssPointer.x, pdy2 = dateHome.y + datePhys.y - ssPointer.y;
-        var pd2 = Math.sqrt(pdx2 * pdx2 + pdy2 * pdy2), prad2 = ringR * 0.55;
-        if (pd2 < prad2 && pd2 > 0.01) { var pf2 = 1 - pd2 / prad2;
-          fx2 += pdx2 / pd2 * pf2 * pf2 * 1100; fy2 += pdy2 / pd2 * pf2 * pf2 * 1100; }
+      var glowTarget = 0;
+      if (!calm) for (var dh = 0; dh < hands.length; dh++) {
+        var msd = segDist(0, ringR * 0.16, hands[dh].tx, hands[dh].ty);
+        var mrad = ringR * 0.30;
+        if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
       }
-      datePhys.vx += fx2 * dt; datePhys.vy += fy2 * dt;
-      var ddamp = Math.exp(-dt * 7.5);
-      datePhys.vx *= ddamp; datePhys.vy *= ddamp;
-      datePhys.x += datePhys.vx * dt; datePhys.y += datePhys.vy * dt;
-      var maxD = ringR * 0.16, dOff = Math.sqrt(datePhys.x * datePhys.x + datePhys.y * datePhys.y);
-      if (dOff > maxD) { datePhys.x *= maxD / dOff; datePhys.y *= maxD / dOff; }
-      var stretch = Math.max(-0.06, Math.min(0.06, datePhys.vx / 2600));
-      ssDate.style.transform = "translate(" + datePhys.x.toFixed(2) + "px," + datePhys.y.toFixed(2) +
-        "px) skewX(" + (stretch * 42).toFixed(2) + "deg) scale(" + (1 + Math.abs(stretch)).toFixed(3) + ",1)";
+      var squashRad = ringR * 0.30;
+      for (var li = 0; li < dateLetters.length; li++) {
+        var L = dateLetters[li], target = 0;
+        if (!calm) for (var lh = 0; lh < hands.length; lh++) {
+          var lsd = segDist(L.x, L.y, hands[lh].dx, hands[lh].dy);
+          if (lsd.d < squashRad) {
+            var q = 1 - lsd.d / squashRad;
+            var t2 = hands[lh].squash * q * q * (3 - 2 * q); /* smooth in/out */
+            if (t2 > target) { target = t2; L.ux = hands[lh].rx; L.uy = hands[lh].ry; }
+          }
+        }
+        /* critically-damped rubber spring: squash and release, no jump */
+        L.v += ((target - L.p) * 169 - 26 * L.v) * dt;
+        L.p = Math.max(-0.12, Math.min(1.05, L.p + L.v * dt));
+        if (Math.abs(L.p) > 0.002 || Math.abs(L.v) > 0.01) {
+          var k = 0.30 * L.p, bulge = 0.16 * L.p;
+          var ma = 1 - k * L.ux * L.ux + bulge * L.uy * L.uy;
+          var md = 1 - k * L.uy * L.uy + bulge * L.ux * L.ux;
+          var mb = -(k + bulge) * L.ux * L.uy;
+          L.el.style.transform = "matrix(" + ma.toFixed(3) + "," + mb.toFixed(3) + "," +
+            mb.toFixed(3) + "," + md.toFixed(3) + ",0,0)"; /* zero translation: in place */
+        } else if (L.el.style.transform) L.el.style.transform = "";
+      }
       /* glow eases in/out smoothly, never pops */
       datePhys.glowV += ((glowTarget - datePhys.glow) * 26 - datePhys.glowV * 8) * dt;
       datePhys.glow = Math.max(0, Math.min(1, datePhys.glow + datePhys.glowV * dt));
@@ -2754,9 +2791,9 @@
         String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0"));
       var loc = lang === "ar" ? "ar" : lang === "fr" ? "fr-FR" : "en-GB";
       try {
-        ssDate.textContent = new Intl.DateTimeFormat(loc,
-          { weekday: "long", day: "numeric", month: "long" }).format(now);
-      } catch (e) { ssDate.textContent = now.toDateString(); }
+        buildDateLetters(new Intl.DateTimeFormat(loc,
+          { weekday: "long", day: "numeric", month: "long" }).format(now));
+      } catch (e) { buildDateLetters(now.toDateString()); }
     }
   }
   function ssBlocked() {
@@ -2768,8 +2805,10 @@
     ssActive = true;
     ssLastMin = "";
     ssPointer.x = ssPointer.y = -9999; ssPointer.down = ssPointer.moved = false;
-    ringLast = 0; ringResize(); datePhys.x = datePhys.y = datePhys.vx = datePhys.vy = datePhys.glow = datePhys.glowV = 0;
+    ringLast = 0; ringResize(); datePhys.glow = datePhys.glowV = 0;
+    dateLetters.forEach(function (L) { L.p = L.v = 0; L.el.style.transform = ""; });
     document.body.classList.add("screensaver-on");
+    document.documentElement.classList.add("clock-lock"); /* v84 clock screen: no long page scrolling behind it */
     ssEl.setAttribute("aria-hidden", "false");
     /* continuous sweep: second hand glides via rAF, no stepping */
     var sweep = function (ts) {
@@ -2784,6 +2823,7 @@
     if (!ssActive) return;
     ssActive = false;
     document.body.classList.remove("screensaver-on");
+    document.documentElement.classList.remove("clock-lock"); /* scroll returns exactly where it was */
     /* v78 logo returns home as the clock fades */
     if (brandFlying) pendingReturn = true;
     else if (document.body.classList.contains("logo-in-clock")) flyClockToBrand();
@@ -2974,6 +3014,10 @@
   }
   ["pointerdown", "pointermove", "pointerup", "keydown", "scroll", "touchstart", "touchmove", "touchend", "wheel"].forEach(function (ev) {
     addEventListener(ev, onActivity, { passive: true });
+  });
+  addEventListener("keydown", function (e) {
+    if (ssActive && [" ", "ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].indexOf(e.key) > -1)
+      e.preventDefault(); /* v84 clock screen never scrolls the long page */
   });
   addEventListener("resize", function () { if (ssActive) ringResize(); }, { passive: true });
   document.addEventListener("pointerleave", function () { ssPointer.x = ssPointer.y = -9999; });
@@ -3716,12 +3760,14 @@
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
         if (clockBlend > 0.001) {
-          /* orbit the clock: each star takes its own lane + speed */
+          /* v84 orbit the clock like before: a true circular ring
+             turning as one shape — same angular speed for every star
+             (PC and phone), so the rotation never shears or flattens */
           var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
-          var lane = 1.10 + (q.o - 0.5) * 0.34 + Math.sin(q.tw * 3) * 0.05;
-          var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase * (0.7 + q.o * 0.7));
+          var lane = 1.10 + (q.o - 0.5) * 0.24 + Math.sin(q.tw * 3) * 0.03;
+          var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase);
           var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
-          var orbitY = clockCy + Math.sin(oAng) * clockR * lane * 0.96;
+          var orbitY = clockCy + Math.sin(oAng) * clockR * lane;
           var arc = Math.sin(ci * Math.PI) * 34;
           x += (orbitX - x) * ci;
           yy += (orbitY - yy) * ci - arc * (0.4 + q.o * 0.6);
