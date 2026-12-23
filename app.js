@@ -64,7 +64,7 @@
     setTimeout(function () { recovering = false; }, 1000);
     try {
       document.documentElement.classList.remove("detail-lock", "clock-lock");
-      document.body.classList.remove("intro-playing", "intro-fade", "screensaver-on");
+      document.body.classList.remove("intro-playing", "intro-fade", "screensaver-on", "clock-gradual");
       var intro = document.getElementById("intro");
       if (intro) intro.classList.remove("active");
       var ss = document.getElementById("screensaver");
@@ -2877,7 +2877,7 @@
     ssPointer.x = e.clientX - (ssRect.left + ssRect.width / 2);
     ssPointer.y = e.clientY - (ssRect.top + ssRect.height / 2);
   }
-  var idleTimer = null, clockRaf = null, ssActive = false, ssLastMin = "";
+  var idleTimer = null, clockRaf = null, ssActive = false, ssLastMin = "", clockGradualTimer = null;
   var inPreview = false;
   try { inPreview = window.self !== window.top; } catch (e) { inPreview = true; }
   function ssDelayMs() { return Math.max(5, prefs.screensaverDelay || 30) * 1000; } /* v73 Admin clock delay */
@@ -2919,7 +2919,8 @@
     ringLast = 0; ringResize(); ssRect = null;
     datePhys.glow = datePhys.glowV = 0; datePhys.glowQ = -1;
     dateLetters.forEach(function (L) { L.p = L.v = 0; L._tr = ""; L.el.style.transform = ""; });
-    document.body.classList.add("screensaver-on");
+    if (clockGradualTimer) { clearTimeout(clockGradualTimer); clockGradualTimer = null; }
+    document.body.classList.add("screensaver-on", "clock-gradual"); /* v96 clock arrives gradually */
     document.documentElement.classList.add("clock-lock"); /* v84 clock screen: no long page scrolling behind it */
     ssEl.setAttribute("aria-hidden", "false");
     /* continuous sweep: second hand glides via rAF, no stepping */
@@ -2942,7 +2943,7 @@
   function hideScreensaver() {
     if (!ssActive) { restoreBrand(); return; }
     ssActive = false;
-    document.body.classList.remove("screensaver-on");
+    document.body.classList.remove("screensaver-on"); /* v96 clock-gradual stays: exit is gradual too */
     document.documentElement.classList.remove("clock-lock"); /* scroll returns exactly where it was */
     /* v78 logo returns home as the clock fades */
     if (brandFlying) pendingReturn = true;
@@ -2950,7 +2951,12 @@
     else document.body.classList.remove("logo-flying");
     ssEl.setAttribute("aria-hidden", "true");
     if (clockRaf) { cancelAnimationFrame(clockRaf); clockRaf = null; }
-    setTimeout(restoreBrand, 1900); /* v90 return flight is 1s; force-restore after */
+    if (clockGradualTimer) clearTimeout(clockGradualTimer);
+    clockGradualTimer = setTimeout(function () {
+      clockGradualTimer = null;
+      if (!ssActive) document.body.classList.remove("clock-gradual");
+    }, 2100); /* v96 after the gradual exit, normal transitions resume */
+    setTimeout(restoreBrand, 2400); /* v96 return flight is 1.6s; force-restore after */
   }
   /* v80 tap the small top-left logo: ONE smooth curved path straight
      to the NG7 below the clock centre — no go-to-centre, no hold, no
@@ -3050,7 +3056,7 @@
     var anim = null;
     try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: 1100, easing: "linear", fill: "forwards" }); }
+      { duration: 1600, easing: "linear", fill: "forwards" }); }
     catch (e) { anim = null; } /* v90 fallback timer below still lands it */
     var finished = false;
     var done = function () {
@@ -3065,8 +3071,8 @@
     };
     if (anim && anim.finished && anim.finished.then)
       anim.finished.then(done, done);
-    else setTimeout(done, 1150);
-    setTimeout(done, 1650); /* fallback: clone can never get stuck */
+    else setTimeout(done, 1650);
+    setTimeout(done, 2150); /* fallback: clone can never get stuck */
   }
   /* v80 clock goes -> the logo flies back along the same one smooth
      path, while the clock fades at the same time */
@@ -3088,7 +3094,7 @@
     var anim = null;
     try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: 1000, easing: "linear", fill: "forwards" }); }
+      { duration: 1600, easing: "linear", fill: "forwards" }); }
     catch (e) { anim = null; }
     var finished = false;
     var done = function () {
@@ -3099,8 +3105,8 @@
     };
     if (anim && anim.finished && anim.finished.then)
       anim.finished.then(done, done);
-    else setTimeout(done, 1050);
-    setTimeout(done, 1550); /* fallback: clone can never get stuck */
+    else setTimeout(done, 1650);
+    setTimeout(done, 2150); /* fallback: clone can never get stuck */
   }
   function scheduleIdle() {
     if (idleTimer) clearTimeout(idleTimer);
@@ -3826,7 +3832,7 @@
       var e = smooth01(brain.e);
       P45.blend = e; P45.lead = 0;
       var clockTarget = ssActive ? 1 : 0;
-      var cRes = springTo(brain.clock, brain.clockVel, clockTarget, prefs.reduceMotion ? 3.2 : 1.7);
+      var cRes = springTo(brain.clock, brain.clockVel, clockTarget, prefs.reduceMotion ? 3.2 : 0.82); /* v96 same hero stars travel slowly to the frame and back, never spawn */
       brain.clock = Math.max(0, Math.min(1, cRes[0])); brain.clockVel = cRes[1];
       if ((brain.clock === 0 && brain.clockVel < 0) || (brain.clock === 1 && brain.clockVel > 0)) brain.clockVel = 0;
       var clockBlend = smooth01(brain.clock);

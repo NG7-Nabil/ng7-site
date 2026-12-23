@@ -1,4 +1,4 @@
-# NG7 — v95
+# NG7 — v96
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -10,23 +10,15 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
 
-v95: no star in the clock logo (the ✦ under the NG7 letters
-is deleted from HTML+CSS, letters recentred in the AMOLED
-medallion). Orbit arc, hands-behind reflection and companion
-stars around the clock unchanged. SW ng7-v98.
+v96: clock arrives and leaves gradually (1.6s face, 1.35s
+interface, 1.6s logo flight both ways). The SAME hero/companion
+stars travel slowly to orbit the clock frame and glide back to
+the interface — no spawned ring; inside-dial stars fade in/out.
+SW ng7-v99.
 
-v94: full fix/test/smooth/light pass, slowness discovered by real
-trials (boot x10, 71-click sweep, clock/space/show/card cycles,
-poison configs). Space mode: black-hole disk one pass instead of
-32 bucket scans recomputing cos/sin per point (30k-70k trig/frame),
-galaxy + planet-surface points pre-bucketed (24/12 scans -> 1);
-numeric equivalence: identical buckets/order/coords. Orb shapes
-lazy (13xN points + NG7 raster off boot; boot median 76->53ms in
-jsdom), per-particle lane/swirl precomputed, morph/blend fast
-paths. Language render writes only changed text; clock damping
-once per frame; dead dock-panel CSS + permanent will-change layers
-removed. SW ng7-v97.
+v95: no star in the clock logo; letters recentred. SW ng7-v98.
 
+v94: full fix/test/light pass; Space buckets one-pass, lazy orb shapes, boot 76->53ms. SW ng7-v97.
 v93: clock logo is now a big clear emblem, not a small word:
 AMOLED medallion (34% of the dial, double ring, orbit arc)
 with NG7 letters ~2.2x bigger at full opacity; hands still pass

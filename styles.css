@@ -135,9 +135,10 @@ input[type="range"]{width:150px}
 .btn-disabled{opacity:.55;cursor:default;pointer-events:none}
 .eco-list .eco-soon{padding:12px 20px;border-radius:999px;font-weight:800;color:var(--muted)}
 header.topbar,main,footer,.dock-wrap{transition:opacity .45s ease} /* v90 clock/show crossfade without a long ghost */
+body.clock-gradual header.topbar,body.clock-gradual main,body.clock-gradual footer,body.clock-gradual .dock-wrap{transition:opacity 1.35s cubic-bezier(.22,.61,.21,1)} /* v96 interface leaves/returns gradually with the clock */
 body.screensaver-on header.topbar,body.screensaver-on main,body.screensaver-on footer,body.screensaver-on .dock-wrap,body.space-mode header.topbar,body.space-mode main,body.space-mode footer,body.space-mode .dock-wrap{opacity:0!important;pointer-events:none!important}
 html.clock-lock,html.clock-lock body{overflow:hidden;overscroll-behavior:none}
-#screensaver{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:22px;opacity:0;pointer-events:none;transition:opacity .55s ease;touch-action:none;overscroll-behavior:none;background:radial-gradient(120% 90% at 50% 42%,#05070c 0%,#000 62%)} /* v90 opaque: hero never shows through the clock */
+#screensaver{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:22px;opacity:0;pointer-events:none;transition:opacity 1.6s cubic-bezier(.22,.61,.21,1);touch-action:none;overscroll-behavior:none;background:radial-gradient(120% 90% at 50% 42%,#05070c 0%,#000 62%)} /* v96 gradual in/out; opaque once arrived, hero never shows through the face */
 body.screensaver-on #screensaver{opacity:1;pointer-events:auto}
 #spaceHint{position:fixed;bottom:calc(26px + env(safe-area-inset-bottom));inset-inline:0;z-index:71;display:flex;justify-content:center;opacity:0;pointer-events:none;transition:opacity .8s ease .4s}
 #spaceHint span{padding:10px 20px;border-radius:999px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -531,7 +532,8 @@ footer .brand{letter-spacing:.22em}
 .ss-face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.012) 48%,rgba(0,0,0,.12)),radial-gradient(circle at 50% 38%,rgba(255,255,255,.055),rgba(255,255,255,.008) 58%,rgba(0,0,0,.20));border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 2px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(255,255,255,.18),inset 2px 0 0 rgba(255,255,255,.36),inset -2px 0 0 rgba(255,255,255,.15),inset 0 0 70px rgba(255,255,255,.05),0 40px 100px rgba(0,0,0,.6),0 0 90px rgba(215,220,230,.10)}
 .ss-face::before{content:"";position:absolute;inset:6.5%;border-radius:50%;border:1px solid rgba(255,255,255,.10);pointer-events:none}
 .ss-face::after{content:"";position:absolute;inset:15%;border-radius:50%;border:1px dashed rgba(255,255,255,.07);pointer-events:none}
-.ss-stars{position:absolute;inset:0;border-radius:50%;pointer-events:none}
+.ss-stars{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity 1.8s ease} /* v96 inside stars never spawn */
+body.screensaver-on .ss-stars{opacity:1;transition:opacity 2.4s ease .45s}
 .ss-star{position:absolute;border-radius:50%;background:#fff;pointer-events:none}
 .ss-date{position:absolute;left:12%;right:12%;top:35%;text-align:center;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(10px,2.4vw,14px);font-weight:600;color:rgba(255,255,255,.82);text-shadow:0 0 14px rgba(255,255,255,.25);pointer-events:none}
 .ss-date-letter{display:inline-block;transform-origin:50% 55%;white-space:pre} /* v89 no will-change per letter: ~20 permanent layers for a light ripple */
@@ -699,7 +701,7 @@ html.reduce-motion #cursorLight{display:none}
 /* v56 Solar System Cinematic: elegant minimal controls + scene caption */
 body.fx-galaxy .logo-fx{pointer-events:auto;touch-action:none;cursor:grab}
 body.fx-galaxy .ring-back,body.fx-galaxy .ring-front{opacity:0!important} /* v90 no frozen companion ring over the show */
-body.screensaver-on .ring-back,body.screensaver-on .ring-front{z-index:71} /* v92 companion circle is THE clock circle: above the opaque clock (z70), below logo flight (z90) */
+body.clock-gradual .ring-back,body.clock-gradual .ring-front{z-index:71} /* v96 same stars stay above clock while travelling in AND back */ /* v92 companion circle is THE clock circle: above the opaque clock (z70), below logo flight (z90) */
 .ring-back,.ring-front{transition:opacity .45s ease}
 body.fx-galaxy .logo-fx:active{cursor:grabbing}
 .fx-ui{position:fixed;inset:0;z-index:300;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
