@@ -1147,6 +1147,7 @@
     var fpsAcc = 0, fpsFrames = 0, fpsWindowStart = performance.now(), goodWindows = 0;
     function resize() {
       var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
+      var oldW = W, oldH = H; /* v76 keep the same stars, scaled — never a sudden new sky */
       W = innerWidth; H = innerHeight;
       [starCanvas, meteorCanvas, frontCanvas].forEach(function (c) { if (!c) return;
         c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
@@ -1156,21 +1157,25 @@
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (fctx) fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgGrad = null;
-      seedStars(); buildLayers();
+      seedStars(oldW, oldH); buildLayers();
     }
-    function seedStars() {
+    function seedStars(oldW, oldH) {
       var base = Math.round((W * H) / 1600 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 2.1 : 1));
       var phoneCap = Math.min(innerWidth, innerHeight) < 500; /* v63 */
       var count = Math.max(spaceMode ? 220 : 120, Math.min(spaceMode ? (phoneCap ? 520 : 800) : (phoneCap ? 270 : 420), base));
-      stars = [];
+      if (stars.length && oldW && oldH) { /* v76 continuity: scale, don't reseed */
+        stars.forEach(function (st) { st.x *= W / oldW; st.y *= H / oldH; });
+        if (stars.length >= count) return;
+      } else if (stars.length && stars.length >= count) return;
+      var adding = stars.length > 0;
       var clusters = [];
       for (var ci = 0; ci < 5; ci++) {
         clusters.push({ x: Math.random() * W, y: Math.random() * H,
                         spread: Math.max(W, H) * (0.14 + Math.random() * 0.22) });
       }
       function gauss() { return (Math.random() + Math.random() + Math.random()) / 1.5 - 1; }
-      for (var i = 0; i < count; i++) {
+      for (var i = stars.length; i < count; i++) {
         var roll = Math.random(), layer = 0, acc = 0;
         while (layer < LAYERS.length - 1 && roll > (acc += LAYERS[layer].weight)) layer++;
         var L = LAYERS[layer];
@@ -1194,7 +1199,8 @@
           ox: 0, oy: 0,
           temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
           hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03),
-          front: layer === 4 || (layer === 3 && Math.random() < 0.35)
+          front: adding ? true : (layer === 4 || (layer === 3 && Math.random() < 0.35)),
+          fade: adding ? 0 : 1 /* v76 new stars fade in, never pop */
         });
       }
     }
@@ -1274,6 +1280,8 @@
         if (tiltSmooth[mi].x !== tiltTarget.x || tiltSmooth[mi].y !== tiltTarget.y) mouseSettled = false;
       }
       var mOff = mouseOffsets();
+      for (var fdi = 0; fdi < stars.length; fdi++)
+        if (stars[fdi].fade < 1) stars[fdi].fade = Math.min(1, stars[fdi].fade + dt / 1.4); /* v76 fade-in */
       /* scatter update: target displacement away from cursor, eased
          (fast out, slow home, critically damped — never overshoots) */
       scatterSettled = true; scatterDisplaced = 0; scatterMax = 0;
@@ -1333,11 +1341,13 @@
           var av2 = aliveOff(s.layer, now);
           var x = wrap(s.x + mOff[s.layer].x + av2.x, W + 8) - 4 + s.ox;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y + av2.y, H + 8) - 4 + s.oy;
-          var twk = s.hero ? 0.86 + 0.14 * Math.sin(now / 850 + s.phase * 7) : 1; /* v55 gentle twinkle, hero stars only */
-          var alpha = Math.min(1, (s.a * bright * 1.25 + 0.08) * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
+          var act76 = Math.max(0, Math.min(1, (Math.abs(scrollVel) - 40) / 100));
+          act76 = act76 * act76 * (3 - 2 * act76); /* v76 no jump at layer switch */
+          var twk = s.hero ? 1 + (0.86 + 0.14 * Math.sin(now / 850 + s.phase * 7) - 1) * act76 : 1;
+          var alpha = Math.min(1, (s.a * bright * 1.25 + 0.08) * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1) * (s.fade === undefined ? 1 : s.fade);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
-            : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
+            : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth * act76;
           var sw = size * (1 - stretch * 0.25), sh = size * (1 + stretch);
           sctx.globalAlpha = alpha;
           sctx.drawImage(light ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
@@ -1357,7 +1367,7 @@
           var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y + av3.y, H + 8) - 4 + fs.oy;
           var ftwk = 0.9 + 0.1 * Math.sin(now / 760 + fs.phase * 9); /* v55 gentle twinkle front layer */
           var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (0.92 + 0.14 * ftwk);
-          var falpha = Math.min(1, (fs.a * bright * 1.25 + 0.10) * ftwk * (0.85 + fz * 0.45)) * (light ? 0.5 : 1);
+          var falpha = Math.min(1, (fs.a * bright * 1.25 + 0.10) * ftwk * (0.85 + fz * 0.45)) * (light ? 0.5 : 1) * (fs.fade === undefined ? 1 : fs.fade);
           var fstretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
           var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
@@ -2488,11 +2498,14 @@
     if (!ssRing || !ssClockEl) return;
     var w = ssClockEl.clientWidth || 320;
     var dpr = Math.min(window.devicePixelRatio || 1, w < 500 ? 1.15 : 1.5);
+    var prevRingR = ringR;
     ringSize = w * 1.44; ringR = w / 2;
+    if (prevRingR && prevRingR !== ringR) ringStars.forEach(function (st) {
+      st.x *= ringR / prevRingR; st.y *= ringR / prevRingR;
+      st.vx *= ringR / prevRingR; st.vy *= ringR / prevRingR; }); /* v76 scale, no teleport */
     ssRing.width = Math.round(ringSize * dpr);
     ssRing.height = Math.round(ringSize * dpr);
     if (ringCtx) ringCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ringStars.forEach(function (st) { st.init = false; });
   }
   function segDist(px, py, tx, ty) {
     var tt = Math.max(0, Math.min(1, (px * tx + py * ty) / (tx * tx + ty * ty || 1)));
@@ -2582,9 +2595,10 @@
           }
         }
         el._ox += fx * dt; el._oy += fy * dt;
-        el._ox *= 0.90; el._oy *= 0.90;
-        if (Math.abs(el._ox) + Math.abs(el._oy) > 0.4)
-          el.style.transform = "translate(" + el._ox.toFixed(1) + "px," + el._oy.toFixed(1) + "px)";
+        var idamp = Math.exp(-dt * 6.3); /* v76 same feel at any fps */
+        el._ox *= idamp; el._oy *= idamp;
+        if (Math.abs(el._ox) + Math.abs(el._oy) > 0.01)
+          el.style.transform = "translate(" + el._ox.toFixed(2) + "px," + el._oy.toFixed(2) + "px)";
         else if (el.style.transform) el.style.transform = "";
       }
     }
@@ -3046,7 +3060,7 @@
      their own schedule into shapes that suit the section they are in,
      lean curiously toward the pointer, play wider when you are idle and
      calm down while you read. Nothing ever spawns or despawns. */
-  function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10); } /* v76 smootherstep: zero vel+accel at ends */
   function initLogoRing3D() {
     var btn = document.getElementById("logoBtn");
     if (!btn || P45.ringCv) return;
@@ -3066,7 +3080,7 @@
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
                   s: (innerWidth < 700 ? 1.05 : .85) + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
-                  delay: rnd() }); /* per-particle stagger: transforms wave, never snap */
+                  delay: rnd(), ovx: 0, ovy: 0 }); /* v76 flee velocity: continuous, no snap */
     }
     /* free-star brain: shapes precomputed once, morphs on its own clock */
     var shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
@@ -3084,7 +3098,10 @@
     var brain = { e: 0, cx: -1, cy: -1, vx: 0, vy: 0,
                   shapeFrom: 0, shapeTo: 0, morph: 1, morphStart: 0,
                   nextMorph: 0, anchorX: 0.5, anchorY: 0.4, nextAnchor: 0,
-                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37, clock: 0 }; /* v69 clock orbit blend */
+                  anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37, clock: 0,
+                  eVel: 0, clockVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
+                  anchorCurX: 0.5, anchorCurY: 0.4, rotPhase: 0, shapePhase: 0.4, pulsePhase: 0,
+                  clockPhase: 0, morphFromPts: null }; /* v76 continuous-motion state */
     P45.shapeName = "star"; P45.mood = "core";
     /* v70 star behaviour system: 10 places x 10 behaviours = 100
        states. Not a routine: a small decision brain scores every
@@ -3143,11 +3160,20 @@
       brain.stateUntil = now + (4200 + brainRnd() * 5200) / Math.max(0.25, prefs.behavior || 1); /* v73 Admin behaviour pace */
       P45.starState = best.place + ":" + best.behavior;
       P45.starEnergy = Math.round(brain.energy * 100);
-      if (best.shape !== brain.shapeTo && brain.e > 0.3 && !prefs.reduceMotion) {
-        brain.shapeFrom = brain.shapeTo; brain.shapeTo = best.shape;
-        brain.morph = 0; brain.morphStart = now;
-        P45.shapeName = shapeNames[best.shape];
-      }
+      if (best.shape !== brain.shapeTo && brain.e > 0.3 && !prefs.reduceMotion)
+        startMorph(best.shape, now);
+    }
+    function startMorph(next, now) { /* v76 snapshot current blend: interrupting a morph never jumps */
+      var sm0 = smooth01(brain.morph), from = brain.morphFromPts || shapeSets[brain.shapeFrom], to = shapeSets[brain.shapeTo];
+      brain.morphFromPts = ring.map(function (q, i) {
+        var smi = smooth01(sm0 * 1.35 - q.delay * 0.35);
+        return { x: from[i].x + (to[i].x - from[i].x) * smi,
+                 y: from[i].y + (to[i].y - from[i].y) * smi,
+                 z: from[i].z + (to[i].z - from[i].z) * smi };
+      });
+      brain.shapeFrom = brain.shapeTo; brain.shapeTo = next;
+      brain.morph = 0; brain.morphStart = now;
+      P45.shapeName = shapeNames[next];
     }
     function brainRnd() { /* own deterministic wander stream */
       brain.seed = (brain.seed * 9301 + 49297) % 233280;
@@ -3166,12 +3192,10 @@
       if (mood !== undefined && mood !== brain.shapeTo && brainRnd() < 0.65) next = mood;
       else { do { next = Math.floor(brainRnd() * shapeSets.length); }
              while (next === brain.shapeTo); }
-      brain.shapeFrom = brain.shapeTo; brain.shapeTo = next;
-      brain.morph = 0; brain.morphStart = now;
+      startMorph(next, now);
       var base = prefs.mode === "calm" ? 12000
                : prefs.mode === "cinematic" ? 6000 : 8500;
       brain.nextMorph = now + base + brainRnd() * 3500;
-      P45.shapeName = shapeNames[next];
     }
     var lastT = 0, orbFrameNo = 0, gbCtx = back.getContext("2d"), gfCtx = front.getContext("2d"), cachedLr = null, cachedSr = null;
     ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
@@ -3208,7 +3232,7 @@
          it, and glide back to the site when it closes */
       /* v63: while touch-scrolling on phone, orb renders every 2nd frame
          (scroll itself stays native 60fps; stars still glide smoothly) */
-      if (innerWidth < 700 && document.body.classList.contains("is-scrolling") && (++orbFrameNo % 2)) return;
+      orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
       var W = innerWidth, H = innerHeight;
       var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.6); /* v63 phone DPR */
       [back, front].forEach(function (cv) {
@@ -3219,14 +3243,18 @@
       var gb = gbCtx, gf = gfCtx; /* v63 cached contexts */
       gb.setTransform(dpr, 0, 0, dpr, 0, 0); gb.clearRect(0, 0, W, H);
       gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
-      if (!cachedLr || (orbFrameNo % 8 === 0) || document.body.classList.contains("is-scrolling")) {
-        cachedLr = btn.getBoundingClientRect();
-        cachedSr = slogan ? slogan.getBoundingClientRect() : null;
+      if (!cachedLr || orbFrameNo % 90 === 0) { /* v76 document coords: scroll tracked exactly, no rect jumps */
+        var br0 = btn.getBoundingClientRect(), sr0 = slogan ? slogan.getBoundingClientRect() : null;
+        cachedLr = { left: br0.left + scrollX, top: br0.top + scrollY, width: br0.width, height: br0.height };
+        cachedSr = sr0 ? { left: sr0.left + scrollX, top: sr0.top + scrollY, width: sr0.width, height: sr0.height } : null;
       }
-      var lr = cachedLr;
+      function viewRect(d) { return d ? { left: d.left - scrollX, top: d.top - scrollY,
+        right: d.left - scrollX + d.width, bottom: d.top - scrollY + d.height,
+        width: d.width, height: d.height } : null; }
+      var lr = viewRect(cachedLr);
       if (!lr.width) return;
-      var sr = cachedSr;
-      var dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000));
+      var sr = viewRect(cachedSr);
+      var dt = Math.min(0.1, Math.max(0.001, (now - (lastT || now)) / 1000));
       lastT = now; orbMouse.speed *= Math.exp(-dt * 3.5);
       if (orbMouse.active) brain.lastInteract = now;
       /* FREE DESCENT: only whether the logo is in view matters, never the
@@ -3234,13 +3262,24 @@
          so they descend smoothly and return smoothly, at their pace. */
       var heroHome = lr.bottom > H * 0.16 && lr.top < H * 0.8;
       var eTarget = heroHome ? 0 : 1;
-      var eStep = dt / (prefs.reduceMotion ? 0.9 : 2.6);
-      brain.e += Math.max(-eStep, Math.min(eStep, eTarget - brain.e));
+      /* v76 critically-damped springs: reversing direction eases, never jerks */
+      function springTo(cur, vel, target, omega) {
+        var steps = dt > 0.034 ? 3 : 1, h = dt / steps;
+        for (var si2 = 0; si2 < steps; si2++) {
+          vel += ((target - cur) * omega * omega - 2 * omega * vel) * h;
+          cur += vel * h;
+        }
+        return [cur, vel];
+      }
+      var eRes = springTo(brain.e, brain.eVel, eTarget, prefs.reduceMotion ? 3.2 : 1.55);
+      brain.e = Math.max(0, Math.min(1, eRes[0])); brain.eVel = eRes[1];
+      if ((brain.e === 0 && brain.eVel < 0) || (brain.e === 1 && brain.eVel > 0)) brain.eVel = 0;
       var e = smooth01(brain.e);
       P45.blend = e; P45.lead = 0;
       var clockTarget = ssActive ? 1 : 0;
-      var cStep = dt / (prefs.reduceMotion ? 0.9 : 2.4);
-      brain.clock += Math.max(-cStep, Math.min(cStep, clockTarget - brain.clock));
+      var cRes = springTo(brain.clock, brain.clockVel, clockTarget, prefs.reduceMotion ? 3.2 : 1.7);
+      brain.clock = Math.max(0, Math.min(1, cRes[0])); brain.clockVel = cRes[1];
+      if ((brain.clock === 0 && brain.clockVel < 0) || (brain.clock === 1 && brain.clockVel > 0)) brain.clockVel = 0;
       var clockBlend = smooth01(brain.clock);
       P45.clockBlend = clockBlend;
       var clockCx = W / 2, clockCy = H / 2;
@@ -3273,47 +3312,62 @@
       var targetParams = brain.state || STAR_STATES[0];
       if (!brain.params) brain.params = { speed: 1, wander: 1, radius: 1, spin: 1, pulse: 0.03 };
       ["speed","wander","radius","spin","pulse"].forEach(function (k) {
-        brain.params[k] += (targetParams[k] - brain.params[k]) * Math.min(1, dt * 0.55); /* v71 smoothness first */
+        brain.params[k] += (targetParams[k] - brain.params[k]) * (1 - Math.exp(-dt / 1.8)); /* v76 frame-rate independent */
       });
       var bp = brain.params;
       if (!brain.nextAnchor) pickAnchor(now);
       if (now >= brain.nextAnchor && e > 0.4) pickAnchor(now);
       if (now >= brain.nextMorph && e > 0.3 && !prefs.reduceMotion) pickShape(now);
       if (brain.morph < 1)
-        brain.morph = Math.min(1, (now - brain.morphStart) / 3200);
+        brain.morph = Math.min(1, (now - brain.morphStart) / 3600); /* v76 slower, silkier morph */
       /* free wander: lissajous play around their anchor; wider when idle,
          calmer while you interact/read; curious lean toward the pointer */
       var idleFor = now - (brain.lastInteract || now);
-      var play = (prefs.reduceMotion ? 0 : idleFor > 6000 ? 1 : 0.45) * bp.wander; /* v70 behaviour wander */
+      var playTarget = prefs.reduceMotion ? 0 : idleFor > 6000 ? 1 : 0.45;
+      brain.play += (playTarget - brain.play) * (1 - Math.exp(-dt / 1.3)); /* v76 amplitude eases, no jump */
+      var play = brain.play * bp.wander;
       var wx = Math.sin(now * 0.00021) * W * 0.055 * play
              + Math.sin(now * 0.000083 + 1.7) * W * 0.04 * play;
       var wy = Math.sin(now * 0.00031 + 0.6) * H * 0.045 * play
              + Math.cos(now * 0.00011) * H * 0.03 * play;
-      var txC = brain.anchorX * W + wx, tyC = brain.anchorY * H + wy;
-      if (orbMouse.active && !orbMouse.touch && e > 0.4) {
-        txC += Math.max(-70, Math.min(70, (orbMouse.x - txC) * 0.16));
-        tyC += Math.max(-50, Math.min(50, (orbMouse.y - tyC) * 0.16));
-      }
+      var ak = 1 - Math.exp(-dt / 1.7); /* v76 anchor itself glides to its new home */
+      brain.anchorCurX += (brain.anchorX - brain.anchorCurX) * ak;
+      brain.anchorCurY += (brain.anchorY - brain.anchorCurY) * ak;
+      var txC = brain.anchorCurX * W + wx, tyC = brain.anchorCurY * H + wy;
+      var leanTarget = (orbMouse.active && !orbMouse.touch && e > 0.4) ? 1 : 0;
+      brain.lean += (leanTarget - brain.lean) * (1 - Math.exp(-dt / 0.9));
+      var leanTX = Math.max(-70, Math.min(70, (orbMouse.x - txC) * 0.16)) * brain.lean;
+      var leanTY = Math.max(-50, Math.min(50, (orbMouse.y - tyC) * 0.16)) * brain.lean;
+      var lk = 1 - Math.exp(-dt / 0.7);
+      brain.leanX += (leanTX - brain.leanX) * lk;
+      brain.leanY += (leanTY - brain.leanY) * lk;
+      txC += brain.leanX; tyC += brain.leanY;
       if (brain.cx < 0) { brain.cx = orbCx; brain.cy = orbCy; }
-      var px0 = brain.cx, py0 = brain.cy;
-      var ck = 1 - Math.exp(-dt / 1.45); /* v71 critically damped: no overshoot, extra smooth */
-      brain.cx += (txC - brain.cx) * ck;
-      brain.cy += (tyC - brain.cy) * ck;
-      brain.vx = (brain.cx - px0) / dt; brain.vy = (brain.cy - py0) / dt;
+      var xRes = springTo(brain.cx, brain.cvx, txC, 1.15); /* v76 velocity-continuous centre */
+      var yRes = springTo(brain.cy, brain.cvy, tyC, 1.15);
+      brain.cx = xRes[0]; brain.cvx = xRes[1];
+      brain.cy = yRes[0]; brain.cvy = yRes[1];
+      brain.vx = brain.cvx; brain.vy = brain.cvy;
       var cx = brain.cx, cy = brain.cy;
       var morphDip = 1 - Math.sin(smooth01(brain.morph) * Math.PI) * 0.05;
+      if (!prefs.reduceMotion) { /* v76 integrate phases: changing spin/speed never teleports */
+        brain.pulsePhase += dt * 0.45 * bp.speed;
+        brain.rotPhase += dt * 0.22 * bp.spin;
+        brain.shapePhase += dt * 0.14 * bp.spin;
+        brain.clockPhase += dt * 0.16;
+      }
       var R = Math.min(W, H) * 0.34 * morphDip * bp.radius * ((PLACE_PROFILE[brain.mood] || {}).r || 1)
-            * (prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.00045 * bp.speed) * (0.03 + bp.pulse)); /* v70 behaviour radius+pulse */
-      var rotY = prefs.reduceMotion ? 0.6 : now * 0.00022 * bp.spin; /* v70 behaviour spin */
+            * (prefs.reduceMotion ? 1 : 1 + Math.sin(brain.pulsePhase) * (0.03 + bp.pulse));
+      var rotY = prefs.reduceMotion ? 0.6 : brain.rotPhase;
       var tiltX = 0.42 + (prefs.reduceMotion ? 0 : Math.sin(now * 0.00011) * 0.09);
       var cyr = Math.cos(rotY), syr = Math.sin(rotY);
       var cxt = Math.cos(tiltX), sxt = Math.sin(tiltX);
       var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.016;
-      var setA = shapeSets[brain.shapeFrom], setB = shapeSets[brain.shapeTo];
+      var setA = brain.morphFromPts || shapeSets[brain.shapeFrom], setB = shapeSets[brain.shapeTo];
       var sm = smooth01(brain.morph);
       /* lean into their own travel, like a living thing turning */
       var shapeRot = prefs.reduceMotion ? 0.4
-        : now * 0.00014 * bp.spin + Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006));
+        : brain.shapePhase + Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006));
       var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
       var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
       gb.fillStyle = "#d7dee9"; gf.fillStyle = "#f2f5fa"; /* v63 batched, not per-particle */
@@ -3338,7 +3392,7 @@
           /* orbit the clock: each star takes its own lane + speed */
           var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
           var lane = 1.10 + (q.o - 0.5) * 0.34 + Math.sin(q.tw * 3) * 0.05;
-          var oAng = q.tw + (prefs.reduceMotion ? 0 : now * 0.00016 * (0.7 + q.o * 0.7));
+          var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase * (0.7 + q.o * 0.7));
           var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
           var orbitY = clockCy + Math.sin(oAng) * clockR * lane * 0.96;
           var arc = Math.sin(ci * Math.PI) * 34;
@@ -3360,30 +3414,35 @@
             ty = (ddy / dd + ddx / dd * swirl) * push;
           }
         }
-        var kk = 1 - Math.exp(-dt * ((tx || ty) ? 11 : 3.2));
-        q.ox += (tx - q.ox) * kk; q.oy += (ty - q.oy) * kk;
-        if (Math.abs(tx - q.ox) < 0.05) q.ox = tx;
-        if (Math.abs(ty - q.oy) < 0.05) q.oy = ty;
+        var om = 5.5, steps2 = dt > 0.034 ? 3 : 1, hh = dt / steps2; /* v76 flee/return spring */
+        for (var fs2 = 0; fs2 < steps2; fs2++) {
+          q.ovx += ((tx - q.ox) * om * om - 2 * om * q.ovx) * hh;
+          q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * hh;
+          q.ox += q.ovx * hh; q.oy += q.ovy * hh;
+        }
         x += q.ox; yy += q.oy;
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
         var alpha = Math.min(1, q.o * tw * 1.3 * (1 - 0.38 * ei) * (0.48 + d01 * 0.72));
-        var isFront = depth > 0;
-        if (isFront && e < 1) {
-          /* front hemisphere over the scene, but dimmed over the letters
-             and slogan (depth occlusion) so text stays clean and clear */
-          var overText = (x > lr.left - 6 && x < lr.right + 6 && yy > lr.top - 6 && yy < lr.bottom + 6)
-                      || (sr && x > sr.left - 4 && x < sr.right + 4 && yy > sr.top - 4 && yy < sr.bottom + 4);
-          gf.globalAlpha = alpha * (1 - ei) * (overText ? 0.14 : 1);
-          gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
-          if (ei > 0.02) {
-            gb.globalAlpha = alpha * ei;
-            gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
-          }
-        } else {
-          gb.globalAlpha = alpha;
+        /* v76 depth/text dimming blend gradually — no pop crossing equator or letters */
+        var bf = smooth01((depth + 0.09) / 0.18);
+        function rectDist(r) {
+          if (!r) return 999;
+          var dxr = Math.max(r.left - x, 0, x - r.right);
+          var dyr = Math.max(r.top - yy, 0, yy - r.bottom);
+          return Math.sqrt(dxr * dxr + dyr * dyr);
+        }
+        var textDim = 0.14 + 0.86 * smooth01(Math.min(rectDist(lr), rectDist(sr)) / 48);
+        var frontA = alpha * bf * (1 - ei) * textDim;
+        var backA = alpha * (1 - bf * (1 - ei));
+        if (backA > 0.002) {
+          gb.globalAlpha = backA;
           gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
+        }
+        if (frontA > 0.002) {
+          gf.globalAlpha = frontA;
+          gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
         }
       }
       gb.globalAlpha = 1; gf.globalAlpha = 1;
