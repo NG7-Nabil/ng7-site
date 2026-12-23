@@ -10,6 +10,16 @@
 - المشاريع: NG7 // STUDIO · MIND · FITNESS · GLASS (قريبًا)، مع مفتاح
   جاهز/غير جاهز لكل مشروع من Admin.
 
+## v64 — Space mode scroll journey
+Space mode reworked: black hole at top (Interstellar-style accretion
+disk, gold/blue-white one side, red-orange other, lensing halo above
+and below, camera slowly orbits). Scroll down and scenes morph
+smoothly: majestic spiral galaxy, molten cracked planet, ringed
+planet + moon in nebula, two planets + bright star, NG7 finale.
+Captions + dots in 3 languages, clear ✕ exit button (tap no longer
+exits), tilt/drag parallax, phone-light (nebula pre-rendered once,
+420 disk particles, DPR 1.15). Regression 399/399, SW ng7-v67.
+
 ## v63 — phone lag fix
 Nabil: في لاغ في الهاتف. Same identity/look, lighter on phones: orb
 340 particles (was 560) at DPR 1.15 (was 1.6), starfield starts at

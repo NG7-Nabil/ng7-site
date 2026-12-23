@@ -32,7 +32,7 @@
   } catch (e) {}
   var UI = {
     en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
-      screensaver:"Space screensaver", spaceHint:"Tap anywhere to exit space mode",
+      screensaver:"Space screensaver", spaceHint:"Scroll to travel through space",
       offlineNote:"You are offline — this project needs internet to open.",
       updateReady:"A new version of NG7 is ready — tap to update", intro:"Entrance animation",
       appearance:"Appearance", theme:"Theme", dark:"Dark", light:"Light", stars:"Stars",
@@ -43,7 +43,7 @@
       technologies:"Technologies", status:"Status", category:"Category",
       live:"Live", beta:"Beta", active:"Active", soon:"Coming soon" },
     fr: { navCollection:"Collection", navAbout:"À propos", navEcosystem:"Écosystème", home:"Accueil", menu:"Menu",
-      screensaver:"Écran de veille spatial", spaceHint:"Touchez pour quitter le mode espace",
+      screensaver:"Écran de veille spatial", spaceHint:"Faites défiler pour voyager",
       offlineNote:"Vous êtes hors ligne — ce projet nécessite Internet.",
       updateReady:"Une nouvelle version de NG7 est prête — touchez pour mettre à jour", intro:"Animation d’entrée",
       appearance:"Apparence", theme:"Thème", dark:"Sombre", light:"Clair", stars:"Étoiles",
@@ -54,7 +54,7 @@
       technologies:"Technologies", status:"Statut", category:"Catégorie",
       live:"En ligne", beta:"Bêta", active:"Actif", soon:"Bientôt" },
     ar: { navCollection:"المشاريع", navAbout:"عنّي", navEcosystem:"عالم NG7", home:"الرئيسية", menu:"القائمة",
-      screensaver:"شاشة التوقف الفضائية", spaceHint:"اضغط في أي مكان للخروج من وضع الفضاء",
+      screensaver:"شاشة التوقف الفضائية", spaceHint:"انزل للسفر في الفضاء",
       offlineNote:"أنت بدون اتصال — هذا المشروع يحتاج إنترنت ليفتح.",
       updateReady:"نسخة جديدة من NG7 جاهزة — اضغط للتحديث", intro:"أنيميشن الدخول",
       appearance:"المظهر", theme:"المظهر", dark:"داكن", light:"فاتح", stars:"النجوم",
@@ -2318,6 +2318,8 @@
     if (spaceActive) return;
     spaceActive = true;
     document.body.classList.add("space-mode");
+    var sj = document.getElementById("spaceJourney");
+    if (sj) sj.scrollTop = 0; /* v64 journey always starts at the black hole */
     Sky.setSpaceMode(true); /* tilt continues, amp eases up in Sky */
     requestTiltPermission();
     blip("open");
@@ -2360,15 +2362,14 @@
     if (!spaceActive || !spaceDrag || !(e.buttons > 0)) return;
     var dx = e.clientX - spaceDrag.x, dy = e.clientY - spaceDrag.y;
     if (Math.abs(dx) + Math.abs(dy) > 14) spaceDragged = true;
-    if (spaceDragged) Sky.setTilt(dx / Math.max(innerWidth, 1) * 2.4, dy / Math.max(innerHeight, 1) * 2.4);
+    if (spaceDragged && Math.abs(dx) > Math.abs(dy)) Sky.setTilt(dx / Math.max(innerWidth, 1) * 2.4, dy / Math.max(innerHeight, 1) * 2.4);
   }, { passive: true });
   ["pointerup", "pointercancel"].forEach(function (ev) {
     document.addEventListener(ev, function () { mainDrag = null; }, { passive: true });
   });
   document.addEventListener("click", function (e) {
     if (spaceDragged) { spaceDragged = false; spaceDrag = null; return; }
-    if (spaceActive && e.target && e.target.id !== "logoBtn" &&
-        !(e.target.closest && e.target.closest("#logoBtn"))) exitSpaceMode();
+    /* v64: tap does NOT exit — scrolling travels; clear ✕ button exits */
   }, true);
   document.addEventListener("fullscreenchange", function () {
     if (!document.fullscreenElement && spaceActive) exitSpaceMode();
@@ -2706,7 +2707,9 @@
       lead: 0, orbR: P45.orbR || 0, blend: P45.blend || 0,
       free: true, shape: P45.shapeName || "star", mood: P45.mood || "core",
       blackHole: !!P45.bhCv,
-      bhPts: P45.bhPts.length }; };
+      bhPts: P45.bhPts.length,
+      spaceScenes: P45.spaceScenes || 0,
+      spaceProgress: P45.spaceProgress || 0 }; };
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
   }
@@ -3032,23 +3035,256 @@
     }
     requestAnimationFrame(frame);
   }
-  /* 4: particle black hole in Space mode */
+  /* 4: v64 Space mode scroll journey — black hole at top, scenes morph
+     smoothly on scroll: galaxy, molten planet, ringed planet + moon,
+     two planets + bright star, NG7 finale. Camera slowly orbits. */
   function initBlackHole() {
     if (P45.bhCv) return;
     var cv = document.createElement("canvas");
     cv.className = "blackhole-canvas"; cv.setAttribute("aria-hidden", "true");
     document.body.appendChild(cv);
-    P45.bhCv = cv;
-    var rnd = p45rand(31337), N = innerWidth < 700 ? 420 : 1100; /* v63 */
+    P45.bhCv = cv; P45.spaceScenes = 6; P45.spaceProgress = 0;
+    /* scrollable journey overlay + clear exit button + caption + dots */
+    var journey = document.createElement("div");
+    journey.id = "spaceJourney"; journey.setAttribute("aria-hidden", "true");
+    journey.innerHTML = '<div class="space-scroll"></div>';
+    document.body.appendChild(journey);
+    var ui = document.createElement("div");
+    ui.className = "space-ui";
+    ui.innerHTML = '<button type="button" class="space-exit" aria-label="Exit space mode">✕</button>' +
+      '<div class="space-caption"></div><div class="space-dots">' +
+      '<i></i><i></i><i></i><i></i><i></i><i></i></div>';
+    document.body.appendChild(ui);
+    var caption = ui.querySelector(".space-caption");
+    var dots = ui.querySelectorAll(".space-dots i");
+    ui.querySelector(".space-exit").addEventListener("click", function (e) {
+      e.stopPropagation(); exitSpaceMode();
+    });
+    var CAP = {
+      en: ["NG7 · Black Hole", "NG7 · Spiral Galaxy", "NG7 · Molten World",
+           "NG7 · Ringed Planet", "NG7 · Twin Worlds", "NG7"],
+      fr: ["NG7 · Trou noir", "NG7 · Galaxie spirale", "NG7 · Monde en fusion",
+           "NG7 · Planète à anneaux", "NG7 · Mondes jumeaux", "NG7"],
+      ar: ["NG7 · الثقب الأسود", "NG7 · المجرة الحلزونية", "NG7 · الكوكب المنصهر",
+           "NG7 · الكوكب ذو الحلقات", "NG7 · عالمان توأمان", "NG7"]
+    };
+    var phone = innerWidth < 700;
+    var rnd = p45rand(31337), N = phone ? 420 : 1100; /* v63 phone light */
     for (var i = 0; i < N; i++) {
       var rr = 1.25 + Math.pow(rnd(), 1.6) * 2.6;
       P45.bhPts.push({ r: rr, a: rnd() * 6.283, s: 0.6 + rnd() * 1.6,
                        o: 0.25 + rnd() * 0.75, w: 0.55 / Math.pow(rr, 1.5) });
     }
+    var galPts = [], nebPts = [], cracks = [], i2;
+    var GN = phone ? 650 : 1500;
+    for (i2 = 0; i2 < GN; i2++) {
+      var gt = Math.pow(rnd(), 0.62), ga = (i2 % 2) * Math.PI + gt * 5.2 + (rnd() - .5) * (0.25 + gt * 0.7);
+      galPts.push({ t: gt, a: ga, s: 0.5 + rnd() * (gt < .2 ? 1.8 : 1.2), o: 0.25 + rnd() * 0.75, warm: rnd() });
+    }
+    for (i2 = 0; i2 < (phone ? 160 : 340); i2++)
+      nebPts.push({ x: rnd(), y: rnd(), r: 30 + rnd() * 130, hue: Math.floor(rnd() * 4), o: 0.05 + rnd() * 0.10 });
+    for (i2 = 0; i2 < 26; i2++) { /* molten cracks: glowing polylines */
+      var cx0 = (rnd() - .5) * 1.5, cy0 = (rnd() - .5) * 1.5, line = [[cx0, cy0]];
+      for (var k2 = 0; k2 < 5; k2++) { cx0 += (rnd() - .5) * .55; cy0 += (rnd() - .5) * .55; line.push([cx0, cy0]); }
+      cracks.push(line);
+    }
+    var prog = 0, lastScene = -1, lastNow = 0;
+    function weight(p, c) { /* smooth triangular scene weight, width .2 */
+      var d = Math.abs(p - c) / 0.2;
+      if (d >= 1) return 0;
+      var s = 1 - d; return s * s * (3 - 2 * s);
+    }
+    var nebSprite = null, nebKey = "";
+    function nebula(g, W, H, alpha, t) {
+      /* pre-rendered once per size: no gradient storm per frame (no lag) */
+      var key = W + "x" + H;
+      if (!nebSprite || nebKey !== key) {
+        nebKey = key;
+        nebSprite = document.createElement("canvas");
+        nebSprite.width = Math.max(2, W >> 1); nebSprite.height = Math.max(2, H >> 1);
+        var ng = nebSprite.getContext("2d");
+        var cols = ["88,80,180", "40,110,190", "150,70,160", "30,150,160"];
+        nebPts.forEach(function (q) {
+          var x = q.x * nebSprite.width, y = q.y * nebSprite.height, r = q.r / 2;
+          var gr = ng.createRadialGradient(x, y, 0, x, y, r);
+          gr.addColorStop(0, "rgba(" + cols[q.hue] + "," + q.o.toFixed(3) + ")");
+          gr.addColorStop(1, "rgba(" + cols[q.hue] + ",0)");
+          ng.fillStyle = gr; ng.beginPath(); ng.arc(x, y, r, 0, 6.283); ng.fill();
+        });
+      }
+      g.globalAlpha = alpha;
+      g.drawImage(nebSprite, Math.sin(t * 0.05) * 10 - 10, 0, W + 20, H);
+      g.globalAlpha = 1;
+    }
+    function planet(g, x, y, R, c1, c2, rim) {
+      var gr = g.createRadialGradient(x - R * .45, y - R * .45, R * .1, x, y, R * 1.05);
+      gr.addColorStop(0, c1); gr.addColorStop(0.55, c2); gr.addColorStop(1, "#05060a");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, 6.283); g.fill();
+      g.strokeStyle = rim; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(x, y, R - 1, Math.PI * 0.65, Math.PI * 1.55); g.stroke();
+    }
+    function drawBH(g, W, H, alpha, t, camX, camY) {
+      var cx = W / 2 + camX, cy = H * 0.44 + camY, R = Math.min(W, H) * 0.105;
+      var glow = g.createRadialGradient(cx, cy, R * .8, cx, cy, R * 4.6);
+      glow.addColorStop(0, "rgba(255,190,110," + (0.30 * alpha) + ")");
+      glow.addColorStop(0.5, "rgba(255,120,60," + (0.10 * alpha) + ")");
+      glow.addColorStop(1, "rgba(255,120,60,0)");
+      g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, R * 4.6, 0, 6.283); g.fill();
+      /* accretion disk: gold/blue-white one side, red-orange the other */
+      P45.bhPts.forEach(function (q) {
+        var a = q.a + t * q.w * (prefs.reduceMotion ? 0 : 1);
+        var x = cx + Math.cos(a) * q.r * R * 2.35;
+        var y = cy + Math.sin(a) * q.r * R * 0.60;
+        var beam = 0.35 + 0.65 * Math.max(0, -Math.sin(a));
+        var behind = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.5;
+        g.globalAlpha = alpha * q.o * beam * (behind ? 0.22 : 0.95);
+        g.fillStyle = Math.cos(a) < 0 ? (q.r < 1.8 ? "#eaf2ff" : "#bcd4ff")
+                                      : (q.r < 1.8 ? "#ffe9c4" : "#ff8a4a");
+        g.beginPath(); g.arc(x, y, q.s, 0, 6.283); g.fill();
+      });
+      g.globalAlpha = 1;
+      /* gravitational lensing halo above + below the horizon */
+      g.lineCap = "round";
+      [[-1, "rgba(255,214,160,"], [1, "rgba(255,150,90,"]].forEach(function (h) {
+        for (var li = 0; li < 3; li++) {
+          g.strokeStyle = h[1] + (alpha * (0.55 - li * 0.15)) + ")";
+          g.lineWidth = R * (0.20 - li * 0.05);
+          g.beginPath();
+          g.ellipse(cx, cy, R * (1.18 + li * 0.16), R * (1.18 + li * 0.16), 0,
+            h[0] < 0 ? Math.PI * 1.12 : Math.PI * 0.12,
+            h[0] < 0 ? Math.PI * 1.88 : Math.PI * 0.88);
+          g.stroke();
+        }
+      });
+      /* event horizon + photon ring */
+      g.globalAlpha = alpha; g.fillStyle = "#000";
+      g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill();
+      g.strokeStyle = "rgba(255,240,214,.95)"; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(cx, cy, R * 1.04, 0, 6.283); g.stroke();
+      g.strokeStyle = "rgba(255,180,110,.4)"; g.lineWidth = 5;
+      g.beginPath(); g.arc(cx, cy, R * 1.15, 0, 6.283); g.stroke();
+      /* disk front arc over the horizon */
+      g.strokeStyle = "rgba(255,205,150," + (0.55 * alpha) + ")"; g.lineWidth = R * 0.20;
+      g.beginPath(); g.ellipse(cx, cy, R * 2.7, R * 0.68, 0, Math.PI * 0.06, Math.PI * 0.94); g.stroke();
+      g.globalAlpha = 1;
+    }
+    function drawGalaxy(g, W, H, alpha, t, camX, camY) {
+      var cx = W / 2 + camX, cy = H * 0.46 + camY, R = Math.min(W, H) * 0.46;
+      var core = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.55);
+      core.addColorStop(0, "rgba(255,246,224," + (0.95 * alpha) + ")");
+      core.addColorStop(0.25, "rgba(255,214,160," + (0.45 * alpha) + ")");
+      core.addColorStop(1, "rgba(255,190,120,0)");
+      g.fillStyle = core; g.beginPath(); g.arc(cx, cy, R * 0.55, 0, 6.283); g.fill();
+      galPts.forEach(function (q) {
+        var a = q.a + t * 0.03 * (1.2 - q.t) * (prefs.reduceMotion ? 0 : 1);
+        var x = cx + Math.cos(a) * q.t * R * 1.25;
+        var y = cy + Math.sin(a) * q.t * R * 0.52;
+        g.globalAlpha = alpha * q.o * (1 - q.t * 0.45);
+        g.fillStyle = q.warm < 0.45 ? "#ffe3b8" : (q.warm < 0.8 ? "#dfe9ff" : "#a9c6ff");
+        g.beginPath(); g.arc(x, y, q.s, 0, 6.283); g.fill();
+      });
+      g.globalAlpha = 1;
+    }
+    function drawMolten(g, W, H, alpha, t, camX, camY) {
+      nebula(g, W, H, alpha * 0.7, t);
+      var cx = W * 0.52 + camX, cy = H * 0.46 + camY, R = Math.min(W, H) * 0.30;
+      var glow = g.createRadialGradient(cx, cy, R * .7, cx, cy, R * 1.7);
+      glow.addColorStop(0, "rgba(255,110,40," + (0.35 * alpha) + ")");
+      glow.addColorStop(1, "rgba(255,110,40,0)");
+      g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, R * 1.7, 0, 6.283); g.fill();
+      g.globalAlpha = alpha;
+      planet(g, cx, cy, R, "#4a2c22", "#1c100c", "rgba(255,150,80,.8)");
+      g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.clip();
+      cracks.forEach(function (line, idx) {
+        var pulse = 0.55 + 0.45 * Math.sin(t * 1.6 + idx * 1.7);
+        g.strokeStyle = "rgba(255," + Math.round(120 + pulse * 90) + ",40," + (alpha * pulse) + ")";
+        g.lineWidth = 2.2; g.shadowColor = "rgba(255,120,40,.9)"; g.shadowBlur = phone ? 6 : 12;
+        g.beginPath();
+        line.forEach(function (pt, j) {
+          var x = cx + pt[0] * R * 0.72, y = cy + pt[1] * R * 0.72;
+          if (j === 0) g.moveTo(x, y); else g.lineTo(x, y);
+        });
+        g.stroke();
+      });
+      g.restore(); g.shadowBlur = 0;
+      planet(g, cx + R * 1.55, cy - R * 1.15, R * 0.20, "#cfd6e2", "#5a6474", "rgba(220,230,245,.7)");
+      g.globalAlpha = 1;
+    }
+    function drawRinged(g, W, H, alpha, t, camX, camY) {
+      nebula(g, W, H, alpha, t);
+      var cx = W / 2 + camX, cy = H * 0.46 + camY, R = Math.min(W, H) * 0.21;
+      g.globalAlpha = alpha;
+      /* rings behind */
+      for (var ri = 0; ri < 4; ri++) {
+        g.strokeStyle = "rgba(232,220,196," + (0.5 - ri * 0.1) + ")";
+        g.lineWidth = R * (0.16 - ri * 0.03);
+        g.beginPath(); g.ellipse(cx, cy, R * (1.7 + ri * 0.28), R * (0.52 + ri * 0.09), -0.18, Math.PI, Math.PI * 2); g.stroke();
+      }
+      planet(g, cx, cy, R, "#e8d9b8", "#8a744e", "rgba(255,240,210,.85)");
+      g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.clip();
+      for (var bi = -3; bi <= 3; bi++) {
+        g.fillStyle = bi % 2 ? "rgba(120,95,60,.35)" : "rgba(255,244,214,.22)";
+        g.fillRect(cx - R, cy + bi * R * 0.26 - R * 0.1, R * 2, R * 0.17);
+      }
+      g.restore();
+      /* rings front */
+      for (var rj = 0; rj < 4; rj++) {
+        g.strokeStyle = "rgba(240,228,204," + (0.75 - rj * 0.14) + ")";
+        g.lineWidth = R * (0.16 - rj * 0.03);
+        g.beginPath(); g.ellipse(cx, cy, R * (1.7 + rj * 0.28), R * (0.52 + rj * 0.09), -0.18, 0, Math.PI); g.stroke();
+      }
+      planet(g, cx - R * 2.1, cy - R * 1.5, R * 0.30, "#d7e6f5", "#5d7d9e", "rgba(210,232,255,.8)");
+      g.globalAlpha = 1;
+    }
+    function drawTwins(g, W, H, alpha, t, camX, camY) {
+      nebula(g, W, H, alpha, t);
+      var sx = W * 0.5 + camX, sy = H * 0.34 + camY, R = Math.min(W, H);
+      var star = g.createRadialGradient(sx, sy, 0, sx, sy, R * 0.34);
+      star.addColorStop(0, "rgba(255,252,240," + alpha + ")");
+      star.addColorStop(0.12, "rgba(255,226,170," + (0.75 * alpha) + ")");
+      star.addColorStop(1, "rgba(255,200,130,0)");
+      g.fillStyle = star; g.beginPath(); g.arc(sx, sy, R * 0.34, 0, 6.283); g.fill();
+      g.globalAlpha = alpha;
+      g.strokeStyle = "rgba(255,240,210,.55)"; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(sx - R * 0.30, sy); g.lineTo(sx + R * 0.30, sy);
+      g.moveTo(sx, sy - R * 0.22); g.lineTo(sx, sy + R * 0.22); g.stroke();
+      planet(g, W * 0.30 + camX, H * 0.66 + camY, R * 0.17, "#9fc4e8", "#2c4d78", "rgba(190,220,255,.9)");
+      planet(g, W * 0.72 + camX, H * 0.60 + camY, R * 0.12, "#e8b48f", "#7a4630", "rgba(255,205,170,.9)");
+      g.globalAlpha = 1;
+    }
+    function drawFinale(g, W, H, alpha, t, camX, camY) {
+      nebula(g, W, H, alpha * 0.55, t);
+      var cx = W / 2 + camX, cy = H * 0.44 + camY, R = Math.min(W, H) * 0.34;
+      g.globalAlpha = alpha;
+      for (var i = 0; i < (phone ? 90 : 170); i++) {
+        var a = i / (phone ? 90 : 170) * 6.283 + t * 0.12 * (prefs.reduceMotion ? 0 : 1);
+        var x = cx + Math.cos(a) * R * 1.25, y = cy + Math.sin(a) * R * 0.42;
+        g.fillStyle = i % 3 ? "#e8edf5" : "#ffd9a0";
+        g.beginPath(); g.arc(x, y, 1.6, 0, 6.283); g.fill();
+      }
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = "900 " + Math.round(Math.min(W, H) * 0.20) + "px Arial, sans-serif";
+      g.shadowColor = "rgba(220,230,245,.8)"; g.shadowBlur = phone ? 14 : 26;
+      g.fillStyle = "#f2f4f8"; g.fillText("NG7", cx, cy);
+      g.shadowBlur = 0; g.globalAlpha = 1;
+    }
+    var SCENES = [drawBH, drawGalaxy, drawMolten, drawRinged, drawTwins, drawFinale];
     function frame(now) {
       requestAnimationFrame(frame);
-      if (!spaceActive || document.hidden) return;
-      var dpr = Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.15 : 1.6); /* v63 */
+      if (!spaceActive || document.hidden) { lastNow = now; return; }
+      var dt = Math.min(0.05, (now - lastNow) / 1000 || 0.016); lastNow = now;
+      var max = journey.scrollHeight - journey.clientHeight;
+      var target = max > 0 ? Math.max(0, Math.min(1, journey.scrollTop / max)) : 0;
+      prog += (target - prog) * Math.min(1, dt * 5.5); /* smooth morph, no jump */
+      if (Math.abs(target - prog) < 0.0004) prog = target;
+      P45.spaceProgress = prog;
+      var scene = Math.round(prog * 5);
+      if (scene !== lastScene) {
+        lastScene = scene;
+        caption.textContent = (CAP[lang] || CAP.en)[scene];
+        dots.forEach(function (d, di) { d.classList.toggle("on", di === scene); });
+      }
+      var dpr = Math.min(devicePixelRatio || 1, phone ? 1.15 : 1.6); /* v63 */
       var W = innerWidth, H = innerHeight;
       if (cv.width !== Math.round(W * dpr)) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -3056,37 +3292,14 @@
       var g = cv.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
-      var cx = W / 2, cy = H * 0.46, R = Math.min(W, H) * 0.085;
       var t = now * 0.001;
-      /* accretion disk particles, brighter on approaching side (beaming) */
-      P45.bhPts.forEach(function (q) {
-        var a = q.a + t * q.w * (prefs.reduceMotion ? 0 : 1);
-        var x = cx + Math.cos(a) * q.r * R * 2.1;
-        var y = cy + Math.sin(a) * q.r * R * 0.62;
-        var beam = 0.35 + 0.65 * Math.max(0, -Math.sin(a));
-        var behind = Math.sin(a) < 0 && Math.abs(Math.cos(a)) < 0.55;
-        g.globalAlpha = q.o * beam * (behind ? 0.25 : 0.9);
-        g.fillStyle = q.r < 1.7 ? "#f2e8d8" : "#cfd8e6";
-        g.beginPath(); g.arc(x, y, q.s, 0, 6.283); g.fill();
-      });
-      g.globalAlpha = 1;
-      /* event horizon + photon ring */
-      var glow = g.createRadialGradient(cx, cy, R * .8, cx, cy, R * 2.4);
-      glow.addColorStop(0, "rgba(240,230,210,.20)");
-      glow.addColorStop(1, "rgba(240,230,210,0)");
-      g.fillStyle = glow;
-      g.beginPath(); g.arc(cx, cy, R * 2.4, 0, 6.283); g.fill();
-      g.fillStyle = "#000";
-      g.beginPath(); g.arc(cx, cy, R, 0, 6.283); g.fill();
-      g.strokeStyle = "rgba(250,244,228,.95)"; g.lineWidth = 1.6;
-      g.beginPath(); g.arc(cx, cy, R * 1.04, 0, 6.283); g.stroke();
-      g.strokeStyle = "rgba(220,228,242,.35)"; g.lineWidth = 4;
-      g.beginPath(); g.arc(cx, cy, R * 1.14, 0, 6.283); g.stroke();
-      /* disk front arc over the horizon */
-      g.strokeStyle = "rgba(238,230,214,.5)"; g.lineWidth = R * 0.16;
-      g.beginPath();
-      g.ellipse(cx, cy, R * 2.5, R * 0.74, 0, Math.PI * 0.08, Math.PI * 0.92);
-      g.stroke();
+      /* camera slowly orbits + tilt/drag parallax */
+      var camX = Math.sin(t * 0.07) * W * 0.018 + tiltInput.x * 20;
+      var camY = Math.cos(t * 0.055) * H * 0.012 + tiltInput.y * 14;
+      for (var si = 0; si < 6; si++) {
+        var w = weight(prog, si / 5);
+        if (w > 0.01) SCENES[si](g, W, H, w, t, camX, camY);
+      }
     }
     requestAnimationFrame(frame);
   }
