@@ -2681,6 +2681,29 @@
   var ssHour = document.getElementById("ssHour");
   var ssMinute = document.getElementById("ssMinute");
   var ssSecond = document.getElementById("ssSecond");
+  /* v97 stars in the clock background: full-screen deterministic
+     field behind the dial (the opaque clock page hid the sky, so
+     the background was empty black), gradual fade, gentle twinkle */
+  var ssBgStars = document.getElementById("ssBgStars");
+  if (ssBgStars) {
+    var bseed = 1234567;
+    var brnd = function () { bseed = (bseed * 16807) % 2147483647; return bseed / 2147483647; };
+    for (var bi = 0; bi < 160; bi++) {
+      var bstar = document.createElement("i");
+      var bsz = brnd() < 0.10 ? 2.5 : brnd() < 0.38 ? 1.7 : 1.1;
+      bstar.className = "ss-bg-star" + (bi % 4 === 0 ? " tw" : "");
+      bstar.style.left = (brnd() * 100).toFixed(2) + "%";
+      bstar.style.top = (brnd() * 100).toFixed(2) + "%";
+      bstar.style.width = bsz + "px"; bstar.style.height = bsz + "px";
+      bstar.style.opacity = (0.35 + brnd() * 0.65).toFixed(2);
+      if (bsz > 2) bstar.style.boxShadow = "0 0 7px rgba(255,255,255,.85)";
+      if (bi % 4 === 0) {
+        bstar.style.animationDelay = (brnd() * 3.6).toFixed(2) + "s";
+        bstar.style.animationDuration = (2.8 + brnd() * 2.4).toFixed(2) + "s";
+      }
+      ssBgStars.appendChild(bstar);
+    }
+  }
   /* stars inside the dial: deterministic field, space touch */
   var ssStars = document.getElementById("ssStars");
   if (ssStars) {
@@ -2689,12 +2712,12 @@
     for (var si = 0; si < 90; si++) {
       var ang = rnd() * Math.PI * 2, rad = Math.sqrt(rnd()) * 47;
       var star = document.createElement("i");
-      var sz = rnd() < 0.12 ? 2.5 : rnd() < 0.4 ? 1.6 : 1;
+      var sz = rnd() < 0.14 ? 2.8 : rnd() < 0.45 ? 1.9 : 1.2; /* v97 centre stars clearer */
       star.className = "ss-star";
       star.style.left = (50 + Math.cos(ang) * rad) + "%";
       star.style.top = (50 + Math.sin(ang) * rad) + "%";
       star.style.width = sz + "px"; star.style.height = sz + "px";
-      star.style.opacity = (0.25 + rnd() * 0.7).toFixed(2);
+      star.style.opacity = (0.45 + rnd() * 0.55).toFixed(2); /* v97 brighter */
       if (sz > 2) star.style.boxShadow = "0 0 6px rgba(255,255,255,.8)";
       star._hx = Math.cos(ang) * rad / 50; star._hy = Math.sin(ang) * rad / 50;
       star._ox = 0; star._oy = 0;
@@ -2811,6 +2834,15 @@
             fy += hsd.dy / hsd.d * hf * hf * 2600;
           }
         }
+        /* v97 centre stars flee the mouse/finger too, spring home */
+        var pdx = px - ssPointer.x, pdy = py - ssPointer.y;
+        var pd2 = pdx * pdx + pdy * pdy, prad = ringR * 0.42;
+        if (pd2 < prad * prad) {
+          var pd = Math.sqrt(pd2) || 0.01;
+          var pf = 1 - pd / prad;
+          fx += pdx / pd * pf * pf * 3400;
+          fy += pdy / pd * pf * pf * 3400;
+        }
         el._ox += fx * dt; el._oy += fy * dt;
         el._ox *= idamp; el._oy *= idamp; /* v76 same feel at any fps */
         var qx = Math.round(el._ox * 20) / 20, qy = Math.round(el._oy * 20) / 20;
@@ -2829,8 +2861,8 @@
     if (ssDate && ssFace) {
       var glowTarget = 0;
       if (!calm) for (var dh = 0; dh < hands.length; dh++) {
-        var msd = segDist(0, ringR * 0.38, hands[dh].tx, hands[dh].ty); /* v93 emblem centre */
-        var mrad = ringR * 0.44; /* v93 emblem radius + reflection reach */
+        var msd = segDist(0, ringR * 0.38, hands[dh].tx, hands[dh].ty); /* v97 pill logo centre */
+        var mrad = ringR * 0.36; /* v97 pill half-width + reflection reach */
         if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
       }
       var squashRad = ringR * 0.13; /* v89 only when a hand truly touches the letter */
@@ -2973,10 +3005,10 @@
     var px = dy / dist, py = -dx / dist;
     var c1x = sx + dx / 3 + px * bow, c1y = sy + dy / 3 + py * bow;
     var c2x = sx + dx * 2 / 3 + px * bow, c2y = sy + dy * 2 / 3 + py * bow;
-    /* v93 the clock emblem is bigger than the brand pill, so the
-       travelling logo grows/shrinks smoothly along the one path
-       (scale eased by the same smootherstep) and lands exactly on
-       the emblem centre — no jump, no second movement */
+    /* v97 the clock logo is the homepage pill slightly bigger, so
+       the travelling logo grows/shrinks smoothly along the one
+       path (scale eased by the same smootherstep) and lands
+       exactly on its centre — no jump, no second movement */
     var frames = [], steps = 28, i, t, u, v, x, y, w, h, sc, endScale = to.width / from.width;
     for (i = 0; i <= steps; i++) {
       t = i / steps;
@@ -3007,9 +3039,9 @@
     setTimeout(rm, 450);
   }
   function makeFlyClone(from, source) {
-    /* v93 travelling logo: the glass pill going to the clock (grows
-       into the emblem), the emblem itself coming back (shrinks to
-       the pill) — one smooth path, exact landing crossfade */
+    /* v97 travelling logo: the homepage glass pill going to the
+       clock (grows a little), the clock pill itself coming back
+       (shrinks to brand size) — one smooth path, exact landing */
     var isEmblem = source && source.classList.contains("ss-mark-frame");
     var clone = (source || brandBtn).cloneNode(true);
     clone.className = "logo-fly " + (isEmblem ? "ss-mark-frame" : "brand-glass");

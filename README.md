@@ -1,4 +1,4 @@
-# NG7 — v96
+# NG7 — v97
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,13 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v97: stars back in the clock background (160-star field behind
+the dial, gradual fade, gentle twinkle) and brighter centre
+stars that flee the mouse/finger and spring home. Clock logo is
+the homepage glass pill slightly bigger, transparent liquid
+glass (hands visible behind it, reflecting) — circular AMOLED
+medallion + orbit arc deleted. SW ng7-v100.
 
 v96: clock arrives and leaves gradually (1.6s face, 1.35s
 interface, 1.6s logo flight both ways). The SAME hero/companion
