@@ -729,12 +729,11 @@
       return !!(m && m.classList.contains("open"));
     }
     function ensureGlow(el) {
-      if (el.classList.contains("dock") || el.classList.contains("modal")) return;
-      if (!el.querySelector(":scope > .liquid-glow")) {
-        var g = document.createElement("span");
-        g.className = "liquid-glow"; g.setAttribute("aria-hidden", "true");
-        el.appendChild(g);
-      }
+      if (el._liquidGlow || el.classList.contains("dock") || el.classList.contains("modal")) return;
+      el._liquidGlow = true; /* v87 cached: querySelector on every pointermove was pure waste */
+      var g = document.createElement("span");
+      g.className = "liquid-glow"; g.setAttribute("aria-hidden", "true");
+      el.appendChild(g);
     }
     function glowLoop() {
       glowRaf = 0;
@@ -742,7 +741,7 @@
       tracked.forEach(function (st, el) {
         st.x += (st.tx - st.x) * 0.18;
         st.y += (st.ty - st.y) * 0.18;
-        var mx = Math.round(st.x * 1000) / 10, my = Math.round(st.y * 1000) / 10;
+        var mx = Math.round(st.x * 200) / 2, my = Math.round(st.y * 200) / 2; /* v87 0.5% steps: fewer gradient repaints, same look */
         if (st.lmx !== mx) { st.lmx = mx; el.style.setProperty("--mx", mx + "%"); }
         if (st.lmy !== my) { st.lmy = my; el.style.setProperty("--my", my + "%"); }
         if (el.classList.contains("card") && (st.held || st.hover) && !scrolling && !detailOpen()) {
@@ -770,7 +769,7 @@
       st.ty = Math.min(1, Math.max(0, (e.clientY + scrollY - r.top) / r.height));
       if (held) st.held = true;
       ensureGlow(el);
-      el.classList.add("liquid-on");
+      if (!el.classList.contains("liquid-on")) el.classList.add("liquid-on");
       if (!glowRaf) glowRaf = requestAnimationFrame(glowLoop);
     }
     function release(el) {
@@ -1438,6 +1437,17 @@
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
       function wrap(v, m) { return ((v % m) + m) % m; }
+      /* v87 PC idle throttle: alive drift/breathe are sub-pixel and
+         slow, so a settled sky redraws ~12fps instead of repainting
+         12 full-screen layers at 60fps forever (mouse felt heavy).
+         Any scroll/mouse/meteor wakes it to full rate instantly. */
+      if (!staticFrame && !skyPhone && meteors.length === 0 && meteorTimer > 0.15 &&
+          mouseSettled && layerFade >= 1 &&
+          Math.abs(parAmt - (prefs.parallax ? 1 : 0)) < 0.01 &&
+          Math.abs(target - smoothScroll[LAYERS.length - 1]) < 0.1 &&
+          Math.abs(scrollVel) < 2 && frame.lastDraw && now - frame.lastDraw < 80)
+        return;
+      frame.lastDraw = now;
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
@@ -1445,6 +1455,16 @@
            because there is no switch): parallax offsets glide via
            smoothScroll, independent of scroll speed spikes */
         if (layerFade < 1) layerFade = Math.min(1, layerFade + dt / 0.9);
+        /* v87 clipped layer draw: only the visible slice of each
+           full-screen layer is rasterised (was 12 whole-screen images
+           per frame on PC, most of them off-screen) */
+        function drawLayerClipped(ctx, img, dx, dy) {
+          var vx = Math.max(0, dx), vy = Math.max(0, dy);
+          var vw = Math.min(W, dx + W + 80) - vx, vh = Math.min(H, dy + H + 88) - vy;
+          if (vw <= 0 || vh <= 0) return;
+          ctx.drawImage(img, (vx - dx) * curDpr, (vy - dy) * curDpr,
+                        vw * curDpr, vh * curDpr, vx, vy, vw, vh);
+        }
         function drawSky(layers, alphaMul) {
           if (!layers) return;
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
@@ -1453,8 +1473,8 @@
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt + av.y, H + 8);
             var dx = mOff[li2].x + av.x - 40, dy = mOff[li2].y - 40;
             sctx.globalAlpha = alphaMul;
-            sctx.drawImage(layers[li2], dx, off - (H + 8) - 4 + dy, W + 80, H + 88);
-            sctx.drawImage(layers[li2], dx, off - 4 + dy, W + 80, H + 88);
+            drawLayerClipped(sctx, layers[li2], dx, off - (H + 8) - 4 + dy);
+            drawLayerClipped(sctx, layers[li2], dx, off - 4 + dy);
           }
         }
         if (layerFade < 1 && prevLayers) drawSky(prevLayers, 1 - layerFade);
@@ -1477,8 +1497,8 @@
           function drawFront(img, a) {
             if (!img || a <= 0.003) return;
             fctx.globalAlpha = a;
-            fctx.drawImage(img, fdx, foff - (H + 8) - 4 + fdy, W + 80, H + 88);
-            fctx.drawImage(img, fdx, foff - 4 + fdy, W + 80, H + 88);
+            drawLayerClipped(fctx, img, fdx, foff - (H + 8) - 4 + fdy);
+            drawLayerClipped(fctx, img, fdx, foff - 4 + fdy);
           }
           if (layerFade < 1 && prevFront) drawFront(prevFront, (1 - layerFade) * breatheA);
           drawFront(frontLayer, layerFade * breatheA);
@@ -3235,9 +3255,13 @@
     var debug = { magnetic: false, cursor: false };
     if (window.NG7) window.NG7.extrasDebug = debug;
     var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
-    var magEl = null, magRect = null;
-    document.addEventListener("pointermove", function (e) {
-      if (!fine.matches || off() || e.pointerType === "touch") return;
+    var magEl = null, magRect = null, magPending = null, magRaf = 0;
+    /* v87 coalesce to one magnetic update per frame: high-polling
+       mice fire pointermove far faster than the screen refreshes */
+    function magApply() {
+      magRaf = 0;
+      var e = magPending; magPending = null;
+      if (!e) return;
       var el = e.target && e.target.closest ? e.target.closest(MAG_SEL) : null;
       if (magEl && magEl !== el) { magEl.style.transform = ""; magEl = null; magRect = null; }
       if (!el) return;
@@ -3254,20 +3278,32 @@
       var dy = (e.clientY + scrollY - (r.top + r.height / 2)) / r.height;
       el.style.transform = "translate(" + (dx * 7).toFixed(1) + "px," + (dy * 5).toFixed(1) + "px)";
       magEl = el; debug.magnetic = true;
+    }
+    document.addEventListener("pointermove", function (e) {
+      if (!fine.matches || off() || e.pointerType === "touch") return;
+      magPending = { target: e.target, clientX: e.clientX, clientY: e.clientY };
+      if (!magRaf) magRaf = requestAnimationFrame(magApply);
     }, { passive: true });
     document.addEventListener("pointerout", function (e) {
       if (magEl && !(e.relatedTarget && magEl.contains(e.relatedTarget))) {
         magEl.style.transform = ""; magEl = null; magRect = null;
       }
     }, { passive: true });
-    var dot = null, ring = null, cx = -100, cy = -100, rx = -100, ry = -100, cursorRaf = 0;
-    function cursorLoop() {
+    var dot = null, ring = null, cx = -100, cy = -100, rx = -100, ry = -100, cursorRaf = 0, cursorLast = 0;
+    function cursorLoop(now) {
       cursorRaf = 0;
-      rx += (cx - rx) * .16; ry += (cy - ry) * .16;
+      /* v87 ring follows in ~45ms (was .16/frame: the mouse felt
+         slow/heavy on PC); frame-rate independent, no rebound */
+      var k = 1 - Math.exp(-Math.min(50, now - (cursorLast || now)) / 45);
+      cursorLast = now;
+      rx += (cx - rx) * k; ry += (cy - ry) * k;
+      if (Math.abs(cx - rx) <= .5) rx = cx;
+      if (Math.abs(cy - ry) <= .5) ry = cy;
       if (ring) ring.style.transform = "translate(" + rx + "px," + ry + "px) translate(-50%,-50%) scale(" +
         (ring.classList.contains("cursor-hot") ? 1.7 : 1) + ")";
-      if (Math.abs(cx - rx) > .5 || Math.abs(cy - ry) > .5)
+      if (rx !== cx || ry !== cy)
         cursorRaf = requestAnimationFrame(cursorLoop);
+      else cursorLast = 0;
     }
     document.addEventListener("pointermove", function (e) {
       if (!fine.matches || off() || e.pointerType === "touch") return;
@@ -3280,9 +3316,12 @@
       }
       cx = e.clientX; cy = e.clientY;
       dot.style.transform = "translate(" + cx + "px," + cy + "px) translate(-50%,-50%)";
-      var hot = !!(e.target && e.target.closest &&
-        e.target.closest("a,button,.card,input,.switch"));
-      if (ring._hot !== hot) { ring._hot = hot; ring.classList.toggle("cursor-hot", hot); }
+      if (ring._hotTarget !== e.target) { /* v87 closest() only when the hovered element changes */
+        ring._hotTarget = e.target;
+        var hot = !!(e.target && e.target.closest &&
+          e.target.closest("a,button,.card,input,.switch"));
+        if (ring._hot !== hot) { ring._hot = hot; ring.classList.toggle("cursor-hot", hot); }
+      }
       if (!cursorRaf) cursorRaf = requestAnimationFrame(cursorLoop);
     }, { passive: true });
     document.addEventListener("pointerdown", function (e) {
@@ -3553,7 +3592,7 @@
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
     var slogan = document.querySelector(".hero-slogan");
-    var rnd = p45rand(777), N = innerWidth < 700 ? 300 : 820 /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
+    var rnd = p45rand(777), N = innerWidth < 700 ? 300 : 680 /* v87 PC lighter, slightly larger sprites below */ /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
     for (var i = 0; i < N; i++) {
       /* Fibonacci sphere: even, clear coverage like the screenshot */
       var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
@@ -3738,7 +3777,7 @@
          (scroll itself stays native 60fps; stars still glide smoothly) */
       orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
       var W = innerWidth, H = innerHeight;
-      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.6); /* v63 phone DPR */
+      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.3); /* v87 PC orb DPR 1.6->1.3: soft sprites, far fewer pixels */
       var tw = Math.round(W * dpr), th = Math.round(H * dpr);
       if (tw !== orbCvW || Math.abs(th - orbCvH) > 140 * dpr) {
         orbCvW = tw; orbCvH = th;
@@ -4002,7 +4041,7 @@
         }
         var frontA = alpha * bf * (1 - ei) * textDim;
         var backA = alpha * (1 - bf * (1 - ei));
-        var ds = size * 4.6; /* sprite diameter for the same visual dot */
+        var ds = size * (W < 700 ? 4.6 : 4.9); /* v87 PC fewer, slightly larger dots: same clear orb */
         if (backA > 0.002) {
           gb.globalAlpha = Math.min(1, backA * 1.12);
           gb.drawImage(dotSprite, x - ds / 2, yy - ds / 2, ds, ds);
@@ -4454,8 +4493,8 @@
     if (!el || prefs.reduceMotion || !matchMedia("(hover:hover) and (pointer:fine)").matches) return;
     var tx = innerWidth / 2, ty = innerHeight / 3, x = tx, y = ty, raf = 0, on = false;
     function loop() {
-      raf = 0; x += (tx - x) * 0.08; y += (ty - y) * 0.08;
-      el.style.transform = "translate(" + (x - 260) + "px," + (y - 260) + "px)";
+      raf = 0; x += (tx - x) * 0.22; y += (ty - y) * 0.22; /* v87 light keeps up with the mouse (was .08: felt like lag) */
+      el.style.transform = "translate(" + (x - 190) + "px," + (y - 190) + "px)";
       if (on && (Math.abs(tx - x) > 0.4 || Math.abs(ty - y) > 0.4)) raf = requestAnimationFrame(loop);
     }
     addEventListener("pointermove", function (e) {

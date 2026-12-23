@@ -1,4 +1,4 @@
-# NG7 — v86
+# NG7 — v87
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -37,3 +37,14 @@ glass (backdrop blur, glow brightens as a hand passes, no scale).
 The logo travels as the whole glass pill at one constant size —
 scale 1 in every frame, going to the clock and returning, exact
 landing, no grow and no jump. Regression 633/633. SW ng7-v89.
+
+v87: PC mouse lag fixed (Nabil photo) — language pill white blob
+removed (thumb specular .7 -> .14, EN readable), cursor ring follows
+in ~45ms frame-independent (was .16/frame), cursor light smaller
+(380px), faster (.22), no mix-blend repaint, magnetic updates
+coalesced to one per frame, hover closest() cached by target, liquid
+glow element cached, sky layers drawn clipped to the visible slice
+and a settled PC sky redraws ~12fps instead of 12 full-screen layers
+at 60fps forever, nebula blur filters removed (gradients already
+fade), PC orb 680 sprites at DPR 1.3 with slightly larger dots.
+Regression 645/645. SW ng7-v90.
