@@ -3575,7 +3575,8 @@
       /* BIG orb: ~92% of phone width, centred just below the logo */
       var orbR = Math.min(W * 0.46, Math.max(lr.width * 0.62, Math.min(W, H) * 0.42));
       P45.orbR = Math.round(orbR);
-      var orbCx = logoCx, orbCy = logoCy + lr.height * 0.06; /* v78 orb centred on the logo, not sagging below it (phone screenshot) */
+      var pcOrb = W >= 1024 && fineOrb.matches; /* v81 PC only; phone/tablet keep v78 centre */
+      var orbCx = logoCx, orbCy = logoCy + lr.height * (pcOrb ? 0.38 : 0.06); /* v81 lower on PC, phone unchanged */
       /* intelligence: notice the place they are in; a new section makes
          them choose a fitting shape soon and drift to a fresh side */
       /* v77 stars know where they are, but react when you settle there —
@@ -3724,20 +3725,22 @@
         }
         /* orb particles flee the mouse (depth-scaled), then glide home */
         var tx = 0, ty = 0;
+        var pcMouse = pcOrb && orbMouse.active && !orbMouse.touch; /* v81 stronger PC mouse flee only */
         if (orbMouse.active && !prefs.reduceMotion) {
           var ddx = x - orbMouse.x, ddy = yy - orbMouse.y;
-          var RR = 150 * (0.7 + ((depth + 1) / 2) * 0.55);
+          var RR = (pcMouse ? 218 : 150) * (0.7 + ((depth + 1) / 2) * 0.55);
           var d2 = ddx * ddx + ddy * ddy;
           if (d2 < RR * RR) {
             var dd = Math.sqrt(d2) || 0.001, fall = 1 - dd / RR; fall *= fall;
             var push = fall * (22 + ((depth + 1) / 2) * 46)
-                     * (1 + Math.min(orbMouse.speed / 1100, 0.85)) * (orbMouse.touch ? 0.55 : 1);
+                     * (1 + Math.min(orbMouse.speed / (pcMouse ? 820 : 1100), pcMouse ? 1.18 : 0.85))
+                     * (orbMouse.touch ? 0.55 : pcMouse ? 1.82 : 1);
             var swirl = Math.sin(q.tw) * 0.35;
             tx = (ddx / dd - ddy / dd * swirl) * push;
             ty = (ddy / dd + ddx / dd * swirl) * push;
           }
         }
-        var om = 5.5; /* v76 flee/return spring, one stable step (dt clamped) */
+        var om = pcMouse && !prefs.reduceMotion ? 6.45 : 5.5; /* v81 PC reacts sooner; velocity stays continuous */
         q.ovx += ((tx - q.ox) * om * om - 2 * om * q.ovx) * dt;
         q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * dt;
         q.ox += q.ovx * dt; q.oy += q.ovy * dt;

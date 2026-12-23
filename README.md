@@ -1,4 +1,4 @@
-# NG7 — v80
+# NG7 — v81
 
 Pro hardening + logo/clock flight. Tap the small top-left logo: it takes
 ONE smooth curved path straight to the NG7 below the clock centre — no
@@ -26,3 +26,8 @@ Admin: https://ng7-nabil.github.io/ng7-site/admin.html
 v79: clock date closer to centre, elastic hand/pointer avoidance; hand behind NG7 mark glows/refracts liquid-glass.
 
 v80: one smooth logo path to the clock (no two movements), clock appears at the same time; spamming the small logo only squashes it (4s clock cooldown); SW ng7-v83.
+
+v81: PC only (desktop fine pointer) — star sphere sits lower around the
+logo and its particles flee the mouse more strongly (wider radius,
+stronger push/speed response, quicker continuous spring). Phone/tablet
+position and touch flee unchanged; SW ng7-v84.
