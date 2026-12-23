@@ -989,8 +989,8 @@
     var finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
     var mouseTarget = { x: 0, y: 0 };
     var mouseSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
-    /* device tilt (deviceorientation / space drag): subtle luxury depth in
-       the main interface, stronger in space mode; no idle drift */
+    /* device tilt (deviceorientation / space drag): same luxury depth in
+       the main interface and space mode; no idle drift */
     var tiltTarget = { x: 0, y: 0 };
     var tiltSmooth = LAYERS.map(function () { return { x: 0, y: 0 }; });
     var tiltAmp = 1.7; /* same strength in main UI and space mode (Nabil) */

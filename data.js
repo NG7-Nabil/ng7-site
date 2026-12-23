@@ -14,7 +14,7 @@ window.NG7_DEFAULTS = {
                     fr: "Applications, jeux et outils. Un univers d’idées, reliées par NG7.",
                     ar: "تطبيقات وألعاب وأدوات. أفكار مختلفة، تجمعها هوية NG7." },
     heroCta:      { en: "Explore the collection", fr: "Explorer la collection", ar: "اكتشف المشاريع" },
-    heroHint:     { en: "Tap the big NG7 logo — a random effect, never the same twice · hold it for space mode", fr: "Touchez le grand logo NG7 — un effet aléatoire, jamais deux fois le même · maintenez pour le mode espace", ar: "اضغط شعار NG7 الكبير — تأثير عشوائي، ما يتكرر مرتين · واضغط مطولًا لوضع الفضاء" },
+    heroHint:     { en: "Tap the big NG7 logo for the planets · hold it for space mode", fr: "Touchez le grand logo NG7 pour les planètes · maintenez pour le mode espace", ar: "اضغط شعار NG7 الكبير للكواكب · واضغط مطولًا لوضع الفضاء" },
     collectionKicker: { en: "01 / Collection", fr: "01 / Collection", ar: "01 / المشاريع" },
     collectionTitle:  { en: "Selected work", fr: "La collection", ar: "مجموعة المشاريع" },
     collectionSub:    { en: "One identity. Many possibilities.", fr: "Une identité. Mille possibilités.", ar: "هوية واحدة. إمكانات متعددة." },
