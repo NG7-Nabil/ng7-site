@@ -69,13 +69,13 @@ a:active,button:active{outline:none}
 ::selection{background:#e8eaef;color:#101113}
 input,select,textarea{accent-color:#c9ced8}
 button:active,.btn:active{filter:brightness(1.14)}
-.panel,.lock-card,.preview-frame,.admin-top,.project-box,.lang-pill,.seg,.chip,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.11), inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45)}
+.panel,.lock-card,.preview-frame,.admin-top,.project-box,.lang-pill,.seg,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.11), inset 1px 0 0 rgba(255,255,255,.22),inset -1px 0 0 rgba(255,255,255,.08), 0 16px 40px rgba(0,0,0,.45)}
 html.reduce-motion button,html.reduce-motion a,html.reduce-motion .lang-thumb{transition-duration:.01s!important}
 .lock-mark{width:min(300px,72vw);height:auto;filter:drop-shadow(0 10px 26px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(232,234,239,.14))}
 html[data-theme="light"] .lock-mark{filter:invert(.88) drop-shadow(0 8px 20px rgba(30,32,60,.25))}
 html,body,body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,select,[contenteditable]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}
-.panel,.lock-card,.preview-frame,.admin-top,.project-box,.admin-note,.lang-pill,.seg,.chip,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{background:linear-gradient(160deg, rgba(255,255,255,.055),rgba(255,255,255,.025) 50%,rgba(0,0,0,.18));-webkit-backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);border:1px solid rgba(255,255,255,.22)}
+.panel,.lock-card,.preview-frame,.admin-top,.project-box,.admin-note,.lang-pill,.seg,.btn,.field input,.field textarea,.field select,.lock-card input[type="password"]{background:linear-gradient(160deg, rgba(255,255,255,.055),rgba(255,255,255,.025) 50%,rgba(0,0,0,.18));-webkit-backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);backdrop-filter:blur(20px) saturate(1.6) brightness(1.02);border:1px solid rgba(255,255,255,.22)}
 .btn-primary{background:linear-gradient(160deg, rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));border:1px solid rgba(255,255,255,.38);color:var(--fg)}
 :root{--bg:#000}
 body{background:#000}
@@ -105,8 +105,8 @@ body{background:#000}
 }
 /* direct motion: no overshoot/rebound anywhere in Admin */
 .toast{transition:transform .35s cubic-bezier(.22,1,.36,1)}
-button,a,.btn,.chip,.lang-pill button,.seg button{transition:transform .25s cubic-bezier(.22,1,.36,1),background-color .25s ease,color .25s ease,box-shadow .25s ease}
-button:active,.btn:active,.chip:active{transform:scale(.97)}
+button,a,.btn,.lang-pill button,.seg button{transition:transform .25s cubic-bezier(.22,1,.36,1),background-color .25s ease,color .25s ease,box-shadow .25s ease}
+button:active,.btn:active{transform:scale(.97)}
 .lang-thumb{transition:transform .4s cubic-bezier(.22,1,.36,1),width .4s cubic-bezier(.22,1,.36,1)}
 
 .lock-card{padding-top:34px}.lock-mark{max-width:72%;height:auto;display:block;margin:0 auto}

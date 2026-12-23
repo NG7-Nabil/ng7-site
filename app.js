@@ -1399,7 +1399,6 @@
         if (!running && showStars && prefs.stars && !prefs.reduceMotion) start();
       }
     });
-    document.addEventListener("scroll", wakeOnScroll, { passive: true, capture: true });
     function drawStatic() {
       if (running || paused) return;
       running = true; staticFrame = true;
