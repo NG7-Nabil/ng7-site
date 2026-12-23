@@ -539,8 +539,9 @@ footer .brand{letter-spacing:.22em}
 .ss-face::after{content:"";position:absolute;inset:15%;border-radius:50%;border:1px dashed rgba(255,255,255,.07);pointer-events:none}
 .ss-stars{position:absolute;inset:0;border-radius:50%;pointer-events:none}
 .ss-star{position:absolute;border-radius:50%;background:#fff;pointer-events:none}
-.ss-date{position:absolute;left:12%;right:12%;top:30%;text-align:center;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(10px,2.4vw,14px);font-weight:600;color:rgba(255,255,255,.82);text-shadow:0 0 14px rgba(255,255,255,.25);pointer-events:none}
-.ss-mark{position:absolute;left:50%;top:61%;width:23%;transform:translateX(-50%);opacity:.85;pointer-events:none}
+.ss-date{position:absolute;left:12%;right:12%;top:35%;will-change:transform;text-align:center;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(10px,2.4vw,14px);font-weight:600;color:rgba(255,255,255,.82);text-shadow:0 0 14px rgba(255,255,255,.25);pointer-events:none}
+.ss-mark{position:absolute;left:50%;top:61%;width:23%;transform:translateX(-50%) scale(var(--mark-scale,1)) skewX(var(--mark-skew,0deg));opacity:.85;pointer-events:none;will-change:transform,filter;filter:brightness(calc(1 + var(--mark-glow,0)*.55)) drop-shadow(0 0 calc(var(--mark-glow,0)*22px) rgba(255,255,255,.75))}
+.ss-mark-glow{position:absolute;left:50%;top:61%;width:34%;aspect-ratio:2.2;transform:translate(-50%,-18%) scale(calc(.8 + var(--mark-glow,0)*.45));border-radius:50%;pointer-events:none;opacity:calc(var(--mark-glow,0)*.8);background:radial-gradient(ellipse at center,rgba(255,255,255,.42),rgba(190,205,230,.16) 42%,transparent 72%);filter:blur(6px)}
 .ss-tick{position:absolute;left:50%;top:50%;width:1px;height:50%;transform-origin:50% 0;pointer-events:none}
 .ss-tick::before{content:"";position:absolute;left:-.5px;bottom:3%;width:1px;height:9px;background:rgba(255,255,255,.34);border-radius:2px}
 .ss-tick-hour::before{left:-1px;width:2px;height:18px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));box-shadow:0 0 8px rgba(255,255,255,.45)}

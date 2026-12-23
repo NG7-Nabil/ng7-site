@@ -2543,6 +2543,8 @@
   var ringStars = [], ringSize = 0, ringR = 0, ringLast = 0;
   var handAng = { h: 0, m: 0, s: 0 };
   var ssPointer = { x: -9999, y: -9999, down: false, moved: false, dx: 0, dy: 0 };
+  /* v79 elastic date + liquid-glass logo glow */
+  var datePhys = { x: 0, y: 0, vx: 0, vy: 0, glow: 0, glowV: 0 };
   (function buildRing() {
     var seed = 41;
     var rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2578,7 +2580,7 @@
     return { d: Math.sqrt(dx * dx + dy * dy), dx: dx, dy: dy };
   }
   function drawRing(nowMs) {
-    if (!ringCtx || !ringR || prefs.clockStars === false) return; /* v73 Admin */
+    if (!ringR) return; var drawStars = !!ringCtx && prefs.clockStars !== false; /* v79 date moves even if clock stars off */
     var dt = Math.min(0.05, ringLast ? (nowMs - ringLast) / 1000 : 0.016);
     ringLast = nowMs;
     var c = ringSize / 2, calm = !!prefs.reduceMotion;
@@ -2594,8 +2596,8 @@
                rad: ringR * h.rad, pow: h.pow, sweep: h.sweep,
                ux: Math.cos(h.a), uy: Math.sin(h.a) };
     });
-    ringCtx.clearRect(0, 0, ringSize, ringSize);
-    for (var i = 0; i < ringStars.length; i++) {
+    if (drawStars) ringCtx.clearRect(0, 0, ringSize, ringSize);
+    for (var i = 0; drawStars && i < ringStars.length; i++) {
       var st = ringStars[i];
       if (!calm) st.a += st.drift * dt;
       var hx = Math.cos(st.a) * ringR * st.rf, hy = Math.sin(st.a) * ringR * st.rf;
@@ -2642,9 +2644,9 @@
         ringCtx.fill();
       }
     }
-    ringCtx.globalAlpha = 1;
+    if (drawStars) ringCtx.globalAlpha = 1;
     /* v68 stars inside the dial flee the hands crossing them */
-    if (ssStars && !calm) {
+    if (ssStars && !calm && drawStars) {
       var kids = ssStars.children;
       for (var ki = 0; ki < kids.length; ki++) {
         var el = kids[ki];
@@ -2666,6 +2668,49 @@
           el.style.transform = "translate(" + el._ox.toFixed(2) + "px," + el._oy.toFixed(2) + "px)";
         else if (el.style.transform) el.style.transform = "";
       }
+    }
+    /* v79 date sits closer to the centre and moves elastically when
+       any hand (or the pointer) approaches — like the stars fleeing
+       the mouse. A hand passing behind the NG7 mark makes it glow
+       and refract like liquid glass. Springs are critically damped:
+       smooth, direct, no rebound snap. */
+    if (ssDate && ssFace) {
+      var dateHome = { x: 0, y: -ringR * 0.13 };
+      var fx2 = -datePhys.x * 34, fy2 = -datePhys.y * 34, glowTarget = 0;
+      if (!calm) {
+        for (var dh = 0; dh < hands.length; dh++) {
+          var dsd = segDist(dateHome.x + datePhys.x, dateHome.y + datePhys.y, hands[dh].tx, hands[dh].ty);
+          var drad = ringR * 0.46;
+          if (dsd.d < drad && dsd.d > 0.01) {
+            var df = 1 - dsd.d / drad;
+            fx2 += dsd.dx / dsd.d * df * df * 1500 + hands[dh].ux * df * 420;
+            fy2 += dsd.dy / dsd.d * df * df * 1500 + hands[dh].uy * df * 420;
+          }
+          /* hand behind the NG7 mark (below centre) -> glow/refraction */
+          var msd = segDist(0, ringR * 0.16, hands[dh].tx, hands[dh].ty);
+          var mrad = ringR * 0.30;
+          if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
+        }
+        var pdx2 = dateHome.x + datePhys.x - ssPointer.x, pdy2 = dateHome.y + datePhys.y - ssPointer.y;
+        var pd2 = Math.sqrt(pdx2 * pdx2 + pdy2 * pdy2), prad2 = ringR * 0.55;
+        if (pd2 < prad2 && pd2 > 0.01) { var pf2 = 1 - pd2 / prad2;
+          fx2 += pdx2 / pd2 * pf2 * pf2 * 1100; fy2 += pdy2 / pd2 * pf2 * pf2 * 1100; }
+      }
+      datePhys.vx += fx2 * dt; datePhys.vy += fy2 * dt;
+      var ddamp = Math.exp(-dt * 7.5);
+      datePhys.vx *= ddamp; datePhys.vy *= ddamp;
+      datePhys.x += datePhys.vx * dt; datePhys.y += datePhys.vy * dt;
+      var maxD = ringR * 0.16, dOff = Math.sqrt(datePhys.x * datePhys.x + datePhys.y * datePhys.y);
+      if (dOff > maxD) { datePhys.x *= maxD / dOff; datePhys.y *= maxD / dOff; }
+      var stretch = Math.max(-0.06, Math.min(0.06, datePhys.vx / 2600));
+      ssDate.style.transform = "translate(" + datePhys.x.toFixed(2) + "px," + datePhys.y.toFixed(2) +
+        "px) skewX(" + (stretch * 42).toFixed(2) + "deg) scale(" + (1 + Math.abs(stretch)).toFixed(3) + ",1)";
+      /* glow eases in/out smoothly, never pops */
+      datePhys.glowV += ((glowTarget - datePhys.glow) * 26 - datePhys.glowV * 8) * dt;
+      datePhys.glow = Math.max(0, Math.min(1, datePhys.glow + datePhys.glowV * dt));
+      ssFace.style.setProperty("--mark-glow", datePhys.glow.toFixed(3));
+      ssFace.style.setProperty("--mark-scale", (1 + datePhys.glow * 0.045).toFixed(3));
+      ssFace.style.setProperty("--mark-skew", (datePhys.glow * 1.6).toFixed(2) + "deg");
     }
   }
   function ssPointerPos(e) {
@@ -2708,7 +2753,7 @@
     ssActive = true;
     ssLastMin = "";
     ssPointer.x = ssPointer.y = -9999; ssPointer.down = ssPointer.moved = false;
-    ringLast = 0; ringResize();
+    ringLast = 0; ringResize(); datePhys.x = datePhys.y = datePhys.vx = datePhys.vy = datePhys.glow = datePhys.glowV = 0;
     document.body.classList.add("screensaver-on");
     ssEl.setAttribute("aria-hidden", "false");
     /* continuous sweep: second hand glides via rAF, no stepping */

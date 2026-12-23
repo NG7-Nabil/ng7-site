@@ -1,4 +1,4 @@
-# NG7 — v78
+# NG7 — v79
 
 Pro hardening + logo/clock flights. Tap the small top-left logo: it flies
 to the centre, the clock appears around it, then it settles into the NG7
@@ -19,3 +19,6 @@ fallback, fetchpriority hero logo.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+
+v79: clock date closer to centre, elastic hand/pointer avoidance; hand behind NG7 mark glows/refracts liquid-glass.
