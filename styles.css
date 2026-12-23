@@ -552,12 +552,7 @@ footer .brand{letter-spacing:.22em}
 .ss-second{width:1px;height:42%;margin-left:-.5px;background:rgba(255,255,255,.8);box-shadow:0 0 8px rgba(255,255,255,.5)}
 .ss-second::after{content:"";position:absolute;left:50%;bottom:-15%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa1ae 70%);box-shadow:0 0 10px rgba(255,255,255,.55)}
 .ss-center{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8f96a3 75%);box-shadow:0 0 16px rgba(255,255,255,.6),inset 0 0 3px rgba(0,0,0,.35);z-index:3}
-.ss-orbit{position:absolute;inset:-4.5%;transform:rotateX(68deg);border:1px solid rgba(255,255,255,.16);border-radius:50%;pointer-events:none;animation:ssOrbit 26s linear infinite}
-.ss-planet{position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#a7adba 65%,#565c68);box-shadow:0 0 16px rgba(255,255,255,.65)}
-@keyframes ssOrbit{from{transform:rotateX(68deg) rotateZ(0)}to{transform:rotateX(68deg) rotateZ(360deg)}}
 .ss-face .ss-glass-shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 28%,transparent 46%),radial-gradient(55% 30% at 50% 0%,rgba(255,255,255,.14),transparent 70%);z-index:1}
-html.reduce-motion .ss-orbit{animation:none}
-@media(prefers-reduced-motion:reduce){.ss-orbit{animation:none}}
 
 /*v45 particle animations*/
 [hidden]{display:none!important}
@@ -843,7 +838,7 @@ p{text-wrap:pretty}
   body[data-atmo] #atmo,html[data-mode="cinematic"] #atmo{filter:none}
   html[data-mode="cinematic"] #atmo{opacity:1}
   .world-orb{will-change:auto;box-shadow:0 0 20px rgba(150,180,235,.28),inset -12px -14px 28px rgba(0,0,0,.65)}
-  body.is-scrolling .discovery,body.is-scrolling .ss-orbit{animation-play-state:paused}
+  body.is-scrolling .discovery{animation-play-state:paused}
 }
 
 /*v85 lag purge: alive animations pause while an overlay owns the screen

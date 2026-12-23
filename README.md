@@ -1,4 +1,4 @@
-# NG7 — v87
+# NG7 — v88
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -17,19 +17,9 @@ v84: clock ring rotates as one rigid circle (PC+phone); date fixed in
 place, only its letters squash like rubber under the hands; clock
 screen locks page scroll. SW ng7-v87.
 
-v85: full fix + lag purge + dead-code removal. Clock ring stars hug
-the frame in one even band (radius 1.058–1.082R, evenly spaced; was
-1.02–1.28R clumps), companion stars join the same band. Sky contexts
-cached, crossfade canvases recycled, reversible star density, no
-per-frame allocations. Orb rect/spring caching, resize invalidation,
-parked cursor expires. Space loop stops outside space mode; BH/galaxy/
-planet points batched; no shadowBlur; URL-bar wobble ignored. Planet
-show camera+quality reset each show; tint/vignette pre-rendered;
-stars/belt/motes batched. Clock hands/segment math allocation-free,
-ring batched. Render lists cached; glass slider debounced; detail
-resize mid-flight; re-render no longer leaves sky paused. Admin
-theme/ready/move in place, lighter phone blur. Alive animations pause
-under overlays. Old backups deleted. Regression 619/619. SW ng7-v88.
+v85: full fix + lag purge + dead-code removal; clock ring even band,
+batched rendering everywhere, no per-frame allocations, loops sleep
+when inactive. Regression 619/619. SW ng7-v88.
 
 v86: clock logo in a liquid-glass frame (same pill as the topbar
 brand); all hands pass behind it and reflect/refract through the
@@ -48,3 +38,10 @@ and a settled PC sky redraws ~12fps instead of 12 full-screen layers
 at 60fps forever, nebula blur filters removed (gradients already
 fade), PC orb 680 sprites at DPR 1.3 with slightly larger dots.
 Regression 645/645. SW ng7-v90.
+
+v88: clock ring close to the frame (Nabil phone + PC photos) — ring
+stars 1.018–1.032R (was 1.058–1.082R, still far on phone), companion
+stars join the same close band, and a radial band clamp (1.002–1.14R
+ring / 1.15R companion) keeps hands/pointer from flinging stars into a
+second far circle. The useless tilted ss-orbit ellipse + planet around
+the dial removed (HTML/CSS/keyframes). Regression 654/654. SW ng7-v91.

@@ -2723,11 +2723,10 @@
     var count = Math.min(innerWidth, innerHeight) < 500 ? 150 : 230;
     for (var i = 0; i < count; i++) {
       ringStars.push({
-        /* v85 screenshot fix: stars hug the frame in one even band —
-           evenly spaced angles, near-identical radius (was 1.02–1.28R
-           random clumps, near/far varying around the dial) */
+        /* v88 phone screenshot: hug the frame much closer, in one
+           even band (v85 1.058–1.082R still read as far on phone) */
         a: ((i + 0.18 + rnd() * 0.64) / count) * Math.PI * 2,
-        rf: 1.058 + rnd() * 0.024,         /* home radius / dial R */
+        rf: 1.018 + rnd() * 0.014,         /* home radius / dial R */
         x: 0, y: 0, vx: 0, vy: 0, init: false,
         sz: rnd() < 0.10 ? 2.4 : rnd() < 0.38 ? 1.6 : 1,
         al: 0.35 + rnd() * 0.65,
@@ -2815,8 +2814,14 @@
         if (spd > 220) { st.vx *= 220 / spd; st.vy *= 220 / spd; }
         st.x += st.vx * dt; st.y += st.vy * dt;
         var ox = st.x - hx, oy = st.y - hy, od = Math.sqrt(ox * ox + oy * oy);
-        var maxOff = ringR * 0.32;
+        var maxOff = ringR * 0.18; /* v88 flee stays near the frame */
         if (od > maxOff) { st.x = hx + ox / od * maxOff; st.y = hy + oy / od * maxOff; }
+        /* v88 hard radial band: hands/pointer sweep stars along the
+           frame, never fling them far from it (phone + PC) */
+        var dc = Math.sqrt(st.x * st.x + st.y * st.y) || 1;
+        var bandMin = ringR * 1.002, bandMax = ringR * 1.14;
+        if (dc > bandMax) { st.x *= bandMax / dc; st.y *= bandMax / dc; }
+        else if (dc < bandMin) { st.x *= bandMin / dc; st.y *= bandMin / dc; }
       } else { st.x = hx; st.y = hy; }
       var tw = calm ? 1 : 0.78 + 0.22 * Math.sin(nowMs / 900 + st.tw);
       st._a = Math.min(1, st.al * tw * 1.35 + 0.12);
@@ -3983,13 +3988,15 @@
         var ei = smooth01(e * 1.35 - q.delay * 0.35);
         var x = ringX + (shapeX - ringX) * ei;
         var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
+        var clockCi = 0;
         if (clockBlend > 0.001) {
           /* v84 orbit the clock like before: a true circular ring
              turning as one shape — same angular speed for every star
              (PC and phone), so the rotation never shears or flattens */
           var ci = smooth01(clockBlend * 1.35 - q.delay * 0.35);
-          /* v85 companion stars join the same even frame-hugging band */
-          var lane = 1.070 + (q.o - 0.5) * 0.030 + Math.sin(q.tw * 3) * 0.006;
+          clockCi = ci;
+          /* v88 companion stars join the same close frame band */
+          var lane = 1.025 + (q.o - 0.5) * 0.014 + Math.sin(q.tw * 3) * 0.003;
           var oAng = q.tw + (prefs.reduceMotion ? 0 : brain.clockPhase);
           var orbitX = clockCx + Math.cos(oAng) * clockR * lane;
           var orbitY = clockCy + Math.sin(oAng) * clockR * lane;
@@ -4019,6 +4026,21 @@
         q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * dt;
         q.ox += q.ovx * dt; q.oy += q.ovy * dt;
         x += q.ox; yy += q.oy;
+        if (clockCi > 0.001) {
+          /* v88 no second far circle on PC: while orbiting the clock,
+             companion stars stay in the same close band as ring stars;
+             the clamp eases in with clockCi, so no snap either way */
+          var cdx = x - clockCx, cdy = yy - clockCy;
+          var cdc = Math.sqrt(cdx * cdx + cdy * cdy) || 1;
+          var cMax = clockR * 1.15, cMin = clockR * 1.002;
+          if (cdc > cMax) {
+            x += (clockCx + cdx * cMax / cdc - x) * clockCi;
+            yy += (clockCy + cdy * cMax / cdc - yy) * clockCi;
+          } else if (cdc < cMin && clockCi > 0.5) {
+            x += (clockCx + cdx * cMin / cdc - x) * clockCi;
+            yy += (clockCy + cdy * cMin / cdc - yy) * clockCi;
+          }
+        }
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
