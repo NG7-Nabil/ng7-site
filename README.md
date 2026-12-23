@@ -1,4 +1,4 @@
-# NG7 — v92
+# NG7 — v93
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,14 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v93: clock logo is now a big clear emblem, not a small word:
+AMOLED medallion (34% of the dial, double ring, orbit arc, star)
+with NG7 letters ~2.2x bigger at full opacity; hands still pass
+behind it and reflect. Logo flight grows smoothly pill -> emblem
+and shrinks back, exact landing, no jump. Companion stars circle
+around the clock restored/kept above the face; date stays
+watery-light on hand touch only. SW ng7-v96.
 
 v92: companion star circle around the clock restored (v91 deleted
 the wrong circle — sorry Nabil): companion stars travel to the

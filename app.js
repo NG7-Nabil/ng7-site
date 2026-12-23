@@ -2821,8 +2821,8 @@
     if (ssDate && ssFace) {
       var glowTarget = 0;
       if (!calm) for (var dh = 0; dh < hands.length; dh++) {
-        var msd = segDist(0, ringR * 0.16, hands[dh].tx, hands[dh].ty);
-        var mrad = ringR * 0.30;
+        var msd = segDist(0, ringR * 0.38, hands[dh].tx, hands[dh].ty); /* v93 emblem centre */
+        var mrad = ringR * 0.44; /* v93 emblem radius + reflection reach */
         if (msd.d < mrad) glowTarget = Math.max(glowTarget, Math.pow(1 - msd.d / mrad, 1.5));
       }
       var squashRad = ringR * 0.13; /* v89 only when a hand truly touches the letter */
@@ -2959,19 +2959,22 @@
     var px = dy / dist, py = -dx / dist;
     var c1x = sx + dx / 3 + px * bow, c1y = sy + dy / 3 + py * bow;
     var c2x = sx + dx * 2 / 3 + px * bow, c2y = sy + dy * 2 / 3 + py * bow;
-    /* v86 same size the whole way: the glass pill never grows,
-       never shrinks, no jump on landing — scale is 1 in every frame */
-    var frames = [], steps = 28, i, t, u, v, x, y, w, h;
+    /* v93 the clock emblem is bigger than the brand pill, so the
+       travelling logo grows/shrinks smoothly along the one path
+       (scale eased by the same smootherstep) and lands exactly on
+       the emblem centre — no jump, no second movement */
+    var frames = [], steps = 28, i, t, u, v, x, y, w, h, sc, endScale = to.width / from.width;
     for (i = 0; i <= steps; i++) {
       t = i / steps;
       u = t * t * t * (t * (t * 6 - 15) + 10); /* smootherstep: soft start/end, no stop in between */
       v = 1 - u;
       x = v * v * v * sx + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex;
       y = v * v * v * sy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey;
-      w = from.width; h = from.height;
+      sc = 1 + (endScale - 1) * u;
+      w = from.width * sc; h = from.height * sc;
       frames.push({
         transform: "translate(" + (x - w / 2 - from.left).toFixed(2) + "px," +
-          (y - h / 2 - from.top).toFixed(2) + "px) scale(1)",
+          (y - h / 2 - from.top).toFixed(2) + "px) scale(" + sc.toFixed(4) + ")",
         opacity: fromOpacity + (toOpacity - fromOpacity) * u,
         offset: t
       });
@@ -2989,17 +2992,20 @@
     if (a && a.finished && a.finished.then) a.finished.then(rm, rm);
     setTimeout(rm, 450);
   }
-  function makeFlyClone(from) {
-    /* the travelling logo is the whole liquid-glass pill, same size
-       as the brand pill and as the clock frame it lands on */
-    var clone = brandBtn.cloneNode(true);
-    clone.className = "logo-fly brand-glass";
+  function makeFlyClone(from, source) {
+    /* v93 travelling logo: the glass pill going to the clock (grows
+       into the emblem), the emblem itself coming back (shrinks to
+       the pill) — one smooth path, exact landing crossfade */
+    var isEmblem = source && source.classList.contains("ss-mark-frame");
+    var clone = (source || brandBtn).cloneNode(true);
+    clone.className = "logo-fly " + (isEmblem ? "ss-mark-frame" : "brand-glass");
     clone.removeAttribute("href");
     clone.setAttribute("aria-hidden", "true");
     clone.setAttribute("tabindex", "-1");
     clone.style.left = from.left + "px";
     clone.style.top = from.top + "px";
     clone.style.width = from.width + "px";
+    if (isEmblem) { clone.style.height = from.height + "px"; clone.style.transform = "none"; }
     clone.style.margin = "0";
     document.body.appendChild(clone);
     return clone;
@@ -3018,7 +3024,7 @@
     if (!from.width) { showScreensaver(force); return; }
     brandFlying = true;
     document.body.classList.add("logo-flying", "logo-in-clock");
-    var clone = makeFlyClone(from);
+    var clone = makeFlyClone(from, brandBtn);
     /* v80 clock appears at the same time as the logo starts moving */
     showScreensaver(force);
     if (!ssActive) {
@@ -3070,7 +3076,7 @@
     }
     brandFlying = true;
     document.body.classList.add("logo-flying", "logo-in-clock");
-    var clone = makeFlyClone(from);
+    var clone = makeFlyClone(from, mark);
     var anim = null;
     try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
