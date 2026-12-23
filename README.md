@@ -1,9 +1,11 @@
-# NG7 — v79
+# NG7 — v80
 
-Pro hardening + logo/clock flights. Tap the small top-left logo: it flies
-to the centre, the clock appears around it, then it settles into the NG7
-below the centre. When the clock goes, the logo flies back home the same
-smooth way — and the 30s idle clock arrives with the same flight.
+Pro hardening + logo/clock flight. Tap the small top-left logo: it takes
+ONE smooth curved path straight to the NG7 below the clock centre — no
+go-to-centre, no hold, no second drop — and the clock appears at the same
+moment it starts moving. When the clock goes, the logo flies back home
+along the same single path while the clock fades — and the 30s idle clock
+arrives with the same flight.
 
 Hardening (research-backed: INP/yield, PWA caching strategies): every
 saved config/prefs/discoveries shape is sanitized with fallbacks (poisoned
@@ -22,3 +24,5 @@ Admin: https://ng7-nabil.github.io/ng7-site/admin.html
 
 
 v79: clock date closer to centre, elastic hand/pointer avoidance; hand behind NG7 mark glows/refracts liquid-glass.
+
+v80: one smooth logo path to the clock (no two movements), clock appears at the same time; spamming the small logo only squashes it (4s clock cooldown); SW ng7-v83.

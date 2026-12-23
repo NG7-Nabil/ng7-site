@@ -2375,14 +2375,26 @@
     if (suppressClick) { suppressClick = false; return; }
     logoTap();
   });
+  /* v80 spam guard: first tap opens the clock; spamming the small logo
+     after that only squashes it — no repeated clock, flight or sound.
+     Covers rapid taps, wake-and-retap cycles and held Enter key. */
+  var brandClockAt = 0, brandSquashTimer = null;
   if (brandBtn) brandBtn.addEventListener("click", function (e) {
     e.preventDefault();
     brandBtn.classList.remove("droplet-press");
     void brandBtn.offsetWidth;
     brandBtn.classList.add("droplet-press");
-    setTimeout(function () { brandBtn.classList.remove("droplet-press"); }, 650);
+    if (brandSquashTimer) clearTimeout(brandSquashTimer);
+    brandSquashTimer = setTimeout(function () {
+      brandBtn.classList.remove("droplet-press"); brandSquashTimer = null;
+    }, 650);
+    var now = Date.now();
+    if (ssActive || brandFlying || fxActive || spaceActive ||
+        modalBack.classList.contains("open") || now - brandClockAt < 4000)
+      return; /* spam: squash only */
+    brandClockAt = now;
     blip("click");
-    flyBrandToClock(true); /* v78 small logo flies to the clock */
+    flyBrandToClock(true); /* v80 one smooth path, clock at the same time */
   });
   var tapStars = 0;
   document.addEventListener("pointerdown", function (e) {
@@ -2776,10 +2788,54 @@
     ssEl.setAttribute("aria-hidden", "true");
     if (clockRaf) { cancelAnimationFrame(clockRaf); clockRaf = null; }
   }
-  /* v78 tap the small top-left logo: it flies to the centre, the clock
-     appears around it, then it settles into the NG7 below the centre.
-     Direct motion, no rebound; tap anywhere wakes as before. */
+  /* v80 tap the small top-left logo: ONE smooth curved path straight
+     to the NG7 below the clock centre — no go-to-centre, no hold, no
+     second drop. The clock appears at the same moment the logo starts
+     moving. Same single path in reverse when the clock goes. */
   var brandFlying = false, pendingReturn = false;
+  function logoFlightFrames(from, to, peakW, fromOpacity, toOpacity) {
+    var sx = from.left + from.width / 2, sy = from.top + from.height / 2;
+    var ex = to.left + to.width / 2, ey = to.top + to.height / 2;
+    var dx = ex - sx, dy = ey - sy;
+    var dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    /* gentle bow off the straight line: one continuous arc */
+    var bow = Math.min(64, dist * 0.11);
+    var px = dy / dist, py = -dx / dist;
+    var c1x = sx + dx / 3 + px * bow, c1y = sy + dy / 3 + py * bow;
+    var c2x = sx + dx * 2 / 3 + px * bow, c2y = sy + dy * 2 / 3 + py * bow;
+    var endScale = to.width / from.width;
+    var peakScale = Math.max(1, endScale, peakW / from.width);
+    var frames = [], steps = 28, i, t, u, v, x, y, scale, w, h;
+    for (i = 0; i <= steps; i++) {
+      t = i / steps;
+      u = t * t * t * (t * (t * 6 - 15) + 10); /* smootherstep: soft start/end, no stop in between */
+      v = 1 - u;
+      x = v * v * v * sx + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex;
+      y = v * v * v * sy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey;
+      /* grows smoothly to a peak mid-flight, settles to the mark size */
+      scale = 1 + (endScale - 1) * u +
+        (peakScale - (1 + endScale) / 2) * Math.sin(Math.PI * u);
+      w = from.width * scale; h = from.height * scale;
+      frames.push({
+        transform: "translate(" + (x - w / 2 - from.left).toFixed(2) + "px," +
+          (y - h / 2 - from.top).toFixed(2) + "px) scale(" + scale.toFixed(4) + ")",
+        opacity: fromOpacity + (toOpacity - fromOpacity) * u,
+        offset: t
+      });
+    }
+    return frames;
+  }
+  function fadeFlyClone(clone, fromOpacity) {
+    /* overlap the landing: clone fades out while the real logo fades
+       in underneath at the exact same spot — no dip, no second move */
+    if (!clone.animate) { clone.remove(); return; }
+    var a = clone.animate([{ opacity: fromOpacity }, { opacity: 0 }],
+      { duration: 300, easing: "ease", fill: "forwards" });
+    var gone = false;
+    var rm = function () { if (!gone) { gone = true; clone.remove(); } };
+    if (a && a.finished && a.finished.then) a.finished.then(rm, rm);
+    setTimeout(rm, 450);
+  }
   function flyBrandToClock(force) {
     if (brandFlying || ssActive || fxActive || spaceActive ||
         modalBack.classList.contains("open") || (!force && ssBlocked())) {
@@ -2802,42 +2858,40 @@
     clone.style.top = from.top + "px";
     clone.style.width = from.width + "px";
     document.body.appendChild(clone);
-    /* clock appears while the logo travels to the centre */
-    setTimeout(function () { showScreensaver(force); }, 260);
-    requestAnimationFrame(function () {
-      var to = mark.getBoundingClientRect();
-      var centerW = Math.min(innerWidth * 0.46, 220);
-      var centerScale = centerW / from.width;
-      var centerX = innerWidth / 2 - centerW / 2 - from.left;
-      var centerY = innerHeight / 2 - (from.height * centerScale) / 2 - from.top;
-      var markScale = to.width / from.width;
-      var markX = to.left - from.left, markY = to.top - from.top;
-      var anim = clone.animate([
-        { transform: "translate(0px,0px) scale(1)", opacity: 1, offset: 0 },
-        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
-          opacity: 1, offset: 0.45 },
-        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
-          opacity: 1, offset: 0.60 },
-        { transform: "translate(" + markX + "px," + markY + "px) scale(" + markScale + ")",
-          opacity: 0.85, offset: 1 }
-      ], { duration: 1250, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
-      var finished = false;
-      var done = function () {
-        if (finished) return; finished = true;
-        clone.remove();
-        document.body.classList.remove("logo-flying");
-        brandFlying = false;
-        if (!ssActive && pendingReturn) { pendingReturn = false; flyClockToBrand(); }
-        else if (!ssActive) document.body.classList.remove("logo-in-clock");
-      };
-      if (anim && anim.finished && anim.finished.then)
-        anim.finished.then(done, done);
-      else setTimeout(done, 1300);
-      setTimeout(done, 1800); /* fallback: clone can never get stuck */
-    });
+    /* v80 clock appears at the same time as the logo starts moving */
+    showScreensaver(force);
+    if (!ssActive) {
+      clone.remove(); brandFlying = false;
+      document.body.classList.remove("logo-flying", "logo-in-clock");
+      return;
+    }
+    var to = mark.getBoundingClientRect();
+    if (!to.width) {
+      clone.remove(); brandFlying = false;
+      document.body.classList.remove("logo-flying");
+      return;
+    }
+    var anim = clone.animate(
+      logoFlightFrames(from, to, Math.min(innerWidth * 0.40, 200), 1, 0.85),
+      { duration: 1100, easing: "linear", fill: "forwards" });
+    var finished = false;
+    var done = function () {
+      if (finished) return; finished = true;
+      document.body.classList.remove("logo-flying");
+      brandFlying = false;
+      if (!ssActive && pendingReturn) { clone.remove(); pendingReturn = false; flyClockToBrand(); }
+      else {
+        fadeFlyClone(clone, 0.85);
+        if (!ssActive) document.body.classList.remove("logo-in-clock");
+      }
+    };
+    if (anim && anim.finished && anim.finished.then)
+      anim.finished.then(done, done);
+    else setTimeout(done, 1150);
+    setTimeout(done, 1650); /* fallback: clone can never get stuck */
   }
-  /* v78 clock goes -> the logo flies back: clock NG7 -> centre -> the
-     small top-left logo, same smooth direct motion in reverse */
+  /* v80 clock goes -> the logo flies back along the same one smooth
+     path, while the clock fades at the same time */
   function flyClockToBrand() {
     var img = brandBtn ? brandBtn.querySelector("img") : null;
     var mark = ssEl ? ssEl.querySelector(".ss-mark") : null;
@@ -2860,34 +2914,20 @@
     clone.style.top = from.top + "px";
     clone.style.width = from.width + "px";
     document.body.appendChild(clone);
-    requestAnimationFrame(function () {
-      var centerW = Math.min(innerWidth * 0.46, 220);
-      var centerScale = centerW / from.width;
-      var centerX = innerWidth / 2 - centerW / 2 - from.left;
-      var centerY = innerHeight / 2 - (from.height * centerScale) / 2 - from.top;
-      var brandScale = to.width / from.width;
-      var brandX = to.left - from.left, brandY = to.top - from.top;
-      var anim = clone.animate([
-        { transform: "translate(0px,0px) scale(1)", opacity: 0.85, offset: 0 },
-        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
-          opacity: 1, offset: 0.38 },
-        { transform: "translate(" + centerX + "px," + centerY + "px) scale(" + centerScale + ")",
-          opacity: 1, offset: 0.52 },
-        { transform: "translate(" + brandX + "px," + brandY + "px) scale(" + brandScale + ")",
-          opacity: 1, offset: 1 }
-      ], { duration: 1150, easing: "cubic-bezier(.22,1,.36,1)", fill: "forwards" });
-      var finished = false;
-      var done = function () {
-        if (finished) return; finished = true;
-        clone.remove();
-        document.body.classList.remove("logo-flying", "logo-in-clock");
-        brandFlying = false;
-      };
-      if (anim && anim.finished && anim.finished.then)
-        anim.finished.then(done, done);
-      else setTimeout(done, 1200);
-      setTimeout(done, 1700); /* fallback: clone can never get stuck */
-    });
+    var anim = clone.animate(
+      logoFlightFrames(from, to, Math.min(innerWidth * 0.40, 200), 0.85, 1),
+      { duration: 1000, easing: "linear", fill: "forwards" });
+    var finished = false;
+    var done = function () {
+      if (finished) return; finished = true;
+      document.body.classList.remove("logo-flying", "logo-in-clock");
+      brandFlying = false;
+      fadeFlyClone(clone, 1);
+    };
+    if (anim && anim.finished && anim.finished.then)
+      anim.finished.then(done, done);
+    else setTimeout(done, 1050);
+    setTimeout(done, 1550); /* fallback: clone can never get stuck */
   }
   function scheduleIdle() {
     if (idleTimer) clearTimeout(idleTimer);
