@@ -759,7 +759,9 @@ html[data-mode="cinematic"] .world-orb{box-shadow:0 0 52px rgba(150,185,245,.55)
 body[data-atmo="mind"] #atmo{filter:hue-rotate(18deg)}body[data-atmo="glass"] #atmo{filter:brightness(1.25)}
 body[data-atmo="fitness"] #atmo{filter:hue-rotate(-14deg)}body[data-atmo="universe"] #atmo{filter:saturate(1.35)}
 html.reduce-motion .discovery{animation:none}
-@media(max-width:760px){.worlds{grid-template-columns:repeat(2,1fr)}.world:first-child{grid-column:span 2}}
+@media(max-width:760px){.worlds{grid-template-columns:repeat(2,1fr);gap:10px}.world:first-child{grid-column:span 2}
+.world{padding:16px 10px}.world-orb{width:58px;height:58px;margin-bottom:8px}.world p{min-height:2.2em;margin:0}
+.world h3{margin:4px 0 6px;font-size:1rem}.world .btn{margin-top:10px}} /* v100 compact worlds on phone, no empty screen */
 
 /* v61: show controls clickable ONLY during show; invisible layer must never block dock */
 body.fx-galaxy .fx-controls{pointer-events:auto!important}

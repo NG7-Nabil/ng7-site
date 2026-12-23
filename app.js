@@ -4670,6 +4670,12 @@
     box.innerHTML=u.worlds.map(function(w){
       return '<article class="world glass reveal cine-in" data-world="'+w[2]+'"><div class="world-orb" role="button" tabindex="0" aria-label="NG7 '+w[0]+'"></div><h3>NG7 // '+w[0]+'</h3><p>'+esc(w[1])+'</p><button type="button" class="btn btn-glass world-enter" data-world="'+w[2]+'">'+esc(u.enter)+'</button></article>';
     }).join("");
+    /* v100 worlds are created after the reveal observer was armed, so
+       observe them here — otherwise .reveal:not(.in) keeps them at
+       opacity 0 forever: a huge empty gap under Discoveries. */
+    box.querySelectorAll(".world").forEach(function(el){
+      if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
+    });
     box.querySelectorAll(".world").forEach(function(card){
       var orb=card.querySelector(".world-orb"), vx=0,vy=0,x=0,y=0,raf=0;
       function spring(){ raf=0; vx+=(-x*0.09); vy+=(-y*0.09); vx*=0.82; vy*=0.82; x+=vx; y+=vy;

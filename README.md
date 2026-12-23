@@ -1,4 +1,4 @@
-# NG7 — v99
+# NG7 — v100
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,12 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v100: empty-space fix (Nabil video). World cards were created
+after the reveal observer was armed and never observed, so they
+stayed opacity 0 — a huge black gap under Discoveries. Now
+renderUniverse observes them; phone worlds compact (58px orbs,
+tighter padding/margins). SW ng7-v103.
 
 v99: lag/code cleanup, NO visual/feature change. Orb canvases
 clear only last frame's particle bounds (not two full screens);
