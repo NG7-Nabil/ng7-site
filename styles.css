@@ -164,7 +164,6 @@ body.intro-playing .intro-ring::after{animation:ringSweep calc(1.4s*var(--intro-
 .intro-mark{position:relative;opacity:0}
 .intro-mark img{display:block}
 .intro-mark::after{content:"";position:absolute;inset:-10% -30%;pointer-events:none;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.55) 50%,rgba(215,220,230,.28) 56%,transparent 66%);transform:translateX(-120%) skewX(-12deg)}
-@keyframes sweep{to{transform:translateX(120%) skewX(-12deg)}}
 .intro-slogan{margin-top:16px;font-size:clamp(17px,3.4vw,27px);font-weight:800;letter-spacing:.14em;color:#f0f0e9}
 body.intro-playing .intro-slogan .slogan-word{opacity:0;animation:wordIn calc(.65s*var(--intro-scale)) cubic-bezier(.22,1,.36,1) calc((1.05s + var(--i)*.14s)*var(--intro-scale)) both}
 body.intro-playing .hero-slogan .slogan-word{opacity:0}
@@ -315,7 +314,6 @@ button:active,.btn:active,.chip:active,.dock-bar>a:active,.dock-bar>button:activ
 [dir="rtl"] .switch[aria-checked="true"]:active::after{transform:translateX(-21px) scale(1.12)}
 .reveal.in{transition:opacity .9s ease,transform .9s var(--spring-soft)}
 .dock{transition:transform .6s var(--spring),opacity .35s}
-.dock-panel{transition:max-height .6s var(--spring-soft),opacity .4s,transform .6s var(--spring)}
 input[type="range"]{accent-color:#d7dbe2}
 html.reduce-motion button,html.reduce-motion a,html.reduce-motion .card,html.reduce-motion .dock,html.reduce-motion .dock-pill,html.reduce-motion .lang-thumb{transition-duration:.01s!important}
 @media(prefers-reduced-motion:reduce){
@@ -386,8 +384,6 @@ body::after{content:"";position:fixed;inset:-40px;z-index:3;pointer-events:none;
 .intro-line{position:absolute;top:50%;left:50%;width:min(72vw,560px);height:1px;transform-origin:50% 50%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);opacity:0}
 .intro-iris{position:absolute;top:50%;left:50%;width:min(88vmin,640px);height:min(88vmin,640px);border-radius:50%;border:1px solid rgba(255,255,255,.28);opacity:0;box-shadow:inset 0 0 90px rgba(255,255,255,.06),0 0 70px rgba(255,255,255,.05)}
 @keyframes introOut{0%,76%{opacity:1}100%{opacity:0;visibility:hidden}}
-@keyframes lineDraw{0%{opacity:0;transform:translate(-50%,-50%) scaleX(0)}55%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleX(1)}}
-@keyframes irisOpen{0%{opacity:0;transform:translate(-50%,-50%) scale(.12)}35%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.18)}}
 body.intro-playing .intro-ring{animation:none;opacity:0}
 .slogan-word{display:inline-block;overflow:hidden;vertical-align:bottom}
 .slogan-letter{display:inline-block}
@@ -847,3 +843,20 @@ p{text-wrap:pretty}
   .world-orb{will-change:auto;box-shadow:0 0 20px rgba(150,180,235,.28),inset -12px -14px 28px rgba(0,0,0,.65)}
   body.is-scrolling .discovery,body.is-scrolling .ss-orbit{animation-play-state:paused}
 }
+
+/*v85 lag purge: alive animations pause while an overlay owns the screen
+  (space journey / clock / planet show) instead of repainting under it*/
+body.space-mode .marquee-track,body.space-mode .card::after,body.space-mode .about::after,
+body.space-mode .eco::after,body.space-mode .logo-btn,body.space-mode .orbit i,
+body.space-mode .hero-slogan,body.space-mode .chip i,body.space-mode .hero-hint,
+body.space-mode .bento-mark,body.space-mode .tl-dot,
+body.screensaver-on .marquee-track,body.screensaver-on .card::after,
+body.screensaver-on .about::after,body.screensaver-on .eco::after,
+body.screensaver-on .logo-btn,body.screensaver-on .orbit i,
+body.screensaver-on .hero-slogan,body.screensaver-on .chip i,
+body.screensaver-on .hero-hint,body.screensaver-on .bento-mark,
+body.screensaver-on .tl-dot,
+body.fx-galaxy .marquee-track,body.fx-galaxy .card::after,
+body.fx-galaxy .about::after,body.fx-galaxy .eco::after,
+body.fx-galaxy .hero-slogan,body.fx-galaxy .chip i,
+body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}

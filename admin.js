@@ -475,17 +475,25 @@
         schedulePreview();
       });
     });
+    /* v85 theme/ready/move update in place: full render() rebuilt every
+       page (hundreds of inputs) and lost scroll+focus on each tap */
     document.querySelectorAll("[data-theme-val]").forEach(function (el) {
       el.addEventListener("click", function () {
         cfg.appearance.theme = el.getAttribute("data-theme-val");
-        render(); schedulePreview();
+        document.querySelectorAll("[data-theme-val]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === el ? "true" : "false");
+        });
+        schedulePreview();
       });
     });
     document.querySelectorAll("[data-ready]").forEach(function (el) {
       el.addEventListener("click", function () {
         var parts = el.getAttribute("data-ready").split(":");
         cfg.projects[+parts[0]].ready = parts[1] === "true";
-        render(); schedulePreview();
+        el.parentNode.querySelectorAll("[data-ready]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === el ? "true" : "false");
+        });
+        schedulePreview();
       });
     });
     document.querySelectorAll("[data-move]").forEach(function (el) {
@@ -493,7 +501,32 @@
         var i = +el.getAttribute("data-i"), j = i + (+el.getAttribute("data-move"));
         if (j < 0 || j >= cfg.projects.length) return;
         var tmp = cfg.projects[i]; cfg.projects[i] = cfg.projects[j]; cfg.projects[j] = tmp;
-        render(); schedulePreview();
+        var boxes = document.querySelectorAll(".project-box");
+        var bi = boxes[i], bj = boxes[j];
+        if (bi && bj && bi.parentNode === bj.parentNode) {
+          if (j > i) bi.parentNode.insertBefore(bj, bi);
+          else bi.parentNode.insertBefore(bi, bj);
+          [ [bi, j], [bj, i] ].forEach(function (pair) {
+            var box = pair[0], ni = pair[1];
+            box.querySelectorAll("[data-i]").forEach(function (n) { n.setAttribute("data-i", ni); });
+            box.querySelectorAll("[data-remove]").forEach(function (n) { n.setAttribute("data-remove", ni); });
+            box.querySelectorAll("[data-tech]").forEach(function (n) { n.setAttribute("data-tech", ni); });
+            box.querySelectorAll("[data-ready]").forEach(function (n) {
+              n.setAttribute("data-ready", ni + ":" + n.getAttribute("data-ready").split(":")[1]);
+            });
+            box.querySelectorAll("[data-features]").forEach(function (n) {
+              n.setAttribute("data-features", ni + "." + n.getAttribute("data-features").split(".")[1]);
+            });
+            box.querySelectorAll("[data-bind],[data-check]").forEach(function (n) {
+              ["data-bind", "data-check"].forEach(function (at) {
+                var v = n.getAttribute(at);
+                if (v && v.indexOf("projects.") === 0)
+                  n.setAttribute(at, "projects." + ni + v.slice(v.indexOf(".", 9)));
+              });
+            });
+          });
+        } else render();
+        schedulePreview();
       });
     });
     document.querySelectorAll("[data-remove]").forEach(function (el) {
