@@ -18,12 +18,7 @@
   };
   function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
   var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
-  /* stale hint migration: meteor-shower wording -> planets/space, all languages */
-  try { ["en","fr","ar"].forEach(function (l) {
-    var v = CONFIG.texts && CONFIG.texts.heroHint && CONFIG.texts.heroHint[l];
-    if (v && /meteor|météore|شهب/i.test(v))
-      CONFIG.texts.heroHint[l] = window.NG7_DEFAULTS.texts.heroHint[l];
-  }); } catch (e) {}
+  /* hero hint is forced below, after every config source */
   try {
     var q = new URLSearchParams(location.search).get("config");
     if (q) {
@@ -31,6 +26,10 @@
       CONFIG = deepMerge(CONFIG, JSON.parse(json));
     }
   } catch (e) {   }
+  /* v48: hint always planets/space, overriding any saved/imported config */
+  try { CONFIG.texts = CONFIG.texts || {};
+    CONFIG.texts.heroHint = Object.assign({}, window.NG7_DEFAULTS.texts.heroHint);
+  } catch (e) {}
   var UI = {
     en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
       screensaver:"Space screensaver", spaceHint:"Tap anywhere to exit space mode",
@@ -171,7 +170,6 @@
       return '<article class="card glass" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
         '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
-        '<canvas class="card-shape" aria-hidden="true"></canvas>' +
         '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
         '<p>' + esc(t(p.short)) + '</p>' +
         (t(p.note) ? '<p class="note">' + esc(t(p.note)) + '</p>' : '') + '</div>' +
@@ -209,7 +207,6 @@
     });
     expandedCard = null; if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; } modalBack.classList.remove("open","flip-done"); document.documentElement.classList.remove("detail-lock"); modalBack.setAttribute("aria-hidden","true");
     attachTilt();
-    if (typeof initCardShapes === "function") initCardShapes();
     if (typeof initCinematic === "function") initCinematic();
     splitSlogan();
     moveLangThumbs();
@@ -2173,7 +2170,7 @@
   (function () {
     var fine = window.matchMedia("(hover: hover) and (pointer: fine)");
     function off() { return !!prefs.reduceMotion; }
-    var debug = { magnetic: false, cursor: false, smoothScroll: false };
+    var debug = { magnetic: false, cursor: false };
     if (window.NG7) window.NG7.extrasDebug = debug;
     var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
     var magEl = null;
@@ -2225,37 +2222,6 @@
         document.body.classList.remove("glass-cursor");
       } else if (dot) { dot.style.opacity = "1"; ring.style.opacity = "1"; }
     }, { passive: true });
-    var scrollTarget = null, scrollRaf = 0;
-    function maxScroll() {
-      return Math.max(0, document.documentElement.scrollHeight - innerHeight);
-    }
-    function scrollLoop() {
-      scrollRaf = 0;
-      if (scrollTarget === null) return;
-      var y = window.scrollY, d = scrollTarget - y;
-      if (Math.abs(d) < .6) { window.scrollTo(0, scrollTarget); scrollTarget = null; return; }
-      window.scrollTo(0, y + d * .16); /* responsive cinematic, not slow */
-      scrollRaf = requestAnimationFrame(scrollLoop);
-    }
-    addEventListener("wheel", function (e) {
-      if (!fine.matches || off() || e.ctrlKey || e.metaKey) return;
-      if (document.documentElement.classList.contains("detail-lock")) return;
-      if (e.target && e.target.closest && e.target.closest(".modal,.dock-panel")) return;
-      var delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
-      if (scrollTarget === null) scrollTarget = window.scrollY;
-      delta = Math.max(-340, Math.min(340, delta * 1.15));
-      scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget + delta));
-      debug.smoothScroll = true;
-      if (!scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);
-      e.preventDefault();
-    }, { passive: false });
-    ["touchstart", "keydown"].forEach(function (ev) {
-      addEventListener(ev, function () { scrollTarget = null; }, { passive: true });
-    });
-    document.addEventListener("click", function (e) {
-      if (e.target && e.target.closest && e.target.closest('a[href^="#"]'))
-        scrollTarget = null;
-    }, true);
   })();
   addEventListener("storage", function (e) {
     if (e.key === "ng7-config-v1") location.reload();
@@ -2312,7 +2278,6 @@
       introSpeed = introTargetSpeed;
     var virtualDt = realDt * introSpeed;
     introElapsed += virtualDt;
-    if (typeof updateIntroLoad === "function") updateIntroLoad();
     applyIntroSpeed();
     if (introElapsed >= introTotal) { finishIntro(); return; }
     introRaf = introFrame(introClock);
@@ -2376,17 +2341,16 @@
                belt: galArt ? galArt.belt.length : 0, spiral: !!(galArt && galArt.spiral),
                types: PLANETS.map(function (pl) { return pl.type; }) };
     };
-    window.NG7.p45 = function () { return { orb: !!P45.orbCv, shape: P45.shape,
-      cardShapes: P45.cardShapes.length, blackHole: !!P45.bhCv,
-      introLoad: !!P45.introCv, bhPts: P45.bhPts.length }; };
+    window.NG7.p45 = function () { return { ring: !!P45.ringCv, shape: P45.shape,
+      companion: !!P45.scrollCv, blackHole: !!P45.bhCv,
+      bhPts: P45.bhPts.length }; };
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
   }
   /* ===== v45 particle animations (adapted open MIT techniques:
      canvas particle sphere + particle-text morph; credited in README) ===== */
-  var P45 = { orbOn: true, shape: 0, morph: 1, holdUntil: 0, from: null, to: null,
-              pts: [], cardShapes: [], bhPts: [], introPts: [], introCv: null,
-              introPct: null, bhCv: null, orbCv: null };
+  var P45 = { shape: 3, morph: 1, from: null, to: null,
+              pts: [], bhPts: [], bhCv: null, ringCv: null, scrollCv: null };
   function p45rand(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
   function textPoints(text, n, w, h) {
     var cv = document.createElement("canvas"); cv.width = 480; cv.height = 180;
@@ -2479,88 +2443,100 @@
     }
     return out;
   }
-  /* 1+2: silver orb in its own zone below slogan (never over logo/text), morphs sphere -> galaxy -> NG7 */
-  function initOrb() {
-    var hero = document.querySelector(".orb-zone");
-    if (!hero || P45.orbCv) return;
-    var cv = document.createElement("canvas");
-    cv.className = "orb-canvas"; cv.setAttribute("aria-hidden", "true");
-    hero.appendChild(cv);
-    P45.orbCv = cv;
-    var N = innerWidth < 700 ? 520 : 900;
-    P45.pts = shapePoints(0, N, 1);
-    P45.from = P45.pts; P45.to = P45.pts; P45.shape = 0; P45.morph = 1;
-    P45.holdUntil = performance.now() + 6500;
+  /* 1: particle ring hugging the logo (superellipse outside the letters,
+     never over logo or text) */
+  function initLogoRing() {
+    var cv = document.querySelector(".logo-ring");
+    var btn = document.getElementById("logoBtn");
+    if (!cv || !btn || P45.ringCv) return;
+    P45.ringCv = cv;
+    var rnd = p45rand(777), N = innerWidth < 700 ? 240 : 340, ring = [];
+    for (var i = 0; i < N; i++)
+      ring.push({ a: i / N * 6.283 + (rnd() - .5) * .02,
+                  layer: (i % 3 - 1) * 7 + (rnd() - .5) * 4,
+                  s: .6 + rnd() * 1.1, o: .35 + rnd() * .65, tw: rnd() * 6.283 });
     var visible = true;
     if ("IntersectionObserver" in window)
       new IntersectionObserver(function (en) { visible = en[0].isIntersecting; })
-        .observe(hero);
+        .observe(btn);
     function frame(now) {
       requestAnimationFrame(frame);
       if (!visible || document.hidden || fxActive || spaceActive || ssActive ||
           modalBack.classList.contains("open") || !prefs.stars) return;
-      var r = hero.getBoundingClientRect();
+      var lr = btn.getBoundingClientRect();
+      if (!lr.width) return;
+      var padX = 26, padY = 34;
+      var W = Math.round(lr.width + padX * 2), H = Math.round(lr.height + padY * 2);
+      cv.style.width = W + "px"; cv.style.height = H + "px";
       var dpr = Math.min(devicePixelRatio || 1, 1.6);
-      var W = Math.round(r.width), H = Math.round(r.height);
       if (cv.width !== Math.round(W * dpr)) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       }
       var g = cv.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
-      if (!prefs.reduceMotion && now > P45.holdUntil) {
-        if (P45.morph >= 1) {
-          P45.from = P45.to;
-          P45.shape = (P45.shape + 1) % 3; /* 0 sphere, 1 galaxy, 2 NG7 */
-          P45.to = shapePoints(P45.shape, P45.pts.length, 1);
-          P45.morph = 0;
-        }
-      }
-      if (P45.morph < 1) {
-        P45.morph = Math.min(1, P45.morph + 0.0085);
-        if (P45.morph >= 1) P45.holdUntil = now + 6500;
-      }
-      var pts = P45.morph < 1 ? morphPts(P45.from, P45.to, P45.morph) : P45.to;
-      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.00045) * 0.035;
-      var R = Math.min(W, H) * 0.42 * breathe; /* own zone, clear of logo+slogan */
-      var rot = prefs.reduceMotion ? 0.4 : now * 0.00006;
-      drawPoints(g, pts, W / 2, H / 2, R, rot, 0.85);
+      var rx = lr.width / 2 + 18, ry = lr.height / 2 + 24;
+      var rot = prefs.reduceMotion ? 0 : now * 0.000045;
+      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.012;
+      ring.forEach(function (q) {
+        var a = q.a + rot, c = Math.cos(a), sn = Math.sin(a);
+        var ex = 0.62; /* superellipse: hugs outside the logo rectangle */
+        var x = W / 2 + Math.sign(c) * Math.pow(Math.abs(c), ex) * (rx + q.layer) * breathe;
+        var y = H / 2 + Math.sign(sn) * Math.pow(Math.abs(sn), ex) * (ry + q.layer * .7) * breathe;
+        var tw = prefs.reduceMotion ? .8 : .55 + .45 * Math.sin(now * 0.0016 + q.tw);
+        g.globalAlpha = q.o * tw * .85;
+        g.fillStyle = "#d7dee9";
+        g.beginPath(); g.arc(x, y, q.s, 0, 6.283); g.fill();
+      });
+      g.globalAlpha = 1;
     }
     requestAnimationFrame(frame);
   }
-  /* 3: particle shape per project card, morphs in on scroll */
-  function initCardShapes() {
-    document.querySelectorAll(".card .card-shape").forEach(function (cv, idx) {
-      if (cv.dataset.p45) return;
-      cv.dataset.p45 = "1";
-      var kind = 3 + (idx % 4); /* star, cube, ring, helix */
-      var entry = { cv: cv, kind: kind, on: false, m: 0,
-                    from: shapePoints(0, 200, 1), to: shapePoints(kind, 200, 1) };
-      P45.cardShapes.push(entry);
-      if ("IntersectionObserver" in window)
-        new IntersectionObserver(function (en) { entry.on = en[0].isIntersecting; },
-          { threshold: 0.25 }).observe(cv);
-      else entry.on = true;
-    });
-  }
-  function cardShapeLoop(now) {
-    requestAnimationFrame(cardShapeLoop);
-    if (document.hidden || fxActive || spaceActive) return;
-    P45.cardShapes.forEach(function (en) {
-      if (!en.on || !en.cv.isConnected) return;
-      if (en.m < 1 && !prefs.reduceMotion) en.m = Math.min(1, en.m + 0.016);
+  /* 2+3: stars travel with the scroll, morphing into a shape per section
+     (behind content, faint silver) */
+  function initScrollStars() {
+    if (P45.scrollCv) return;
+    var cv = document.createElement("canvas");
+    cv.className = "scroll-stars"; cv.setAttribute("aria-hidden", "true");
+    document.body.appendChild(cv);
+    P45.scrollCv = cv;
+    var N = innerWidth < 700 ? 420 : 700;
+    P45.pts = shapePoints(3, N, 1);
+    P45.from = P45.pts; P45.to = P45.pts; P45.shape = 3; P45.morph = 1;
+    var zones = [["collection", 3], ["about", 4], ["ecosystem", 5]];
+    function frame(now) {
+      requestAnimationFrame(frame);
+      if (document.hidden || fxActive || spaceActive || ssActive ||
+          modalBack.classList.contains("open") || !prefs.stars) return;
+      var W = innerWidth, H = innerHeight;
       var dpr = Math.min(devicePixelRatio || 1, 1.6);
-      var W = 132, H = 96;
-      if (en.cv.width !== Math.round(W * dpr)) {
-        en.cv.width = Math.round(W * dpr); en.cv.height = Math.round(H * dpr);
+      if (cv.width !== Math.round(W * dpr)) {
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
       }
-      var g = en.cv.getContext("2d");
+      var g = cv.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
-      var pts = en.m < 1 ? morphPts(en.from, en.to, en.m) : en.to;
-      drawPoints(g, pts, W / 2, H / 2, 34,
-                 prefs.reduceMotion ? 0.4 : now * 0.00022, 0.9);
-    });
+      var y = scrollY || 0;
+      var fade = Math.max(0, Math.min(1, (y - H * 0.45) / (H * 0.4)));
+      if (fade <= 0) return;
+      var want = 1; /* galaxy near the end */
+      for (var i = 0; i < zones.length; i++) {
+        var el = document.getElementById(zones[i][0]);
+        if (el) {
+          var r = el.getBoundingClientRect();
+          if (r.top < H * 0.62 && r.bottom > H * 0.3) { want = zones[i][1]; break; }
+        }
+      }
+      if (!prefs.reduceMotion && want !== P45.shape && P45.morph >= 1) {
+        P45.from = P45.to; P45.shape = want;
+        P45.to = shapePoints(want, P45.pts.length, 1); P45.morph = 0;
+      }
+      if (P45.morph < 1) P45.morph = Math.min(1, P45.morph + 0.014);
+      var pts = P45.morph < 1 ? morphPts(P45.from, P45.to, P45.morph) : P45.to;
+      drawPoints(g, pts, W / 2, H * 0.42, Math.min(W, H) * 0.30,
+                 prefs.reduceMotion ? 0.4 : now * 0.00008, 0.42 * fade);
+    }
+    requestAnimationFrame(frame);
   }
   /* 4: particle black hole in Space mode */
   function initBlackHole() {
@@ -2645,51 +2621,7 @@
       else el.classList.add("cine-in");
     });
   }
-  /* 6: loading % — stars gather into NG7 during intro */
-  function initIntroLoad() {
-    var intro = document.getElementById("intro");
-    if (!intro || P45.introCv) return;
-    var cv = document.createElement("canvas");
-    cv.className = "intro-stars"; cv.setAttribute("aria-hidden", "true");
-    intro.insertBefore(cv, intro.firstChild);
-    var pct = document.createElement("div");
-    pct.className = "intro-pct"; pct.textContent = "0%";
-    intro.appendChild(pct);
-    P45.introCv = cv; P45.introPct = pct;
-    var N = innerWidth < 700 ? 420 : 700;
-    var rnd = p45rand(555);
-    var target = textPoints("NG7", N, 2.6, 1.0) || shapePoints(0, N, 1);
-    P45.introPts = target.map(function (q) {
-      return { tx: q.x, ty: q.y, sx: (rnd() * 2 - 1) * 2.2, sy: (rnd() * 2 - 1) * 1.6,
-               d: rnd() * 0.35 };
-    });
-  }
-  function updateIntroLoad() {
-    if (!P45.introCv || !introTotal) return;
-    var p = Math.max(0, Math.min(1, introElapsed / introTotal));
-    if (P45.introPct) P45.introPct.textContent = Math.round(p * 100) + "%";
-    var cv = P45.introCv, dpr = Math.min(devicePixelRatio || 1, 1.6);
-    var W = innerWidth, H = innerHeight;
-    if (cv.width !== Math.round(W * dpr)) {
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    }
-    var g = cv.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, W, H);
-    var R = Math.min(W, H) * 0.26, cx = W / 2, cy = H * 0.45;
-    P45.introPts.forEach(function (q) {
-      var m = Math.max(0, Math.min(1, (p - q.d) / (1 - q.d)));
-      var e = 1 - Math.pow(1 - m, 3);
-      var x = cx + (q.sx + (q.tx - q.sx) * e) * R;
-      var y = cy + (q.sy + (q.ty - q.sy) * e) * R;
-      g.globalAlpha = 0.25 + e * 0.75;
-      g.fillStyle = "#eef1f7";
-      g.beginPath(); g.arc(x, y, 1.1 + e * 0.9, 0, 6.283); g.fill();
-    });
-    g.globalAlpha = 1;
-  }
-  initOrb(); initBlackHole(); initIntroLoad();
-  requestAnimationFrame(cardShapeLoop);
+  initLogoRing(); initScrollStars(); initBlackHole();
   render();
   applyPrefs();
   drawQR();
