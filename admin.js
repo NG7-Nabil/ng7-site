@@ -503,23 +503,18 @@
   });
   document.getElementById("importFile").addEventListener("change", function (e) {
     var file = e.target.files[0];
-    if (!file) return;
+    if (!file || file.size > 262144) { toast(a("importError")); e.target.value = ""; return; }
     file.text().then(function (text) {
       try {
         var parsed = JSON.parse(text);
-        if (!parsed || !parsed.projects || !parsed.texts) throw new Error("bad");
+        if (!parsed || !Array.isArray(parsed.projects) || parsed.projects.length > 50 || !parsed.texts || typeof parsed.texts !== "object") throw new Error("bad");
         cfg = deepMerge(window.NG7_DEFAULTS, parsed);
         save(false); render(); toast(a("imported"));
       } catch (err) { toast(a("importError")); }
     });
     e.target.value = "";
   });
-  document.getElementById("copyConfigBtn").addEventListener("click", function () {
-    var encoded = btoa(unescape(encodeURIComponent(JSON.stringify(cfg))))
-      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    var url = new URL("index.html", location.href).href + "?config=" + encoded;
-    copyText(url);
-  });
+  document.getElementById("copyConfigBtn").addEventListener("click", function () { copyText(siteURL()); });
   document.getElementById("resetBtn").addEventListener("click", function () {
     if (!confirm(a("confirmReset"))) return;
     store.remove("ng7-config-v1");
@@ -602,14 +597,15 @@
     return ("0000000" + (h2 >>> 0).toString(16)).slice(-8) +
            ("0000000" + (h1 >>> 0).toString(16)).slice(-8);
   }
-  function hashPin(pin, salt) {
+  function hashPin(pin, salt, algo) {
     var input = salt + ":" + pin;
-    if (window.crypto && crypto.subtle && crypto.subtle.digest && window.TextEncoder) {
-      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(input))
-        .then(function (buf) {
-          return { algo: "sha256", hash: Array.prototype.map.call(
-            new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("") };
-        })
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      var enc = new TextEncoder();
+      var finish = function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); };
+      if (algo === "sha256") return crypto.subtle.digest("SHA-256", enc.encode(input)).then(function (buf) { return { algo: "sha256", hash: finish(buf) }; });
+      return crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]).then(function (key) {
+        return crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 120000, hash: "SHA-256" }, key, 256);
+      }).then(function (buf) { return { algo: "pbkdf2", hash: finish(buf) }; })
         .catch(function () { return { algo: "fallback", hash: fallbackHash(input) }; });
     }
     return Promise.resolve({ algo: "fallback", hash: fallbackHash(input) });
@@ -625,7 +621,7 @@
     if (!rec) return Promise.resolve(false);
     if (rec.algo === "fallback")
       return Promise.resolve(fallbackHash(rec.salt + ":" + pin) === rec.hash);
-    return hashPin(pin, rec.salt).then(function (r) { return r.hash === rec.hash; });
+    return hashPin(pin, rec.salt, rec.algo).then(function (r) { var d = r.hash.length ^ rec.hash.length; for (var i = 0; i < r.hash.length && i < rec.hash.length; i++) d |= r.hash.charCodeAt(i) ^ rec.hash.charCodeAt(i); return d === 0; });
   }
   var lockError = document.getElementById("lockError");
   function lockoutState() { return loadJSON(LOCK_KEY) || { fails: 0, until: 0 }; }
@@ -682,7 +678,7 @@
   }
   function startAdmin() {
     document.body.classList.remove("locked");
-    sessionStorage.setItem(SESSION_KEY, "1");
+    try { sessionStorage.setItem(SESSION_KEY, "1"); } catch (e) {}
     refreshBioUI();
     maybeOfferBiometric();
     if (!started) {
@@ -694,7 +690,7 @@
     }
   }
   function lockAdmin() {
-    sessionStorage.removeItem(SESSION_KEY);
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
     showLock(pinRecord() ? "unlock" : "create");
   }
   document.getElementById("lockForm").addEventListener("submit", function (e) {
@@ -732,7 +728,7 @@
     });
   });
   document.getElementById("lockCancel").addEventListener("click", function () {
-    if (sessionStorage.getItem(SESSION_KEY)) startAdmin();
+    if ((function(){try{return sessionStorage.getItem(SESSION_KEY);}catch(e){return null;}})()) startAdmin();
     else showLock(pinRecord() ? "unlock" : "create");
   });
   document.getElementById("lockBtn").addEventListener("click", lockAdmin);

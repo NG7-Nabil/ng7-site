@@ -19,16 +19,15 @@
   function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
   var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
   /* hero hint is forced below, after every config source */
-  try {
-    var q = new URLSearchParams(location.search).get("config");
-    if (q) {
-      var json = decodeURIComponent(escape(atob(q.replace(/-/g, "+").replace(/_/g, "/"))));
-      CONFIG = deepMerge(CONFIG, JSON.parse(json));
-    }
-  } catch (e) {   }
+  /* v67: URL config injection removed (security) */
   /* v48: hint always planets/space, overriding any saved/imported config */
   try { CONFIG.texts = CONFIG.texts || {};
     CONFIG.texts.heroHint = Object.assign({}, window.NG7_DEFAULTS.texts.heroHint);
+    /* v66: human copy always wins over any older saved config */
+    Object.keys(window.NG7_DEFAULTS.texts).forEach(function (k) {
+      CONFIG.texts[k] = Object.assign({}, window.NG7_DEFAULTS.texts[k]);
+    });
+    if (CONFIG.appearance) CONFIG.appearance.starBrightness = Math.max(CONFIG.appearance.starBrightness || 1, 1.35);
   } catch (e) {}
   var UI = {
     en: { navCollection:"Collection", navAbout:"About", navEcosystem:"Ecosystem", home:"Home", menu:"Menu",
@@ -128,7 +127,12 @@
   function ui(key) { return UI[lang][key] || UI.en[key] || key; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]; }); }
-  function safeUrl(u) { var s = String(u || "").trim(); return /^https?:\/\//i.test(s) ? s : ""; }
+  function safeUrl(u) {
+    var s = String(u || "").trim();
+    if (!/^https?:\/\/[^\s\\]+$/i.test(s) || /[\u0000-\u001f\u007f]/.test(s)) return "";
+    try { var x = new URL(s); return (x.protocol === "https:" || x.protocol === "http:") && !x.username && !x.password ? x.href : ""; }
+    catch (e) { return ""; }
+  }
   function statusLabel(s) {
     var k = String(s || "").toLowerCase();
     return ui(k === "live" ? "live" : k === "beta" ? "beta" : k === "active" ? "active" : "soon") || s;
@@ -138,11 +142,12 @@
     return !!(p.url && p.url !== "https://");
   }
   function accent(p) {
-    var a = String((p && p.accent) || "#e3e6ec");
+    var a = String((p && p.accent) || "#e3e6ec").trim();
     var m = a.match(/^#([0-9a-f]{6})$/i);
-    if (m) { var n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
-      if (Math.max(r, g, b) - Math.min(r, g, b) > 26) return "#e3e6ec"; }
-    return a;
+    if (!m) return "#e3e6ec";
+    var n = parseInt(m[1], 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 26) return "#e3e6ec";
+    return "#" + m[1].toLowerCase();
   }
   function projectChip(p) { return isReady(p) ? statusLabel(p.status) : ui("soon"); }
   var cardsEl = document.getElementById("cards");
@@ -246,7 +251,7 @@
   var flipSource = null;
   var detailState = "closed", detailEnd = null, detailStart = null;
   var DETAIL_EASE = "cubic-bezier(.32,.72,0,1)";
-  var DETAIL_OPEN_MS = 440, DETAIL_CLOSE_MS = 380;
+  var DETAIL_OPEN_MS = 560, DETAIL_CLOSE_MS = 460; /* v66 smoother card detail, direct no rebound */
   var detailProgress = 0, detailRaf = 0, detailAnim = null;
   function detailEase(x) {
     if (x <= 0) return 0; if (x >= 1) return 1;
@@ -296,14 +301,14 @@
       var dy = (detailStart.top - detailEnd.top) * (1 - p);
       var sx = detailStart.width / detailEnd.width;
       var sy = detailStart.height / detailEnd.height;
-      modalEl.style.transform = "translate(" + dx + "px," + dy + "px) scale(" +
+      modalEl.style.transform = "translate3d(" + dx.toFixed(2) + "px," + dy.toFixed(2) + "px,0) scale(" +
         (sx + (1 - sx) * p) + "," + (sy + (1 - sy) * p) + ")";
       modalEl.style.borderRadius = (30 + 6 * p) + "px";
     }
-    modalBack.style.backgroundColor = "rgba(0,0,0," + (.78 * p).toFixed(3) + ")";
-    var body = clamp01((p - .85) / .15);
+    modalBack.style.backgroundColor = "rgba(0,0,0," + (.78 * p * p * (3 - 2 * p)).toFixed(3) + ")";
+    var body = clamp01((p - .45) / .55); body = body * body * (3 - 2 * body); /* gradual content fade */
     modalBody.style.opacity = body.toFixed(3);
-    modalBody.style.transform = "translateY(" + ((1 - body) * 10).toFixed(1) + "px)";
+    modalBody.style.transform = "translate3d(0," + ((1 - body) * 14).toFixed(1) + "px,0)";
     if (flipSource) flipSource.style.opacity = p < .2 ? ((.2 - p) / .2).toFixed(3) : "0";
     detailDebug();
   }
@@ -1160,7 +1165,7 @@
         var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4 + 40;
         var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4 + 40;
         var size = s.r * (s.hero ? 13 : 7.5);
-        g.globalAlpha = Math.min(1, s.a * bright) * (isLight ? 0.5 : 1);
+        g.globalAlpha = Math.min(1, s.a * bright * 1.25 + 0.08) * (isLight ? 0.5 : 1);
         g.drawImage(isLight ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
                     x - size / 2, y - size / 2, size, size);
         g.globalAlpha = 1;
@@ -1281,7 +1286,7 @@
           var x = wrap(s.x + mOff[s.layer].x + av2.x, W + 8) - 4 + s.ox;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y + av2.y, H + 8) - 4 + s.oy;
           var twk = s.hero ? 0.86 + 0.14 * Math.sin(now / 850 + s.phase * 7) : 1; /* v55 gentle twinkle, hero stars only */
-          var alpha = Math.min(1, s.a * bright * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
+          var alpha = Math.min(1, (s.a * bright * 1.25 + 0.08) * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
           var size = s.r * (s.hero ? 13 : 7.5);
           var stretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth;
@@ -1304,7 +1309,7 @@
           var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y + av3.y, H + 8) - 4 + fs.oy;
           var ftwk = 0.9 + 0.1 * Math.sin(now / 760 + fs.phase * 9); /* v55 gentle twinkle front layer */
           var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (0.92 + 0.14 * ftwk);
-          var falpha = Math.min(1, fs.a * bright * ftwk * (0.75 + fz * 0.45)) * (light ? 0.5 : 1);
+          var falpha = Math.min(1, (fs.a * bright * 1.25 + 0.10) * ftwk * (0.85 + fz * 0.45)) * (light ? 0.5 : 1);
           var fstretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
           var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
@@ -2487,7 +2492,7 @@
         st.x += st.vx * dt; st.y += st.vy * dt;
       } else { st.x = hx; st.y = hy; }
       var tw = calm ? 1 : 0.78 + 0.22 * Math.sin(nowMs / 900 + st.tw);
-      ringCtx.globalAlpha = st.al * tw;
+      ringCtx.globalAlpha = Math.min(1, st.al * tw * 1.35 + 0.12);
       ringCtx.fillStyle = "#eef1f6";
       ringCtx.beginPath();
       ringCtx.arc(c + st.x, c + st.y, st.sz, 0, 6.2832);
@@ -3147,7 +3152,7 @@
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
-        var alpha = Math.min(1, q.o * tw * (1 - 0.38 * ei) * (0.38 + d01 * 0.72));
+        var alpha = Math.min(1, q.o * tw * 1.3 * (1 - 0.38 * ei) * (0.48 + d01 * 0.72));
         var isFront = depth > 0;
         if (isFront && e < 1) {
           /* front hemisphere over the scene, but dimmed over the letters

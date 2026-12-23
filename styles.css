@@ -789,3 +789,8 @@ body.space-mode .space-exit{pointer-events:auto}
 .space-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.28);transition:all .4s ease}
 .space-dots i.on{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);transform:scale(1.35)}
 body.fx-galaxy #spaceJourney,body.fx-galaxy .space-ui{pointer-events:none!important}
+/* v67 smoothness everywhere: direct easing, no rebound, transform/opacity only */
+html{scroll-behavior:smooth}
+.btn,.chip,.dock-bar>a,.dock-bar>button,.topbar nav a,.eco-row,.world-enter,.fx-controls button,.space-exit{transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .28s ease,background-color .28s ease,border-color .28s ease}
+.card{transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .35s ease}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.chip,.card,.eco-row{transition:none}}
