@@ -22,8 +22,11 @@
 <link rel="preload" href="assets/fonts/font-2.woff2" as="font" type="font/woff2" crossorigin>
 <script>try{var l=localStorage.getItem("ng7-lang");if(l==="ar"||l==="fr"||l==="en"){document.documentElement.lang=l;document.documentElement.dir=l==="ar"?"rtl":"ltr";}}catch(e){}</script>
 <link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"NG7","url":"https://ng7-nabil.github.io/ng7-site/","inLanguage":["ar","fr","en"],"author":{"@type":"Person","name":"Nabil Grissi"}}</script>
 </head>
 <body>
+<a class="skip-link" href="#collection">NG7</a>
+<div id="scrollProgress" aria-hidden="true"></div>
 <div id="sky" aria-hidden="true"><canvas id="stars"></canvas><canvas id="meteors"></canvas></div>
 <canvas id="starsFront" aria-hidden="true"></canvas>
 
@@ -59,6 +62,13 @@
     </section>
 
 
+  <div class="marquee" aria-hidden="true"><div class="marquee-track"><span>NG7 ✦ BUILD ✦ CREATE ✦ EXPLORE ✦ STUDIO ✦ MIND ✦ FITNESS ✦ GLASS ✦&nbsp;</span><span>NG7 ✦ BUILD ✦ CREATE ✦ EXPLORE ✦ STUDIO ✦ MIND ✦ FITNESS ✦ GLASS ✦&nbsp;</span></div></div>
+  <section class="stats reveal" aria-label="NG7">
+    <div class="stat glass"><strong data-count="4">4</strong><span data-text="statWorlds">Worlds</span></div>
+    <div class="stat glass"><strong data-count="3">3</strong><span data-text="statLanguages">Languages</span></div>
+    <div class="stat glass"><strong data-count="1">1</strong><span data-text="statIdentity">Identity</span></div>
+    <div class="stat glass"><strong data-count="100" data-suffix="%">100%</strong><span data-text="statOffline">Offline ready</span></div>
+  </section>
   <section class="section" id="collection">
     <div class="section-head reveal">
       <div class="kicker" data-text="collectionKicker">01 / Collection</div>
@@ -84,6 +94,18 @@
     </div>
   </section>
 
+  <section class="section" id="principles">
+    <div class="section-head reveal">
+      <div class="kicker" data-text="principlesKicker">03 / Principles</div>
+      <h2 data-text="principlesTitle">Built like a universe.</h2>
+    </div>
+    <div class="principles">
+      <article class="principle glass reveal"><span class="principle-num">01</span><h3 data-text="principle1Title">Independent</h3><p data-text="principle1Body"></p></article>
+      <article class="principle glass reveal"><span class="principle-num">02</span><h3 data-text="principle2Title">Alive</h3><p data-text="principle2Body"></p></article>
+      <article class="principle glass reveal"><span class="principle-num">03</span><h3 data-text="principle3Title">Precise</h3><p data-text="principle3Body"></p></article>
+    </div>
+  </section>
+
   <section class="section" id="ecosystem">
     <div class="section-head reveal">
       <div class="kicker" data-text="ecosystemKicker">03 / Ecosystem</div>
@@ -105,6 +127,7 @@
   <span class="brand">NG7</span>
   <span data-text="footerLine">Built under one identity.</span>
   <span data-text="footerRights">© 2026 NG7 — All rights reserved.</span>
+  <nav class="footer-nav" aria-label="NG7"><a href="#collection" data-ui="navCollection">Collection</a><a href="#about" data-ui="navAbout">About</a><a href="#ecosystem" data-ui="navEcosystem">Ecosystem</a><a href="#top">↑ NG7</a></nav>
   <div class="footer-giant" aria-hidden="true">NG7</div>
 </footer>
 

@@ -854,6 +854,36 @@
       if (r.top < innerHeight * 1.2) el.classList.add("in");
     });
   }, 1400);
+  /* v52: count-up stats + scroll progress hairline (transform only) */
+  (function () {
+    var bar = document.getElementById("scrollProgress");
+    var ticking = false;
+    function upd() {
+      ticking = false;
+      var max = document.documentElement.scrollHeight - innerHeight;
+      if (bar) bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, scrollY / max) : 0) + ")";
+    }
+    addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+    upd();
+    document.querySelectorAll("[data-count]").forEach(function (el) {
+      var target = +el.getAttribute("data-count"), suffix = el.getAttribute("data-suffix") || "";
+      function run() {
+        if (prefs.reduceMotion) { el.textContent = target + suffix; return; }
+        var t0 = performance.now();
+        (function step(now) {
+          var k = Math.min(1, (now - t0) / 1400), e = 1 - Math.pow(1 - k, 3);
+          el.textContent = Math.round(target * e) + suffix;
+          if (k < 1) requestAnimationFrame(step);
+        })(t0);
+      }
+      if ("IntersectionObserver" in window) {
+        var cio = new IntersectionObserver(function (en) {
+          if (en[0].isIntersecting) { cio.disconnect(); run(); }
+        }, { threshold: 0.4 });
+        cio.observe(el);
+      } else run();
+    });
+  })();
   var audioCtx = null;
   function ensureAudio() {
     if (!prefs.sound) return null;
