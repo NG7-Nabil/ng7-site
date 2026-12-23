@@ -978,8 +978,10 @@
   var Sky = (function () {
     var starCanvas = document.getElementById("stars");
     var meteorCanvas = document.getElementById("meteors");
+    var frontCanvas = document.getElementById("starsFront");
     var sctx = starCanvas.getContext("2d");
     var mctx = meteorCanvas.getContext("2d");
+    var fctx = frontCanvas ? frontCanvas.getContext("2d") : null;
     var W = 0, H = 0, stars = [], meteors = [], raf = 0, running = false, showStars = true;
     var parAmt = 1, staticFrame = false;
     var paused = false;
@@ -1047,12 +1049,13 @@
     function resize() {
       var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
       W = innerWidth; H = innerHeight;
-      [starCanvas, meteorCanvas].forEach(function (c) {
+      [starCanvas, meteorCanvas, frontCanvas].forEach(function (c) { if (!c) return;
         c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
       });
       curDpr = dpr;
       sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (fctx) fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bgGrad = null;
       seedStars(); buildLayers();
     }
@@ -1090,7 +1093,8 @@
           tw: 0,
           ox: 0, oy: 0,
           temp: temp < 0.12 ? "warm" : (temp < 0.37 ? "white" : "silver"),
-          hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03)
+          hero: (layer === 4 && Math.random() < 0.08) || (layer === 3 && Math.random() < 0.03),
+          front: layer === 4 || (layer === 3 && Math.random() < 0.35)
         });
       }
     }
@@ -1103,6 +1107,7 @@
       });
       var bright = (CONFIG.appearance.starBrightness || 1);
       stars.forEach(function (s) {
+        if (s.front) return; /* near stars live on the front 3D layer */
         var g = layerCanvases[s.layer].getContext("2d");
         g.setTransform(curDpr, 0, 0, curDpr, 0, 0);
         var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4 + 40;
@@ -1173,7 +1178,7 @@
          (fast out, slow home, critically damped — never overshoots) */
       scatterSettled = true; scatterDisplaced = 0; scatterMax = 0;
       mousePos.speed *= Math.exp(-dt * 3.5);
-      var scatterOn = finePointer.matches && !prefs.reduceMotion && showStars;
+      var scatterOn = (finePointer.matches || mousePos.touch) && !prefs.reduceMotion && showStars;
       if (scatterOn || stars.some(function (st) { return st.ox || st.oy; })) {
         for (var si = 0; si < stars.length; si++) {
           var st2 = stars[si];
@@ -1222,7 +1227,8 @@
             sctx.drawImage(layerCanvases[li2], dx, off - 4 + dy, W + 80, H + 88);
           }
         } else for (var i = 0; i < stars.length; i++) {
-          var s = stars[i], L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
+          var s = stars[i]; if (s.front) continue;
+          var L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
           var x = wrap(s.x + mOff[s.layer].x, W + 8) - 4 + s.ox;
           var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y, H + 8) - 4 + s.oy;
           var alpha = Math.min(1, s.a * bright * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1);
@@ -1235,6 +1241,28 @@
                          x - sw / 2, y - sh / 2, sw, sh);
         }
         sctx.globalAlpha = 1;
+      }
+      /* front 3D star layer: near stars pass IN FRONT of content with
+         size/brightness/haze by depth — real depth, not flat background */
+      if (fctx) {
+        fctx.clearRect(0, 0, W, H);
+        if (showStars) for (var fi = 0; fi < stars.length; fi++) {
+          var fs = stars[fi]; if (!fs.front) continue;
+          var fL = LAYERS[fs.layer], fz = Math.max(0, Math.min(1, fs.z));
+          var fx = wrap(fs.x + mOff[fs.layer].x, W + 8) - 4 + fs.ox;
+          var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y, H + 8) - 4 + fs.oy;
+          var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55);
+          var falpha = Math.min(1, fs.a * bright * (0.75 + fz * 0.45)) * (light ? 0.5 : 1);
+          var fstretch = staticFrame ? 0
+            : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
+          var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
+          fctx.globalAlpha = falpha * 0.16; /* depth haze halo */
+          fctx.drawImage(sprite, fx - fsize * 1.15, fy - fsize * 1.15, fsize * 2.3, fsize * 2.3);
+          fctx.globalAlpha = falpha;
+          fctx.drawImage(sprite, fx - fsize / 2, fy - fsize * (1 + fstretch) / 2,
+                         fsize * (1 - fstretch * 0.25), fsize * (1 + fstretch));
+        }
+        fctx.globalAlpha = 1;
       }
       mctx.clearRect(0, 0, W, H);
       var freq = CONFIG.starfield.meteorFrequency;
@@ -1284,8 +1312,12 @@
     }
     window.addEventListener("scroll", wakeOnScroll, { passive: true });
     window.addEventListener("pointermove", function (e) {
-      if (!finePointer.matches || prefs.reduceMotion || !prefs.stars || !showStars) return;
-      if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      /* stars feel alive with you: mouse, pen AND touch drag all stir
+         them gently (touch softer), scroll/tilt already move the layers */
+      if (prefs.reduceMotion || !prefs.stars || !showStars) return;
+      var isTouch = e.pointerType === "touch";
+      if (!isTouch && !finePointer.matches) return;
+      mousePos.touch = isTouch;
       mouseTarget.x = Math.max(-1, Math.min(1, (e.clientX / Math.max(W, 1)) * 2 - 1));
       mouseTarget.y = Math.max(-1, Math.min(1, (e.clientY / Math.max(H, 1)) * 2 - 1));
       var nowMs = performance.now();
@@ -1296,14 +1328,17 @@
       }
       mousePos.lastT = nowMs;
       mousePos.x = e.clientX; mousePos.y = e.clientY; mousePos.active = true;
+      if (isTouch) mousePos.speed = Math.min(mousePos.speed, 900);
       if (!running && !document.hidden) start();
     }, { passive: true });
     function mouseGone() {
       if (!mousePos.active) return;
-      mousePos.active = false; mousePos.x = -9999; mousePos.y = -9999; mousePos.speed = 0;
+      mousePos.active = false; mousePos.touch = false; mousePos.x = -9999; mousePos.y = -9999; mousePos.speed = 0;
       if (!running && !document.hidden && showStars && prefs.stars && !prefs.reduceMotion) start();
     }
     document.addEventListener("mouseleave", mouseGone);
+    window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") mouseGone(); }, { passive: true });
+    window.addEventListener("pointercancel", mouseGone, { passive: true });
     window.addEventListener("blur", mouseGone);
     if (finePointer.addEventListener) finePointer.addEventListener("change", function () {
       if (!finePointer.matches) {
@@ -2402,16 +2437,16 @@
                belt: galArt ? galArt.belt.length : 0, spiral: !!(galArt && galArt.spiral),
                types: PLANETS.map(function (pl) { return pl.type; }) };
     };
-    window.NG7.p45 = function () { return { ring: !!P45.ringCv, shape: P45.shape,
-      companion: !!P45.scrollCv, blackHole: !!P45.bhCv,
+    window.NG7.p45 = function () { return { ring: !!P45.ringCv,
+      companion: !!P45.scrollCv, ring3d: true, blend: P45.blend || 0,
+      blackHole: !!P45.bhCv,
       bhPts: P45.bhPts.length }; };
     window.NG7.logoTap = logoTap;
     window.NG7.endLogoEffect = endLogoEffect;
   }
   /* ===== v45 particle animations (adapted open MIT techniques:
      canvas particle sphere + particle-text morph; credited in README) ===== */
-  var P45 = { shape: 3, morph: 1, from: null, to: null,
-              pts: [], bhPts: [], bhCv: null, ringCv: null, scrollCv: null };
+  var P45 = { blend: 0, bhPts: [], bhCv: null, ringCv: null, scrollCv: null };
   function p45rand(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
   function textPoints(text, n, w, h) {
     var cv = document.createElement("canvas"); cv.width = 480; cv.height = 180;
@@ -2477,125 +2512,120 @@
     }
     return out;
   }
-  function drawPoints(g, pts, cx, cy, R, rot, alphaMul) {
-    var ca = Math.cos(rot), sa = Math.sin(rot);
-    for (var i = 0; i < pts.length; i++) {
-      var q = pts[i];
-      var x = q.x * ca - q.z * sa, z = q.x * sa + q.z * ca;
-      var depth = (z + 1.2) / 2.4;
-      var s = 0.7 + depth * 1.5;
-      g.globalAlpha = alphaMul * (0.16 + depth * 0.72);
-      g.fillStyle = depth > .72 ? "#f4f6fa" : "#c9d1de";
-      g.beginPath();
-      g.arc(cx + x * R, cy + q.y * R, s, 0, 6.283);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-  }
-  function morphPts(from, to, m) {
-    var e = m < .5 ? 4 * m * m * m : 1 - Math.pow(-2 * m + 2, 3) / 2;
-    var out = new Array(from.length);
-    for (var i = 0; i < from.length; i++) {
-      var a = from[i], b = to[i % to.length];
-      var swirl = Math.sin(e * Math.PI) * 0.22;
-      out[i] = { x: a.x + (b.x - a.x) * e + Math.sin(i * 1.7) * swirl * .3,
-                 y: a.y + (b.y - a.y) * e + Math.cos(i * 2.3) * swirl * .3,
-                 z: a.z + (b.z - a.z) * e };
-    }
-    return out;
-  }
-  /* 1: particle ring hugging the logo (superellipse outside the letters,
-     never over logo or text) */
-  function initLogoRing() {
-    var cv = document.querySelector(".logo-ring");
+  /* 1+2+3 v50: ONE particle system. A 3D ring orbits the logo (front arc
+     passes in front of the letters, back arc behind them: two canvases
+     sandwiching the logo). On scroll the SAME particles detach smoothly,
+     descend with you and morph continuously between section shapes —
+     positions/opacity are interpolated every frame, nothing ever spawns
+     or despawns. */
+  function smooth01(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+  function initLogoRing3D() {
     var btn = document.getElementById("logoBtn");
-    if (!cv || !btn || P45.ringCv) return;
-    P45.ringCv = cv;
-    var rnd = p45rand(777), N = innerWidth < 700 ? 240 : 340, ring = [];
+    if (!btn || P45.ringCv) return;
+    var back = document.createElement("canvas");
+    back.className = "ring-back"; back.setAttribute("aria-hidden", "true");
+    var front = document.createElement("canvas");
+    front.className = "ring-front"; front.setAttribute("aria-hidden", "true");
+    document.body.appendChild(back); document.body.appendChild(front);
+    P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
+    var rnd = p45rand(777), N = innerWidth < 700 ? 420 : 620, ring = [];
     for (var i = 0; i < N; i++)
-      ring.push({ a: i / N * 6.283 + (rnd() - .5) * .02,
-                  layer: (i % 3 - 1) * 7 + (rnd() - .5) * 4,
-                  s: .6 + rnd() * 1.1, o: .35 + rnd() * .65, tw: rnd() * 6.283 });
-    var visible = true;
-    if ("IntersectionObserver" in window)
-      new IntersectionObserver(function (en) { visible = en[0].isIntersecting; })
-        .observe(btn);
-    function frame(now) {
-      requestAnimationFrame(frame);
-      if (!visible || document.hidden || fxActive || spaceActive || ssActive ||
-          modalBack.classList.contains("open") || !prefs.stars) return;
-      var lr = btn.getBoundingClientRect();
-      if (!lr.width) return;
-      var padX = 26, padY = 34;
-      var W = Math.round(lr.width + padX * 2), H = Math.round(lr.height + padY * 2);
-      cv.style.width = W + "px"; cv.style.height = H + "px";
-      var dpr = Math.min(devicePixelRatio || 1, 1.6);
-      if (cv.width !== Math.round(W * dpr)) {
-        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ring.push({ a: i / N * 6.283 + (rnd() - .5) * .03,
+                  lane: (i % 3 - 1) * 9 + (rnd() - .5) * 6,
+                  s: .55 + rnd() * 1.15, o: .35 + rnd() * .65, tw: rnd() * 6.283,
+                  delay: rnd() }); /* per-particle stagger: transforms wave, never snap */
+    /* section shapes precomputed once; scroll blends between neighbours */
+    var shapeSets = [shapePoints(3, N, 1), shapePoints(4, N, 1),
+                     shapePoints(5, N, 1), shapePoints(1, N, 1)];
+    var zoneIds = ["collection", "about", "ecosystem"];
+    function shapeAt(y, H) {
+      /* fractional shape index from scroll: continuous, no discrete trigger */
+      var anchors = [];
+      for (var i = 0; i < zoneIds.length; i++) {
+        var el = document.getElementById(zoneIds[i]);
+        anchors.push(el ? el.offsetTop - H * 0.55 : 1e9);
       }
-      var g = cv.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, W, H);
-      var rx = lr.width / 2 + 18, ry = lr.height / 2 + 24;
-      var rot = prefs.reduceMotion ? 0 : now * 0.000045;
-      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.012;
-      ring.forEach(function (q) {
-        var a = q.a + rot, c = Math.cos(a), sn = Math.sin(a);
-        var ex = 0.62; /* superellipse: hugs outside the logo rectangle */
-        var x = W / 2 + Math.sign(c) * Math.pow(Math.abs(c), ex) * (rx + q.layer) * breathe;
-        var y = H / 2 + Math.sign(sn) * Math.pow(Math.abs(sn), ex) * (ry + q.layer * .7) * breathe;
-        var tw = prefs.reduceMotion ? .8 : .55 + .45 * Math.sin(now * 0.0016 + q.tw);
-        g.globalAlpha = q.o * tw * .85;
-        g.fillStyle = "#d7dee9";
-        g.beginPath(); g.arc(x, y, q.s, 0, 6.283); g.fill();
-      });
-      g.globalAlpha = 1;
+      anchors.push(document.documentElement.scrollHeight - H);
+      if (y <= anchors[0]) return 0;
+      for (var k = 0; k < 3; k++) {
+        if (y < anchors[k + 1]) {
+          var span = Math.max(1, anchors[k + 1] - anchors[k]);
+          return k + smooth01((y - anchors[k]) / span);
+        }
+      }
+      return 3;
     }
-    requestAnimationFrame(frame);
-  }
-  /* 2+3: stars travel with the scroll, morphing into a shape per section
-     (behind content, faint silver) */
-  function initScrollStars() {
-    if (P45.scrollCv) return;
-    var cv = document.createElement("canvas");
-    cv.className = "scroll-stars"; cv.setAttribute("aria-hidden", "true");
-    document.body.appendChild(cv);
-    P45.scrollCv = cv;
-    var N = innerWidth < 700 ? 420 : 700;
-    P45.pts = shapePoints(3, N, 1);
-    P45.from = P45.pts; P45.to = P45.pts; P45.shape = 3; P45.morph = 1;
-    var zones = [["collection", 3], ["about", 4], ["ecosystem", 5]];
     function frame(now) {
       requestAnimationFrame(frame);
       if (document.hidden || fxActive || spaceActive || ssActive ||
           modalBack.classList.contains("open") || !prefs.stars) return;
       var W = innerWidth, H = innerHeight;
       var dpr = Math.min(devicePixelRatio || 1, 1.6);
-      if (cv.width !== Math.round(W * dpr)) {
-        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      }
-      var g = cv.getContext("2d");
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, W, H);
+      [back, front].forEach(function (cv) {
+        if (cv.width !== Math.round(W * dpr)) {
+          cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        }
+      });
+      var gb = back.getContext("2d"), gf = front.getContext("2d");
+      gb.setTransform(dpr, 0, 0, dpr, 0, 0); gb.clearRect(0, 0, W, H);
+      gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
+      var lr = btn.getBoundingClientRect();
+      if (!lr.width) return;
       var y = scrollY || 0;
-      var fade = Math.max(0, Math.min(1, (y - H * 0.45) / (H * 0.4)));
-      if (fade <= 0) return;
-      var want = 1; /* galaxy near the end */
-      for (var i = 0; i < zones.length; i++) {
-        var el = document.getElementById(zones[i][0]);
-        if (el) {
-          var r = el.getBoundingClientRect();
-          if (r.top < H * 0.62 && r.bottom > H * 0.3) { want = zones[i][1]; break; }
+      /* scroll blend: 0 = ring around logo, 1 = companion shape */
+      var e = smooth01(y / (H * 0.9));
+      P45.blend = e;
+      var logoCx = lr.left + lr.width / 2, logoCy = lr.top + lr.height / 2;
+      var cx = logoCx + (W / 2 - logoCx) * e;
+      var cy = logoCy + (H * 0.42 - logoCy) * e;
+      var rx = lr.width / 2 + 30, ry = lr.height / 2 + 30;
+      var R = Math.min(W, H) * 0.30;
+      var rot = prefs.reduceMotion ? 0.6 : now * 0.00016;
+      var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.0005) * 0.012;
+      var sf = shapeAt(y, H), si = Math.min(2, Math.floor(sf)), sm = sf - si;
+      var setA = shapeSets[si], setB = shapeSets[si + 1];
+      var shapeRot = prefs.reduceMotion ? 0.4 : now * 0.00008;
+      var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
+      var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
+      for (var i = 0; i < N; i++) {
+        var q = ring[i], a = q.a + rot;
+        var sn = Math.sin(a), cs = Math.cos(a);
+        var depth = sn; /* -1 back arc .. +1 front arc */
+        var persp = 1 + depth * 0.05;
+        var ringX = logoCx + cs * (rx + q.lane) * breathe * persp;
+        var ringY = logoCy + sn * (ry + q.lane * .72) * breathe;
+        var pa = setA[i], pb = setB[i];
+        var smi = smooth01(sm * 1.35 - q.delay * 0.35);
+        var sx = pa.x + (pb.x - pa.x) * smi, sy = pa.y + (pb.y - pa.y) * smi;
+        var sz = pa.z + (pb.z - pa.z) * smi;
+        var shapeX = cx + (sx * ca - sz * sa) * R;
+        var shapeY = cy + sy * R;
+        var ei = smooth01(e * 1.35 - q.delay * 0.35);
+        var x = ringX + (shapeX - ringX) * ei;
+        var yy = ringY + (shapeY - ringY) * ei - lift * (0.4 + q.o * 0.6);
+        var tw = prefs.reduceMotion ? .85 : .6 + .4 * Math.sin(now * 0.0016 + q.tw);
+        var depthScale = 0.72 + (depth + 1) * 0.24;
+        var size = q.s * (depthScale + (1.05 - depthScale) * ei);
+        var alpha = q.o * tw * (0.95 - 0.53 * ei) * (0.55 + (depth + 1) * 0.26);
+        var isFront = depth > 0;
+        if (isFront && e < 1) {
+          /* front arc over the letters; crossfades to the back canvas as
+             you scroll so the hand-off never pops */
+          gf.globalAlpha = alpha * (1 - ei);
+          gf.fillStyle = "#eef2f8";
+          gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
+          if (ei > 0.02) {
+            gb.globalAlpha = alpha * ei;
+            gb.fillStyle = "#d7dee9";
+            gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
+          }
+        } else {
+          gb.globalAlpha = alpha;
+          gb.fillStyle = depth > .72 && e < .5 ? "#f4f6fa" : "#d7dee9";
+          gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
         }
       }
-      if (!prefs.reduceMotion && want !== P45.shape && P45.morph >= 1) {
-        P45.from = P45.to; P45.shape = want;
-        P45.to = shapePoints(want, P45.pts.length, 1); P45.morph = 0;
-      }
-      if (P45.morph < 1) P45.morph = Math.min(1, P45.morph + 0.014);
-      var pts = P45.morph < 1 ? morphPts(P45.from, P45.to, P45.morph) : P45.to;
-      drawPoints(g, pts, W / 2, H * 0.42, Math.min(W, H) * 0.30,
-                 prefs.reduceMotion ? 0.4 : now * 0.00008, 0.42 * fade);
+      gb.globalAlpha = 1; gf.globalAlpha = 1;
     }
     requestAnimationFrame(frame);
   }
@@ -2682,7 +2712,7 @@
       else el.classList.add("cine-in");
     });
   }
-  initLogoRing(); initScrollStars(); initBlackHole();
+  initLogoRing3D(); initBlackHole();
   render();
   applyPrefs();
   drawQR();

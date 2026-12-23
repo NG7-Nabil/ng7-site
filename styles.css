@@ -21,6 +21,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-
 :focus-visible{border-radius:8px}
 #sky{position:fixed;inset:0;z-index:0;pointer-events:none}
 #sky canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#starsFront{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
 main,header.topbar,footer{position:relative;z-index:2}
 .glass{position:relative;border-radius:var(--radius)}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:screen}
@@ -569,9 +570,9 @@ html.reduce-motion .cinematic-armed .card,html.reduce-motion .w-word{opacity:1!i
 
 /*v48 ring around logo + scroll companion shapes, no loading screen*/
 .logo-wrap{position:relative;display:grid;place-items:center}
-.logo-ring{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:0}
+.ring-back{position:fixed;inset:0;z-index:1;pointer-events:none}
+.ring-front{position:fixed;inset:0;z-index:4;pointer-events:none}
 .logo-wrap .logo-btn{position:relative;z-index:1}
-.scroll-stars{position:fixed;inset:0;z-index:1;pointer-events:none}
 @media(max-width:640px){.hero{padding-top:92px;padding-bottom:104px}.logo-btn{margin:12px 0 2px}.logo-btn img{width:min(84vw,440px)}.hero-slogan{margin-top:16px}.hero-sub{margin-bottom:14px}.hero-hint{margin-top:16px}}
 
 @media(min-width:1024px){.hero{padding-top:96px;padding-bottom:108px}.logo-btn img{width:min(46vw,600px)}.hero-slogan{margin-top:18px}.hero-sub{margin-bottom:14px}.hero-hint{margin-top:16px}}
