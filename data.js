@@ -214,7 +214,20 @@ window.NG7_DEFAULTS = {
     screensaverDelay: 30,
     intro: true,
     introIntensity: 1,
-    mode: "dynamic"
+    mode: "dynamic",
+    soundVolume: 1,
+    behavior: 1,
+    spaceMode: true,
+    planetShow: true,
+    discoveries: true,
+    orbStars: true,
+    clockStars: true,
+    showSeconds: 36
+  },
+  sections: {
+    marquee: true, stats: true, collection: true, universe: true,
+    about: true, principles: true, showcase: true, roadmap: true,
+    faq: true, ecosystem: true, footer: true, dock: true, topbar: true
   },
   starfield: {
     density: 1,

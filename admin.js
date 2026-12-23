@@ -45,7 +45,7 @@
       bioUnavailable:"Fingerprint / face is not available here (needs HTTPS and a screen lock on the device). Use your PIN.",
       bioCancelled:"Biometric unlock cancelled — use your PIN.",
       bioFailed:"Biometric unlock failed — use your PIN.",
-      pageOverview:"Overview", pageProjects:"Projects", pageTexts:"Texts & languages",
+      pageControl:"Everything", descControl:"Every section, star, space, clock, sound and mode.", sections:"Section visibility", mode:"Experience mode", soundVolume:"Sound volume", behavior:"Star behaviour pace", spaceMode:"Space mode", planetShow:"Planet show (logo tap)", discoveries:"Hidden discoveries", orbStars:"Moving orb stars", clockStars:"Clock ring stars", clockDelay:"Clock delay (seconds)", showSeconds:"Planet show length (seconds)", pageOverview:"Overview", pageProjects:"Projects", pageTexts:"Texts & languages",
       pageAppearance:"Appearance & stars", pageMotion:"Sound & motion", pageSecurity:"Security", pageBackup:"Backup",
       descOverview:"Your site at a glance. Pick a page above to edit one kind of setting.",
       descProjects:"Add, reorder, hide and mark each project ready or not ready.",
@@ -98,7 +98,7 @@
       bioUnavailable:"Empreinte / visage indisponible ici (HTTPS et verrouillage d’écran requis). Utilisez votre PIN.",
       bioCancelled:"Déverrouillage biométrique annulé — utilisez votre PIN.",
       bioFailed:"Échec biométrique — utilisez votre PIN.",
-      pageOverview:"Aperçu", pageProjects:"Projets", pageTexts:"Textes et langues",
+      pageControl:"Tout", descControl:"Chaque section, étoile, espace, horloge, son et mode.", sections:"Visibilité des sections", mode:"Mode", soundVolume:"Volume", behavior:"Rythme des étoiles", spaceMode:"Mode espace", planetShow:"Spectacle planètes", discoveries:"Découvertes cachées", orbStars:"Étoiles mobiles", clockStars:"Étoiles horloge", clockDelay:"Délai horloge (s)", showSeconds:"Durée spectacle (s)", pageOverview:"Aperçu", pageProjects:"Projets", pageTexts:"Textes et langues",
       pageAppearance:"Apparence et étoiles", pageMotion:"Son et mouvement", pageSecurity:"Sécurité", pageBackup:"Sauvegarde",
       descOverview:"Votre site en un coup d’œil. Choisissez une page ci-dessus pour un type de réglage.",
       descProjects:"Ajoutez, réordonnez, masquez et marquez chaque projet prêt ou non.",
@@ -151,7 +151,7 @@
       bioUnavailable:"البصمة/الوجه غير متاحة هنا (تحتاج HTTPS وقفل شاشة على الجهاز). استخدم رمز PIN.",
       bioCancelled:"أُلغي الفتح بالبصمة — استخدم رمز PIN.",
       bioFailed:"فشل الفتح بالبصمة — استخدم رمز PIN.",
-      pageOverview:"الرئيسية", pageProjects:"المشاريع", pageTexts:"النصوص واللغات",
+      pageControl:"كل شي", descControl:"كل قسم ونجمة وفضاء وساعة وصوت ووضع.", sections:"ظهور الأقسام", mode:"وضع التجربة", soundVolume:"مستوى الصوت", behavior:"سرعة سلوك النجوم", spaceMode:"وضع الفضاء", planetShow:"عرض الكواكب", discoveries:"الاكتشافات المخفية", orbStars:"النجوم المتحركة", clockStars:"نجوم الساعة", clockDelay:"تأخير الساعة (ثواني)", showSeconds:"مدة عرض الكواكب (ثواني)", pageOverview:"الرئيسية", pageProjects:"المشاريع", pageTexts:"النصوص واللغات",
       pageAppearance:"المظهر والنجوم", pageMotion:"الصوت والحركة", pageSecurity:"الأمان", pageBackup:"النسخ الاحتياطي",
       descOverview:"موقعك بنظرة واحدة. اختر صفحة فوق لتعديل نوع واحد من الإعدادات.",
       descProjects:"أضف ورتّب وأخفِ وحدّد كل مشروع جاهز أو مو جاهز.",
@@ -187,8 +187,8 @@
   var lang = store.get("ng7-lang");
   if (!A[lang]) { var nav = (navigator.language || "en").slice(0, 2); lang = A[nav] ? nav : "en"; }
   var langAnimTimer = null;
-  var PAGES = ["overview","projects","texts","appearance","motion","security","backup"];
-  var PAGE_LABEL = { overview:"pageOverview", projects:"pageProjects", texts:"pageTexts",
+  var PAGES = ["overview","control","projects","texts","appearance","motion","security","backup"]; /* v73 everything page */
+  var PAGE_LABEL = { overview:"pageOverview", control:"pageControl", projects:"pageProjects", texts:"pageTexts",
     appearance:"pageAppearance", motion:"pageMotion", security:"pageSecurity", backup:"pageBackup" };
   var currentPage = store.get("ng7-admin-page");
   if (PAGES.indexOf(currentPage) === -1) currentPage = "overview";
@@ -248,12 +248,8 @@
     for (var i = 0; i < parts.length - 1; i++) { o[parts[i]] = o[parts[i]] || {}; o = o[parts[i]]; }
     o[parts[parts.length - 1]] = val;
   }
-  var TEXT_KEYS = ["heroKicker","heroSlogan","heroSub","heroCta","heroHint","collectionKicker",
-    "collectionTitle","collectionSub","aboutKicker","aboutTitle","aboutBody",
-    "aboutFact1","aboutFact2","aboutFact3","aboutFact4",
-    "ecosystemKicker","ecosystemTitle","ecosystemBody",
-    "footerLine","footerRights"];
-  var LONG_KEYS = { heroSub:1, ecosystemBody:1, aboutBody:1 };
+  var TEXT_KEYS = Object.keys(window.NG7_DEFAULTS.texts); /* v73 every text */
+  var LONG_KEYS = { heroSub:1, ecosystemBody:1, aboutBody:1, principle1Body:1, principle2Body:1, principle3Body:1, showcaseBigBody:1, road1Body:1, road2Body:1, road3Body:1, road4Body:1, faq1A:1, faq2A:1, faq3A:1, faq4A:1 };
   function langFields(path, labelKey, long) {
     return '<div class="field"><label>' + esc(a(labelKey)) + '</label><div class="lang-grid">' +
       LANGS.map(function (l) {
@@ -339,6 +335,26 @@
       '<div class="field"><label>' + esc(a("siteName")) + '</label>' +
       '<input type="text" data-bind="site.name" value="' + esc(cfg.site.name) + '"></div>' +
       langFields("site.metaDescription", "metaDesc", true) + '</section>';
+    html += '<section class="panel glass" data-page="control">' + pageHead("control", "pageControl") +
+      '<h3 class="sub-head">' + esc(a("sections")) + '</h3>' +
+      Object.keys(cfg.sections || {}).map(function (k) {
+        return switchRow("sections." + k, k);
+      }).join("") +
+      '<h3 class="sub-head">' + esc(a("pageMotion")) + '</h3>' +
+      '<div class="set-row"><label>' + esc(a("mode")) + '</label><div class="seg">' +
+        ["calm","dynamic","cinematic"].map(function (m) {
+          return '<button type="button" data-mode-val="' + m + '" aria-pressed="' + ((cfg.appearance.mode || "dynamic") === m) + '">' + m + '</button>';
+        }).join("") + '</div></div>' +
+      switchRow("appearance.spaceMode", "spaceMode") +
+      switchRow("appearance.planetShow", "planetShow") +
+      switchRow("appearance.discoveries", "discoveries") +
+      switchRow("appearance.orbStars", "orbStars") +
+      switchRow("appearance.clockStars", "clockStars") +
+      rangeRow("appearance.screensaverDelay", "clockDelay", 5, 180, 5) +
+      rangeRow("appearance.showSeconds", "showSeconds", 8, 90, 2) +
+      rangeRow("appearance.soundVolume", "soundVolume", 0, 1.5, 0.05) +
+      rangeRow("appearance.behavior", "behavior", 0.25, 2.5, 0.05) +
+      '</section>';
     html += '<section class="panel glass" data-page="texts">' + pageHead("texts", "textsSection") +
       TEXT_KEYS.map(function (k) { return langFields("texts." + k, k, !!LONG_KEYS[k]); }).join("") + '</section>';
     html += '<section class="panel glass" data-page="projects">' + pageHead("projects", "projectsSection") +
@@ -418,6 +434,15 @@
     document.querySelectorAll("[data-range]").forEach(function (el) {
       el.addEventListener("input", function () {
         setPath(el.getAttribute("data-range"), parseFloat(el.value)); schedulePreview();
+      });
+    });
+    document.querySelectorAll("[data-mode-val]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        cfg.appearance.mode = el.getAttribute("data-mode-val");
+        document.querySelectorAll("[data-mode-val]").forEach(function (b) {
+          b.setAttribute("aria-pressed", b === el ? "true" : "false");
+        });
+        schedulePreview();
       });
     });
     document.querySelectorAll("[data-theme-val]").forEach(function (el) {

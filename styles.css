@@ -778,19 +778,29 @@ body.fx-galaxy .fx-controls{pointer-events:auto!important}
 #spaceJourney{position:fixed;inset:0;z-index:6;overflow-y:auto;overflow-x:hidden;opacity:0;pointer-events:none;transition:opacity .9s ease;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #spaceJourney::-webkit-scrollbar{display:none}
 body.space-mode #spaceJourney{opacity:1;pointer-events:auto}
-.space-scroll{height:620vh}
+.space-scroll{height:780vh}
 .space-ui{position:fixed;inset:0;z-index:72;pointer-events:none;opacity:0;transition:opacity .8s ease .2s}
 body.space-mode .space-ui{opacity:1}
 .space-exit{position:absolute;top:calc(18px + env(safe-area-inset-top));inset-inline-end:18px;width:52px;height:52px;border-radius:50%;font-size:20px;font-weight:800;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 24px rgba(0,0,0,.45);pointer-events:none;cursor:pointer;touch-action:manipulation}
 body.space-mode .space-exit{pointer-events:auto}
 .space-exit:active{transform:scale(.94)}
 .space-caption{position:absolute;bottom:calc(96px + env(safe-area-inset-bottom));inset-inline:0;text-align:center;font-size:15px;font-weight:800;letter-spacing:.22em;color:rgba(242,244,248,.92);text-shadow:0 2px 18px rgba(0,0,0,.8)}
-.space-dots{position:absolute;bottom:calc(74px + env(safe-area-inset-bottom));inset-inline:0;display:flex;justify-content:center;gap:8px}
-.space-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.28);transition:all .4s ease}
-.space-dots i.on{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);transform:scale(1.35)}
 body.fx-galaxy #spaceJourney,body.fx-galaxy .space-ui{pointer-events:none!important}
 /* v67 smoothness everywhere: direct easing, no rebound, transform/opacity only */
 html{scroll-behavior:smooth}
 .btn,.chip,.dock-bar>a,.dock-bar>button,.topbar nav a,.eco-row,.world-enter,.fx-controls button,.space-exit{transition:transform .28s cubic-bezier(.32,.72,0,1),opacity .28s ease,background-color .28s ease,border-color .28s ease}
 .card{transition:transform .45s cubic-bezier(.32,.72,0,1),opacity .35s ease}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.chip,.card,.eco-row{transition:none}}
+
+/* v68 menu opens without lag: panel floats above dock, transform/opacity
+   only — no max-height layout animation, no blur repaint while moving */
+.dock{position:relative}
+.dock-panel{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(62svh,560px);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(18px) scale(.97);transform-origin:50% 100%;transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .3s ease,visibility 0s linear .38s;border-radius:28px;background:linear-gradient(165deg,rgba(24,26,34,.92),rgba(8,9,13,.94));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(0,0,0,.55);will-change:transform,opacity;scrollbar-width:none}
+.dock-panel::-webkit-scrollbar{display:none}
+.dock.open{transform:none}
+.dock.open .dock-panel{max-height:min(62svh,560px);opacity:1;visibility:visible;transform:none;transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .32s ease}
+html.reduce-motion .dock-panel{transition:none}
+
+/* v68 card detail silky: compositor-only flight, no shadow paint */
+.modal.animating{box-shadow:none!important;will-change:transform}
+.modal-back.open .modal{backface-visibility:hidden}
