@@ -702,12 +702,12 @@ html.reduce-motion #cursorLight{display:none}
 /* v56 Solar System Cinematic: elegant minimal controls + scene caption */
 body.fx-galaxy .logo-fx{pointer-events:auto;touch-action:none;cursor:grab}
 body.fx-galaxy .logo-fx:active{cursor:grabbing}
-.fx-ui{position:fixed;inset:0;z-index:300;pointer-events:none;opacity:0;transition:opacity .8s ease}
-body.fx-galaxy .fx-ui{opacity:1}
+.fx-ui{position:fixed;inset:0;z-index:300;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s linear .8s}
+body.fx-galaxy .fx-ui{opacity:1;visibility:visible;transition:opacity .8s ease}
 .fx-caption{position:absolute;left:0;right:0;bottom:118px;text-align:center;color:rgba(235,240,250,.92);font-size:13px;letter-spacing:.42em;text-indent:.42em;font-weight:400;text-shadow:0 2px 18px rgba(0,0,0,.85);opacity:0;pointer-events:none}
 .fx-caption.show{animation:fxCap 4.6s ease forwards}
 @keyframes fxCap{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
-.fx-controls{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:301;touch-action:manipulation;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto!important;padding:8px;border-radius:999px;background:rgba(10,14,24,.55);border:1px solid rgba(220,232,250,.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.fx-controls{position:absolute;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));z-index:301;touch-action:manipulation;transform:translateX(-50%);display:flex;gap:10px;pointer-events:none;padding:8px;border-radius:999px;background:rgba(10,14,24,.55);border:1px solid rgba(220,232,250,.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .fx-controls button{width:58px;height:58px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:50%;border:1px solid rgba(220,232,250,.20);background:rgba(255,255,255,.07);color:rgba(238,243,252,.95);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:background .2s ease,transform .15s ease,border-color .2s ease}
 .fx-controls button i{font-style:normal;font-size:16px;line-height:1;pointer-events:none}
 .fx-controls button span{font-size:9px;font-weight:600;letter-spacing:.04em;line-height:1;opacity:.85;pointer-events:none}
@@ -754,3 +754,8 @@ body[data-atmo="mind"] #atmo{filter:hue-rotate(18deg)}body[data-atmo="glass"] #a
 body[data-atmo="fitness"] #atmo{filter:hue-rotate(-14deg)}body[data-atmo="universe"] #atmo{filter:saturate(1.35)}
 html.reduce-motion .discovery{animation:none}
 @media(max-width:760px){.worlds{grid-template-columns:repeat(2,1fr)}.world:first-child{grid-column:span 2}}
+
+/* v61: show controls clickable ONLY during show; invisible layer must never block dock */
+body.fx-galaxy .fx-controls{pointer-events:auto!important}
+.dock-wrap{z-index:60}
+.dock-bar>a,.dock-bar>button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}

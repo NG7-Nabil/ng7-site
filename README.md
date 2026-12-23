@@ -10,6 +10,9 @@
 - المشاريع: NG7 // STUDIO · MIND · FITNESS · GLASS (قريبًا)، مع مفتاح
   جاهز/غير جاهز لكل مشروع من Admin.
 
+## v61 — dock fix
+- Invisible space-show controls no longer block the bottom dock (pointer-events only during show, visibility hidden otherwise). Dock taps/navigation verified by simulated touch.
+
 ## v60
 نجوم حرة حية بذكاء (طلب Nabil: لا ترتبط بالنزول، تنزل بسلاسة،
 تسلّي اللي يشوف ويحس إنها حية): انفصلت جسيمات الكرة/الرفيق تمامًا
