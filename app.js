@@ -1363,7 +1363,7 @@
     { o: 0.420, w: .092, ph: 1.55, r: 0.023, c1: "#c8e8ea", c2: "#4f7d88", type: "uranus", atm: "rgba(175,230,235," },
     { o: 0.460, w: .072, ph: 4.35, r: 0.022, c1: "#b4cbf2", c2: "#314f88", type: "neptune", atm: "rgba(150,185,255," }
   ];
-  var ORBIT_TILT = 0.42, ORBIT_ROT = -0.07;
+  var ORBIT_ROT = -0.07;
   function galSeed(seed) {
     return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   }
@@ -1373,7 +1373,7 @@
     return cv;
   }
   function planetSprite(pl, pr, idx) {
-    var ss = pr < 15 ? 3 : 2, pad = pr * (pl.ring ? 2.25 : 1.55);
+    var ss = pr < 22 ? 3 : 2, pad = pr * (pl.ring ? 2.25 : 1.55);
     var cv = galCanvas(pad * 2 * ss, pad * 2 * ss), g = cv.getContext("2d");
     g.scale(ss, ss); g.translate(pad, pad);
     var rnd = galSeed(977 + idx * 131), i, x, y;
@@ -1412,7 +1412,7 @@
       g.closePath(); g.fill(); g.globalAlpha = 1;
     }
     if (pl.type === "mercury" || pl.type === "mars") {
-      for (i = 0; i < 46; i++)
+      for (i = 0; i < 110; i++)
         blob((rnd() * 2 - 1) * pr * .92, (rnd() * 2 - 1) * pr * .92,
              pr * (.03 + rnd() * .10), pr * (.025 + rnd() * .08), rnd() * 3,
              pl.type === "mars" ? "#9c5638" : "#8a7f6e", .16 + rnd() * .22);
@@ -1429,7 +1429,7 @@
       blob(pr * .30, pr * .38, pr * .38, pr * .26, -.4, "#7fae72", .72);
       blob(pr * .52, -pr * .42, pr * .26, pr * .20, .3, "#8a9a63", .62);
       blob(-pr * .58, pr * .48, pr * .24, pr * .17, -.2, "#74996b", .6);
-      for (i = 0; i < 15; i++)
+      for (i = 0; i < 34; i++)
         blob((rnd() * 2 - 1) * pr * .9, (rnd() * 2 - 1) * pr * .9,
              pr * (.16 + rnd() * .3), pr * (.05 + rnd() * .09), (rnd() - .5) * .7,
              "#ffffff", .20 + rnd() * .30);
@@ -1495,7 +1495,7 @@
     disc.addColorStop(.82, "#ffc978"); disc.addColorStop(1, "#e8933f");
     g.fillStyle = disc; g.beginPath(); g.arc(0, 0, sunR, 0, 6.283); g.fill();
     g.save(); g.beginPath(); g.arc(0, 0, sunR, 0, 6.283); g.clip();
-    for (i = 0; i < 260; i++) {
+    for (i = 0; i < 620; i++) {
       var a2 = rnd() * 6.283, d2 = Math.sqrt(rnd()) * sunR * .96;
       g.globalAlpha = .05 + rnd() * .10;
       g.fillStyle = rnd() < .5 ? "#fff8dc" : "#e89a4e";
@@ -1579,10 +1579,40 @@
       img.data[i + 3] = Math.floor(rnd() * 26);
     }
     gg.putImageData(img, 0, 0);
+    var spiral = galCanvas(U * 0.62, U * 0.62), sg = spiral.getContext("2d");
+    sg.translate(U * 0.31, U * 0.31); sg.scale(1, 0.42);
+    var srnd = galSeed(9091);
+    for (var si = 0; si < 2600; si++) {
+      var arm = si % 2, tt = Math.pow(srnd(), 0.72);
+      var sang = arm * Math.PI + tt * 4.4 + (srnd() - .5) * (0.55 - tt * 0.3);
+      var srad = tt * U * 0.29;
+      sg.globalAlpha = (1 - tt) * 0.75 + 0.08;
+      sg.fillStyle = srnd() < 0.45 ? "#e9e2d2" : (srnd() < 0.5 ? "#b9cbe8" : "#d8c4e2");
+      sg.beginPath();
+      sg.arc(Math.cos(sang) * srad, Math.sin(sang) * srad,
+             0.4 + srnd() * (1.7 - tt), 0, 6.283);
+      sg.fill();
+    }
+    sg.globalAlpha = 1;
+    var core = sg.createRadialGradient(0, 0, 0, 0, 0, U * 0.075);
+    core.addColorStop(0, "rgba(255,246,222,.95)");
+    core.addColorStop(.5, "rgba(240,214,170,.35)");
+    core.addColorStop(1, "rgba(240,214,170,0)");
+    sg.fillStyle = core; sg.beginPath(); sg.arc(0, 0, U * 0.075, 0, 6.283); sg.fill();
+    var belt = [], brnd = galSeed(5150);
+    for (var bi3 = 0; bi3 < 340; bi3++)
+      belt.push({ a: brnd() * 6.283, r: 0.272 + (brnd() + brnd() - 1) * 0.016,
+                  s: 0.5 + brnd() * 1.5, o: 0.25 + brnd() * 0.65,
+                  w: 0.20 + brnd() * 0.05 });
+    var motes = [], mrnd = galSeed(3141);
+    for (var mi = 0; mi < 70; mi++)
+      motes.push({ x: mrnd(), y: mrnd(), z: 0.3 + mrnd() * 0.7,
+                   s: 0.6 + mrnd() * 1.8, o: 0.10 + mrnd() * 0.4 });
     galArt = {
-      sun: sunSprite(U * 0.075),
+      spiral: spiral, belt: belt, motes: motes,
+      sun: sunSprite(U * 0.115),
       planets: PLANETS.map(function (pl, j) {
-        return planetSprite(pl, Math.max(6, pl.r * U * 2.4), j);
+        return planetSprite(pl, Math.max(10, pl.r * U * 4.6), j);
       }),
       milky: [milkyLayer(W, H, 0), milkyLayer(W, H, 1)],
       grain: fxCtx.createPattern(grain, "repeat")
@@ -1591,7 +1621,7 @@
     return galArt;
   }
   function fxResize() {
-    var dpr = Math.min(devicePixelRatio || 1, 1.5);
+    var dpr = Math.min(devicePixelRatio || 1, 2);
     fxCanvas.width = Math.round(innerWidth * dpr);
     fxCanvas.height = Math.round(innerHeight * dpr);
     fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1652,33 +1682,38 @@
       var art = buildGalaxyArt(W, H);
       fxCtx.fillStyle = "rgba(0,0,0," + (0.97 * alpha) + ")";
       fxCtx.fillRect(0, 0, W, H);
+      /* legendary cinematic camera (v44): closer framing, slow orbital
+         dolly arc around the system, pitch (orbit tilt) breathing,
+         ease in/out phases; all planets framed at start/end key moments,
+         no Earth focus. Reference spirit: close journey among big planets. */
+      var dolly = seg(p, .04, .46) * (1 - seg(p, .72, .97));
+      var camZ = 1.10 + dolly * 0.46;
+      var camRot = -0.115 + seg(p, .03, .97) * 0.23;
+      var tiltNow = 0.34 + seg(p, .06, .52) * 0.20 - seg(p, .58, .97) * 0.12;
+      var arcX = Math.sin(seg(p, .03, .97) * Math.PI) * W * 0.035;
+      var arcY = -Math.sin(seg(p, .03, .97) * Math.PI) * H * 0.020;
+      var driftX = Math.sin(tSec * 0.07) * W * 0.006;
+      var driftY = Math.cos(tSec * 0.06) * H * 0.004;
+      function cam(par) {
+        var z = 1 + (camZ - 1) * par;
+        fxCtx.translate(W / 2 + (driftX + arcX) * par, H / 2 + (driftY + arcY) * par);
+        fxCtx.rotate(camRot * par);
+        fxCtx.scale(z, z);
+        fxCtx.translate(-W / 2, -H / 2);
+      }
       /* planet positions this frame */
       var fit = Math.min(1, (W / 2 - 16) / (0.46 * U * 1.08),
-                            (H / 2 - 16) / (0.46 * U * ORBIT_TILT * 1.08 + U * 0.05));
+                            (H / 2 - 16) / (0.46 * U * tiltNow * 1.08 + U * 0.05));
       var bodies = PLANETS.map(function (pl, j) {
         var th = pl.ph + tSec * pl.w;
-        var rx = pl.o * U * fit, ry = rx * ORBIT_TILT;
+        var rx = pl.o * U * fit, ry = rx * tiltNow;
         var ex = Math.cos(th) * rx, ey = Math.sin(th) * ry;
         var ca = Math.cos(ORBIT_ROT), sa = Math.sin(ORBIT_ROT);
         var depth = (Math.sin(th) + 1) / 2; /* 0 far side, 1 near side */
         return { pl: pl, j: j, th: th, rx: rx, ry: ry, depth: depth,
                  x: sunX + ex * ca - ey * sa, y: sunY + ex * sa + ey * ca,
-                 pr: Math.max(2.4, pl.r * U * fit) * (0.85 + depth * 0.30) };
+                 pr: Math.max(3.2, pl.r * U * fit * 1.9) * (0.82 + depth * 0.42) };
       });
-      /* camera (Nabil): NO zoom onto Earth — gentle rotation to show all
-         planets + only a slight push-in to clarify, focus stays on Sun */
-      var zoomIn = seg(p, .08, .82) * (1 - seg(p, .88, .99));
-      var camZ = 1 + zoomIn * 0.07;
-      var camRot = (seg(p, .05, .95) - .5) * 0.07;
-      var driftX = Math.sin(tSec * 0.07) * W * 0.006;
-      var driftY = Math.cos(tSec * 0.06) * H * 0.004;
-      function cam(par) {
-        var z = 1 + (camZ - 1) * par;
-        fxCtx.translate(W / 2 + driftX * par, H / 2 + driftY * par);
-        fxCtx.rotate(camRot * par);
-        fxCtx.scale(z, z);
-        fxCtx.translate(-W / 2, -H / 2);
-      }
       /* background: Milky Way + dense stars, gentler parallax */
       fxCtx.save(); fxCtx.globalAlpha = alpha; cam(0.30);
       fxCtx.drawImage(art.milky[0], -W * 0.12, -H * 0.12, W * 1.24, H * 1.24);
@@ -1692,6 +1727,23 @@
       });
       fxCtx.globalAlpha = alpha * 0.92;
       fxCtx.drawImage(art.milky[1], -W * 0.12, -H * 0.12, W * 1.24, H * 1.24);
+      /* faint coloured nebula wisps + distant spiral galaxy (reference
+         spirit, kept subtle for prestige) */
+      [[0.16, 0.20, 0.34, "120,140,220"], [0.86, 0.66, 0.30, "170,130,200"],
+       [0.72, 0.14, 0.24, "220,170,130"]].forEach(function (nb) {
+        var ng = fxCtx.createRadialGradient(W * nb[0], H * nb[1], 0,
+                                            W * nb[0], H * nb[1], U * nb[2]);
+        ng.addColorStop(0, "rgba(" + nb[3] + "," + (0.10 * alpha) + ")");
+        ng.addColorStop(1, "rgba(" + nb[3] + ",0)");
+        fxCtx.fillStyle = ng;
+        fxCtx.fillRect(0, 0, W, H);
+      });
+      fxCtx.save();
+      fxCtx.globalAlpha = alpha * 0.85;
+      fxCtx.translate(W * 0.82, H * 0.16);
+      fxCtx.rotate(-0.5 + tSec * 0.008);
+      fxCtx.drawImage(art.spiral, -U * 0.31, -U * 0.31, U * 0.62, U * 0.62);
+      fxCtx.restore();
       fxCtx.restore();
       /* solar system plane */
       fxCtx.save(); fxCtx.globalAlpha = alpha; cam(1);
@@ -1727,14 +1779,31 @@
           fxCtx.stroke();
         });
       }
+      function drawBelt(near) {
+        art.belt.forEach(function (as) {
+          var th2 = as.a + tSec * as.w;
+          if ((Math.sin(th2) >= 0) !== near) return;
+          var rx2 = as.r * U * fit, ry2 = rx2 * tiltNow;
+          var ex2 = Math.cos(th2) * rx2, ey2 = Math.sin(th2) * ry2;
+          var ca2 = Math.cos(ORBIT_ROT), sa2 = Math.sin(ORBIT_ROT);
+          fxCtx.globalAlpha = alpha * as.o;
+          fxCtx.fillStyle = "#cfc4ae";
+          fxCtx.beginPath();
+          fxCtx.arc(sunX + ex2 * ca2 - ey2 * sa2, sunY + ex2 * sa2 + ey2 * ca2,
+                    as.s * (near ? 1.25 : 0.8), 0, 6.283);
+          fxCtx.fill();
+        });
+        fxCtx.globalAlpha = alpha;
+      }
+      drawBelt(false);
       bodies.filter(function (b) { return b.depth < 0.5; })
             .sort(function (a, b) { return a.depth - b.depth; })
             .forEach(drawBody); /* far side: behind the Sun */
       fxCtx.save();
       fxCtx.translate(sunX, sunY);
       fxCtx.rotate(Math.sin(now * .00005) * .02);
-      fxCtx.drawImage(art.sun.cv, -art.sun.half, -art.sun.half,
-                      art.sun.half * 2, art.sun.half * 2);
+      fxCtx.drawImage(art.sun.cv, -art.sun.half * 1.22, -art.sun.half * 1.22,
+                      art.sun.half * 2.44, art.sun.half * 2.44);
       fxCtx.restore();
       bodies.forEach(function (b) { /* near orbit arcs pass in front */
         fxCtx.strokeStyle = "rgba(220,232,250,.10)";
@@ -1746,6 +1815,17 @@
       bodies.filter(function (b) { return b.depth >= 0.5; })
             .sort(function (a, b) { return a.depth - b.depth; })
             .forEach(drawBody); /* near side: in front, larger */
+      drawBelt(true);
+      fxCtx.restore();
+      /* foreground dust motes rushing past the camera (journey depth) */
+      fxCtx.save();
+      art.motes.forEach(function (mo) {
+        var mx = ((mo.x - tSec * 0.008 * mo.z) % 1 + 1) % 1 * W;
+        var my = ((mo.y + tSec * 0.004 * mo.z) % 1 + 1) % 1 * H;
+        fxCtx.globalAlpha = alpha * mo.o * dolly;
+        fxCtx.fillStyle = "#e8ecf4";
+        fxCtx.beginPath(); fxCtx.arc(mx, my, mo.s * mo.z * 1.6, 0, 6.283); fxCtx.fill();
+      });
       fxCtx.restore();
       /* warm grade from the Sun + vignette + faint grain; no text */
       fxCtx.globalCompositeOperation = "lighter";
@@ -2271,6 +2351,7 @@
       prebuildGalaxy();
       return { built: !!galArt, planets: galArt ? galArt.planets.length : 0,
                milkyLayers: galArt ? galArt.milky.length : 0, orbits: PLANETS.length,
+               belt: galArt ? galArt.belt.length : 0, spiral: !!(galArt && galArt.spiral),
                types: PLANETS.map(function (pl) { return pl.type; }) };
     };
     window.NG7.logoTap = logoTap;
