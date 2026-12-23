@@ -81,6 +81,13 @@
     <div class="cards" id="cards"></div>
   </section>
 
+  <section class="section" id="universe">
+    <div class="section-head reveal"><div class="kicker" id="uniKicker">✦ / Universe</div>
+      <h2 id="uniTitle">Explore the NG7 universe.</h2><p id="uniSub"></p></div>
+    <div class="uni-progress glass reveal"><span id="uniProgLabel"></span><div class="uni-bar"><i id="uniBarFill"></i></div><strong id="uniProgCount">0/7</strong></div>
+    <div class="worlds" id="worlds"></div>
+  </section>
+
   <section class="section" id="about">
     <div class="section-head reveal">
       <div class="kicker" data-text="aboutKicker">02 / About</div>
@@ -160,6 +167,8 @@
     </div>
   </section>
 </main>
+<div id="portal" aria-hidden="true"><i></i></div>
+<div id="discoveryToast" role="status" aria-live="polite"></div>
 
 <footer>
   <span class="brand">NG7</span>
@@ -197,6 +206,13 @@
           <button type="button" class="switch" role="switch" data-pref="screensaver" aria-checked="true"></button></div>
         <div class="set-row"><label data-ui="intro">Entrance animation</label>
           <button type="button" class="switch" role="switch" data-pref="intro" aria-checked="true"></button></div>
+        <h4 id="modeTitle">Experience</h4>
+        <div class="set-row"><label id="modeLabel">Mode</label>
+          <div class="seg" id="modeSeg">
+            <button type="button" data-mode-val="calm">Calm</button>
+            <button type="button" data-mode-val="dynamic">Dynamic</button>
+            <button type="button" data-mode-val="cinematic">Cinematic</button>
+          </div></div>
         <h4 data-ui="language">Language</h4>
         <div class="set-row"><label data-ui="language">Language</label>
           <div class="seg lang-seg">

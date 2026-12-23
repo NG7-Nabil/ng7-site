@@ -213,7 +213,8 @@ window.NG7_DEFAULTS = {
     screensaver: true,
     screensaverDelay: 30,
     intro: true,
-    introIntensity: 1
+    introIntensity: 1,
+    mode: "dynamic"
   },
   starfield: {
     density: 1,

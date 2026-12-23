@@ -3030,8 +3030,88 @@
     document.addEventListener("mouseleave", function () { on = false; el.classList.remove("on"); });
     document.addEventListener("visibilitychange", function () { if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; } });
   })();
+
+  /* v58 Immersive Interactive Universe: worlds, discoveries, modes, portals.
+     Original implementation inspired by studied references (exploration,
+     chapters/atmospheres, frame-breaking portal transitions). */
+  var UNI = {
+    en:{k:"✦ / Universe",t:"Explore the NG7 universe.",s:"Five worlds. Hidden stars. One identity.",prog:"Discoveries",enter:"Enter",found:"Discovery found",all:"Universe unlocked — every star found ✦",mode:"Experience",
+      worlds:[["CORE","The central hub of NG7.","core"],["MIND","A memory laboratory.","mind"],["STUDIO","A creative workshop.","studio"],["FITNESS","Strength, measured.","fitness"],["GLASS","Liquid Glass environment.","glass"]]},
+    fr:{k:"✦ / Univers",t:"Explorez l'univers NG7.",s:"Cinq mondes. Des étoiles cachées. Une identité.",prog:"Découvertes",enter:"Entrer",found:"Découverte trouvée",all:"Univers débloqué — toutes les étoiles ✦",mode:"Expérience",
+      worlds:[["CORE","Le centre de NG7.","core"],["MIND","Un laboratoire de mémoire.","mind"],["STUDIO","Un atelier créatif.","studio"],["FITNESS","La force, mesurée.","fitness"],["GLASS","Environnement Liquid Glass.","glass"]]},
+    ar:{k:"✦ / الكون",t:"استكشف كون NG7.",s:"خمسة عوالم. نجوم مخفية. هوية واحدة.",prog:"الاكتشافات",enter:"ادخل",found:"وجدت اكتشافًا",all:"انفتح الكون — وجدت كل النجوم ✦",mode:"التجربة",
+      worlds:[["CORE","مركز NG7.","core"],["MIND","مختبر ذاكرة.","mind"],["STUDIO","ورشة إبداعية.","studio"],["FITNESS","قوة تُقاس.","fitness"],["GLASS","بيئة Liquid Glass.","glass"]]}
+  };
+  var discoveries = loadJSON("ng7-discoveries-v1") || [];
+  function uniToast(msg){ var el=document.getElementById("discoveryToast"); if(!el)return;
+    el.textContent=msg; el.classList.add("on"); clearTimeout(el._t);
+    el._t=setTimeout(function(){el.classList.remove("on");},2600); }
+  function uniProgress(){ var u=UNI[lang]||UNI.en;
+    var c=document.getElementById("uniProgCount"),f=document.getElementById("uniBarFill"),l=document.getElementById("uniProgLabel");
+    if(c)c.textContent=discoveries.length+"/7"; if(f)f.style.width=(discoveries.length/7*100)+"%"; if(l)l.textContent=u.prog;
+    document.body.classList.toggle("universe-unlocked",discoveries.length>=7); }
+  function portalTo(fn){ var p=document.getElementById("portal");
+    if(!p||prefs.reduceMotion){ fn(); return; }
+    p.classList.remove("on"); void p.offsetWidth; p.classList.add("on"); blip();
+    setTimeout(fn,420); setTimeout(function(){p.classList.remove("on");},900); }
+  function renderUniverse(){ var u=UNI[lang]||UNI.en, box=document.getElementById("worlds"); if(!box)return;
+    document.getElementById("uniKicker").textContent=u.k;
+    document.getElementById("uniTitle").textContent=u.t;
+    document.getElementById("uniSub").textContent=u.s;
+    var mt=document.getElementById("modeTitle"); if(mt)mt.textContent=u.mode;
+    box.innerHTML=u.worlds.map(function(w){
+      return '<article class="world glass reveal cine-in" data-world="'+w[2]+'"><div class="world-orb" role="button" tabindex="0" aria-label="NG7 '+w[0]+'"></div><h3>NG7 // '+w[0]+'</h3><p>'+esc(w[1])+'</p><button type="button" class="btn btn-glass world-enter" data-world="'+w[2]+'">'+esc(u.enter)+'</button></article>';
+    }).join("");
+    box.querySelectorAll(".world").forEach(function(card){
+      var orb=card.querySelector(".world-orb"), vx=0,vy=0,x=0,y=0,raf=0;
+      function spring(){ raf=0; vx+=(-x*0.09); vy+=(-y*0.09); vx*=0.82; vy*=0.82; x+=vx; y+=vy;
+        orb.style.transform="translate("+x.toFixed(1)+"px,"+y.toFixed(1)+"px) scale("+(1+Math.min(.12,Math.abs(vy)*.004))+")";
+        if(Math.abs(x)+Math.abs(y)+Math.abs(vx)+Math.abs(vy)>0.15) raf=requestAnimationFrame(spring); }
+      function impulse(dx,dy){ if(prefs.reduceMotion)return; vx+=dx; vy+=dy; if(!raf)raf=requestAnimationFrame(spring); }
+      orb.addEventListener("pointermove",function(e){ var r=orb.getBoundingClientRect();
+        impulse((e.clientX-r.left-r.width/2)*0.012,(e.clientY-r.top-r.height/2)*0.012); },{passive:true});
+      orb.addEventListener("click",function(){ impulse((Math.random()-0.5)*7,-6); blip(); });
+      orb.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){e.preventDefault();impulse(0,-6);} });
+    });
+    box.querySelectorAll(".world-enter").forEach(function(b){
+      b.addEventListener("click",function(){ var id=b.getAttribute("data-world");
+        portalTo(function(){ if(id==="core"){ document.getElementById("top").scrollIntoView({behavior:prefs.reduceMotion?"auto":"smooth"}); }
+          else { var card=document.querySelector('#cards .card[data-card="ng7-'+id+'"]')||document.querySelector("#cards .card");
+            if(card){ card.scrollIntoView({behavior:prefs.reduceMotion?"auto":"smooth",block:"center"}); setTimeout(function(){openDetail('ng7-'+id,card);},prefs.reduceMotion?0:650); } } }); });
+    });
+    uniProgress();
+  }
+  function initDiscoveries(){
+    var spots=[["hero","12%","18%"],["collection","88%","6%"],["universe","6%","10%"],["about","90%","14%"],["showcase","8%","70%"],["roadmap","88%","60%"],["ecosystem","10%","84%"]];
+    spots.forEach(function(s,i){ var host=s[0]==="hero"?document.querySelector(".hero"):document.getElementById(s[0]);
+      if(!host||host.querySelector('.discovery[data-disc="'+i+'"]'))return;
+      if(getComputedStyle(host).position==="static")host.style.position="relative";
+      var b=document.createElement("button"); b.type="button"; b.className="discovery"+(discoveries.indexOf(i)>-1?" found":"");
+      b.setAttribute("data-disc",i); b.setAttribute("aria-label","NG7 discovery "+(i+1)); b.textContent="✦";
+      b.style.left=s[1]; b.style.top=s[2];
+      b.addEventListener("click",function(){ var u=UNI[lang]||UNI.en;
+        if(discoveries.indexOf(i)===-1){ discoveries.push(i); store.set("ng7-discoveries-v1",JSON.stringify(discoveries));
+          b.classList.add("found"); uniProgress(); blip();
+          uniToast(discoveries.length>=7?u.all:u.found+" · "+discoveries.length+"/7"); } });
+      host.appendChild(b); });
+    uniProgress();
+  }
+  function applyMode(){ var m=["calm","dynamic","cinematic"].indexOf(prefs.mode)>-1?prefs.mode:"dynamic";
+    document.documentElement.setAttribute("data-mode",m);
+    document.querySelectorAll("[data-mode-val]").forEach(function(b){
+      b.setAttribute("aria-pressed",b.getAttribute("data-mode-val")===m?"true":"false"); }); }
+  document.querySelectorAll("[data-mode-val]").forEach(function(b){
+    b.addEventListener("click",function(){ prefs.mode=b.getAttribute("data-mode-val"); savePrefs(); applyMode(); blip(); }); });
+  (function initAtmospheres(){ if(!("IntersectionObserver" in window))return;
+    var io=new IntersectionObserver(function(en){ en.forEach(function(e){
+      if(e.isIntersecting)document.body.setAttribute("data-atmo",e.target.id||"core"); }); },{threshold:0.35});
+    document.querySelectorAll("main section[id]").forEach(function(s){io.observe(s);}); })();
+  new MutationObserver(function(){ renderUniverse(); }).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
+  if(window.NG7){ window.NG7.universe=function(){return{worlds:document.querySelectorAll(".world").length,discoveries:discoveries.slice(),mode:prefs.mode};}; }
+
   initLogoRing3D(); initBlackHole();
   render();
+  renderUniverse(); initDiscoveries(); applyMode();
   applyPrefs();
   drawQR();
   scheduleIdle();
