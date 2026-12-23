@@ -10,9 +10,13 @@
 - المشاريع: NG7 // STUDIO · MIND · FITNESS · GLASS (قريبًا)، مع مفتاح
   جاهز/غير جاهز لكل مشروع من Admin.
 
-## v62 — cleanup only
-No visual/feature change (Nabil: لا تغير شي). Removed duplicate scroll
-listener, dead `.chip` selectors in admin.css, trimmed old changelog
-bulk from this README. Lag audit: blur already limited to topbar/dock
-(off while scrolling), rAF loops sleep/settle, passive listeners,
-adaptive quality. Regression expanded, SW ng7-v65.
+## v63 — phone lag fix
+Nabil: في لاغ في الهاتف. Same identity/look, lighter on phones: orb
+340 particles (was 560) at DPR 1.15 (was 1.6), starfield starts at
+quality 2 with aggressive FPS adaptation (drop below 50fps in 1.2s),
+phone star cap 270, front stars single-draw, black hole 420 particles,
+space show DPR 1.25, orb renders every 2nd frame while touch-scrolling,
+cached contexts/rects, batched fill. Mobile CSS: nebula/galaxy blur
+removed (gradients already soft), card sheen + chip glow static,
+topbar/dock blur 6px, glass buttons no backdrop-blur. Desktop unchanged.
+Regression 387/387, SW ng7-v66.

@@ -759,3 +759,16 @@ html.reduce-motion .discovery{animation:none}
 body.fx-galaxy .fx-controls{pointer-events:auto!important}
 .dock-wrap{z-index:60}
 .dock-bar>a,.dock-bar>button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* v63 phone lag: same look, far less paint. Nebula gradients are already
+   soft — the huge blur() was the expensive part on mobile GPUs. */
+@media(max-width:760px){
+  #atmo .neb{filter:none;opacity:.34;will-change:auto}
+  .galaxy-glow{filter:none}
+  .card::after,.about::after,.eco::after{animation:none} /* sheen static on phone, no background-position repaint */
+  .chip i{animation:none;box-shadow:0 0 8px var(--accent,#e3e6ec)}
+  .topbar-inner,.dock{-webkit-backdrop-filter:blur(6px) saturate(1.2)!important;backdrop-filter:blur(6px) saturate(1.2)!important}
+  .btn-glass,.btn-primary,.modal-close,#spaceHint span,.about-facts .chip,.eco-list a,.eco-list .eco-soon{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .marquee-track{animation-duration:52s}
+  .hero-slogan{animation:none}
+}

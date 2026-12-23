@@ -1086,7 +1086,7 @@
       { dpr: 1,   density: 0.45, meteorCap: 1 }
     ];
     var quality = 0;
-    if (Math.min(innerWidth, innerHeight) < 500) quality = 1;
+    if (Math.min(innerWidth, innerHeight) < 500) quality = 2; /* v63 phone: start light, upgrade only if FPS proves it */
     if (Math.min(innerWidth, innerHeight) < 500 && (navigator.hardwareConcurrency || 8) <= 6) quality = 2;
     if ((navigator.hardwareConcurrency || 8) <= 4) quality = Math.max(quality, 1);
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) quality = Math.max(quality, 2);
@@ -1108,7 +1108,8 @@
     function seedStars() {
       var base = Math.round((W * H) / 1600 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 2.1 : 1));
-      var count = Math.max(spaceMode ? 260 : 140, Math.min(spaceMode ? 800 : 420, base));
+      var phoneCap = Math.min(innerWidth, innerHeight) < 500; /* v63 */
+      var count = Math.max(spaceMode ? 220 : 120, Math.min(spaceMode ? (phoneCap ? 520 : 800) : (phoneCap ? 270 : 420), base));
       stars = [];
       var clusters = [];
       for (var ci = 0; ci < 5; ci++) {
@@ -1186,10 +1187,10 @@
       var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
       frame.last = now;
       fpsAcc += dt; fpsFrames++;
-      if (now - fpsWindowStart > 2000) {
+      if (now - fpsWindowStart > 1200) { /* v63 aggressive adaptive quality */
         var fps = fpsFrames / Math.max(fpsAcc, 0.001);
-        if (fps < 42 && quality < 3) { quality++; goodWindows = 0; resize(); }
-        else if (fps > 57 && quality > 0) { if (++goodWindows >= 3) { quality--; goodWindows = 0; resize(); } }
+        if (fps < 50 && quality < 3) { quality++; goodWindows = 0; resize(); }
+        else if (fps > 58 && quality > 0) { if (++goodWindows >= 4) { quality--; goodWindows = 0; resize(); } }
         else goodWindows = 0;
         fpsAcc = 0; fpsFrames = 0; fpsWindowStart = now;
       }
@@ -1307,8 +1308,8 @@
           var fstretch = staticFrame ? 0
             : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
           var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
-          fctx.globalAlpha = falpha * 0.16; /* depth haze halo */
-          fctx.drawImage(sprite, fx - fsize * 1.15, fy - fsize * 1.15, fsize * 2.3, fsize * 2.3);
+          if (W >= 700) { fctx.globalAlpha = falpha * 0.16; /* depth haze halo (desktop; v63 phone single-draw) */
+          fctx.drawImage(sprite, fx - fsize * 1.15, fy - fsize * 1.15, fsize * 2.3, fsize * 2.3); }
           fctx.globalAlpha = falpha;
           fctx.drawImage(sprite, fx - fsize / 2, fy - fsize * (1 + fstretch) / 2,
                          fsize * (1 - fstretch * 0.25), fsize * (1 + fstretch));
@@ -1860,7 +1861,7 @@
     return galArt;
   }
   function fxResize() {
-    var dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.6 : 2); /* adaptive quality */
+    var dpr = Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 2); /* adaptive quality v63 phone */
     fxCanvas.width = Math.round(innerWidth * dpr);
     fxCanvas.height = Math.round(innerHeight * dpr);
     fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2800,7 +2801,7 @@
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
     var slogan = document.querySelector(".hero-slogan");
-    var rnd = p45rand(777), N = innerWidth < 700 ? 560 : 820, ring = [];
+    var rnd = p45rand(777), N = innerWidth < 700 ? 340 : 820, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
     for (var i = 0; i < N; i++) {
       /* Fibonacci sphere: even, clear coverage like the screenshot */
       var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
@@ -2808,7 +2809,7 @@
       var shell = 0.94 + rnd() * 0.10;
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
-                  s: .85 + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
+                  s: (innerWidth < 700 ? 1.05 : .85) + rnd() * 1.55, o: .5 + rnd() * .5, tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd() }); /* per-particle stagger: transforms wave, never snap */
     }
     /* free-star brain: shapes precomputed once, morphs on its own clock */
@@ -2849,7 +2850,7 @@
       brain.nextMorph = now + base + brainRnd() * 3500;
       P45.shapeName = shapeNames[next];
     }
-    var lastT = 0;
+    var lastT = 0, orbFrameNo = 0, gbCtx = back.getContext("2d"), gfCtx = front.getContext("2d"), cachedLr = null, cachedSr = null;
     ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
       window.addEventListener(ev, function () {
         brain.lastInteract = performance.now();
@@ -2880,19 +2881,26 @@
       requestAnimationFrame(frame);
       if (document.hidden || fxActive || spaceActive || ssActive ||
           modalBack.classList.contains("open") || !prefs.stars) return;
+      /* v63: while touch-scrolling on phone, orb renders every 2nd frame
+         (scroll itself stays native 60fps; stars still glide smoothly) */
+      if (innerWidth < 700 && document.body.classList.contains("is-scrolling") && (++orbFrameNo % 2)) return;
       var W = innerWidth, H = innerHeight;
-      var dpr = Math.min(devicePixelRatio || 1, 1.6);
+      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.6); /* v63 phone DPR */
       [back, front].forEach(function (cv) {
         if (cv.width !== Math.round(W * dpr)) {
           cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
         }
       });
-      var gb = back.getContext("2d"), gf = front.getContext("2d");
+      var gb = gbCtx, gf = gfCtx; /* v63 cached contexts */
       gb.setTransform(dpr, 0, 0, dpr, 0, 0); gb.clearRect(0, 0, W, H);
       gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
-      var lr = btn.getBoundingClientRect();
+      if (!cachedLr || (orbFrameNo % 8 === 0) || document.body.classList.contains("is-scrolling")) {
+        cachedLr = btn.getBoundingClientRect();
+        cachedSr = slogan ? slogan.getBoundingClientRect() : null;
+      }
+      var lr = cachedLr;
       if (!lr.width) return;
-      var sr = slogan ? slogan.getBoundingClientRect() : null;
+      var sr = cachedSr;
       var dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000));
       lastT = now; orbMouse.speed *= Math.exp(-dt * 3.5);
       if (orbMouse.active) brain.lastInteract = now;
@@ -2961,6 +2969,7 @@
         : now * 0.00014 + Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006));
       var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
       var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
+      gb.fillStyle = "#d7dee9"; gf.fillStyle = "#f2f5fa"; /* v63 batched, not per-particle */
       for (var i = 0; i < N; i++) {
         var q = ring[i];
         /* rotate sphere point: Y spin then X tilt; depth = z after rotation */
@@ -3009,16 +3018,13 @@
           var overText = (x > lr.left - 6 && x < lr.right + 6 && yy > lr.top - 6 && yy < lr.bottom + 6)
                       || (sr && x > sr.left - 4 && x < sr.right + 4 && yy > sr.top - 4 && yy < sr.bottom + 4);
           gf.globalAlpha = alpha * (1 - ei) * (overText ? 0.14 : 1);
-          gf.fillStyle = "#f2f5fa";
           gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
           if (ei > 0.02) {
             gb.globalAlpha = alpha * ei;
-            gb.fillStyle = "#d7dee9";
             gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
           }
         } else {
           gb.globalAlpha = alpha;
-          gb.fillStyle = depth > .72 && e < .5 ? "#f4f6fa" : "#d7dee9";
           gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
         }
       }
@@ -3033,7 +3039,7 @@
     cv.className = "blackhole-canvas"; cv.setAttribute("aria-hidden", "true");
     document.body.appendChild(cv);
     P45.bhCv = cv;
-    var rnd = p45rand(31337), N = innerWidth < 700 ? 700 : 1100;
+    var rnd = p45rand(31337), N = innerWidth < 700 ? 420 : 1100; /* v63 */
     for (var i = 0; i < N; i++) {
       var rr = 1.25 + Math.pow(rnd(), 1.6) * 2.6;
       P45.bhPts.push({ r: rr, a: rnd() * 6.283, s: 0.6 + rnd() * 1.6,
@@ -3042,7 +3048,7 @@
     function frame(now) {
       requestAnimationFrame(frame);
       if (!spaceActive || document.hidden) return;
-      var dpr = Math.min(devicePixelRatio || 1, 1.6);
+      var dpr = Math.min(devicePixelRatio || 1, innerWidth < 700 ? 1.15 : 1.6); /* v63 */
       var W = innerWidth, H = innerHeight;
       if (cv.width !== Math.round(W * dpr)) {
         cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
