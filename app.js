@@ -715,7 +715,7 @@
       if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
     }, true);
     function suppressNextClick() { suppressClickUntil = Date.now() + 400; }
-    var SEL = ".card,.dock,.brand-glass";
+    var SEL = ".card,.dock"; /* v98 logo excluded from liquid glow tracking: no --mx repaints on it */
     var tracked = new Map(), glowRaf = 0, scrolling = false, scrollEnd = null;
     addEventListener("scroll", function () {
       if (!scrolling) {
@@ -3255,7 +3255,7 @@
     function off() { return !!prefs.reduceMotion; }
     var debug = { magnetic: false, cursor: false };
     if (window.NG7) window.NG7.extrasDebug = debug;
-    var MAG_SEL = ".btn,.cta,.brand-glass,.card-arrow,.modal-close";
+    var MAG_SEL = ".btn,.cta,.card-arrow,.modal-close"; /* v98 small top-left logo never magnetic: it dragged/squashed under the mouse (Nabil video) */
     var magEl = null, magRect = null, magPending = null, magRaf = 0;
     /* v87 coalesce to one magnetic update per frame: high-polling
        mice fire pointermove far faster than the screen refreshes */
@@ -3293,15 +3293,15 @@
     var dot = null, ring = null, cx = -100, cy = -100, rx = -100, ry = -100, cursorRaf = 0, cursorLast = 0;
     function cursorLoop(now) {
       cursorRaf = 0;
-      /* v87 ring follows in ~45ms (was .16/frame: the mouse felt
-         slow/heavy on PC); frame-rate independent, no rebound */
-      var k = 1 - Math.exp(-Math.min(50, now - (cursorLast || now)) / 45);
+      /* v98 ring glued to the pointer (~16ms): 45ms + hidden native
+         cursor made the mouse feel slow on PC (Nabil video) */
+      var k = 1 - Math.exp(-Math.min(50, now - (cursorLast || now)) / 16);
       cursorLast = now;
       rx += (cx - rx) * k; ry += (cy - ry) * k;
       if (Math.abs(cx - rx) <= .5) rx = cx;
       if (Math.abs(cy - ry) <= .5) ry = cy;
       if (ring) ring.style.transform = "translate(" + rx + "px," + ry + "px) translate(-50%,-50%) scale(" +
-        (ring.classList.contains("cursor-hot") ? 1.7 : 1) + ")";
+        (ring.classList.contains("cursor-hot") ? 1.35 : 1) + ")";
       if (rx !== cx || ry !== cy)
         cursorRaf = requestAnimationFrame(cursorLoop);
       else cursorLast = 0;
@@ -3311,7 +3311,7 @@
       if (!dot) {
         dot = document.createElement("div"); dot.className = "cursor-dot"; dot.setAttribute("aria-hidden", "true");
         ring = document.createElement("div"); ring.className = "cursor-ring"; ring.setAttribute("aria-hidden", "true");
-        document.body.appendChild(ring); document.body.appendChild(dot);
+        document.body.appendChild(ring); /* v98 native cursor stays visible; ring is an accent only */
         document.body.classList.add("glass-cursor");
         rx = e.clientX; ry = e.clientY; debug.cursor = true;
       }

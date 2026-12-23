@@ -1,4 +1,4 @@
-# NG7 — v97
+# NG7 — v98
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,11 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v98: PC mouse lightness (Nabil video): native cursor visible
+again, ring smaller and glued to the pointer (~16ms), small
+top-left logo never magnetic/glow-tracked (no drag/squash),
+language pill pointer cursor + faster thumb. SW ng7-v101.
 
 v97: stars back in the clock background (160-star field behind
 the dial, gradual fade, gentle twinkle) and brighter centre

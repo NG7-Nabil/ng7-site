@@ -329,7 +329,7 @@ html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
 .dock-pill{transform-origin:50% 50%;overflow:hidden}
 .dock-pill::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
 .dock-pill.dragging{transition:none}
-.lang-pill,.lang-seg{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.lang-pill,.lang-seg{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer} /* v98 pointer, not grab: language pill is a tap target on PC */
 .lang-thumb{transform-origin:50% 50%;overflow:hidden}
 .lang-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(34px circle at var(--mx,50%) 30%,rgba(255,255,255,.14),transparent 65%) /* v87 was .7 white blob hiding EN (Nabil PC photo) */}
 .lang-thumb.dragging{transition:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(0,0,0,.45)}
@@ -444,7 +444,8 @@ html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
 .card.detail-source{opacity:0}
 .card{transition:transform .8s var(--lux),box-shadow .8s var(--lux),opacity .25s ease}
 :root{--spring:cubic-bezier(.22,1,.36,1);--spring-soft:cubic-bezier(.22,1,.36,1)}
-.dock-pill,.lang-thumb{transition:transform .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+.dock-pill{transition:transform .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+.lang-thumb{transition:transform .22s cubic-bezier(.22,1,.36,1),width .22s cubic-bezier(.22,1,.36,1),opacity .2s ease} /* v98 language thumb answers faster */
 .toast{transition:opacity .3s ease,transform .3s cubic-bezier(.22,1,.36,1)}
 body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .slogan-word{animation-timing-function:cubic-bezier(.22,1,.36,1)}
 .modal,.modal-back{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -479,10 +480,10 @@ body.intro-playing .card:nth-child(3){animation-delay:1.41s}
 body.intro-playing .card:nth-child(4){animation-delay:1.49s}
 body.intro-playing #intro{animation:introOut 2.2s ease forwards}
 .btn,.cta,.brand-glass,.card-arrow,.modal-close{transition:transform .28s var(--ease20),background-color .22s ease,box-shadow .25s ease}
-body.glass-cursor,body.glass-cursor a,body.glass-cursor button,body.glass-cursor input{cursor:none}
+/* v98 native cursor always visible: hiding it made the PC mouse feel slow (Nabil video) */
 .cursor-dot,.cursor-ring{position:fixed;left:0;top:0;pointer-events:none;z-index:95;border-radius:50%;will-change:transform}
 .cursor-dot{width:6px;height:6px;background:rgba(255,255,255,.95);box-shadow:0 0 10px rgba(255,255,255,.7)}
-.cursor-ring{width:34px;height:34px;border:1px solid rgba(255,255,255,.45);background:radial-gradient(circle,rgba(255,255,255,.06),transparent 65%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);transition:opacity .25s ease}
+.cursor-ring{width:26px;height:26px;border:1px solid rgba(255,255,255,.45);background:radial-gradient(circle,rgba(255,255,255,.06),transparent 65%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);transition:opacity .25s ease}
 .footer-giant{flex-basis:100%;text-align:center;font-weight:900;line-height:.78;letter-spacing:.02em;font-size:clamp(130px,30vw,360px);color:transparent;-webkit-text-stroke:1px rgba(255,255,255,.20);-webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 92%);mask-image:linear-gradient(180deg,#000 30%,transparent 92%);pointer-events:none;user-select:none;margin-top:26px}
 html[data-theme="light"] .footer-giant{-webkit-text-stroke-color:rgba(20,22,28,.22)}
 html.reduce-motion .cursor-dot,html.reduce-motion .cursor-ring{display:none}
