@@ -793,13 +793,26 @@ html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.chip,.card,.eco-row{transition:none}}
 
 /* v68 menu opens without lag: panel floats above dock, transform/opacity
-   only — no max-height layout animation, no blur repaint while moving */
+   only — no max-height layout animation, no blur repaint while moving.
+   v77 opens gradually: panel rises and settles over .62s while its rows
+   fade/slide in one after another; closing is one smooth reverse. */
 .dock{position:relative}
-.dock-panel{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(62svh,560px);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(18px) scale(.97);transform-origin:50% 100%;transition:transform .38s cubic-bezier(.32,.72,0,1),opacity .3s ease,visibility 0s linear .38s;border-radius:28px;background:linear-gradient(165deg,rgba(24,26,34,.92),rgba(8,9,13,.94));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(0,0,0,.55);will-change:transform,opacity;scrollbar-width:none}
+.dock-panel{position:absolute;left:0;right:0;bottom:calc(100% + 10px);max-height:min(62svh,560px);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(22px) scale(.94);transform-origin:50% 100%;transition:transform .46s cubic-bezier(.32,.72,0,1),opacity .34s ease,visibility 0s linear .46s;border-radius:28px;background:linear-gradient(165deg,rgba(24,26,34,.92),rgba(8,9,13,.94));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 24px 60px rgba(0,0,0,.55);will-change:transform,opacity;scrollbar-width:none}
 .dock-panel::-webkit-scrollbar{display:none}
 .dock.open{transform:none}
-.dock.open .dock-panel{max-height:min(62svh,560px);opacity:1;visibility:visible;transform:none;transition:transform .42s cubic-bezier(.32,.72,0,1),opacity .32s ease}
-html.reduce-motion .dock-panel{transition:none}
+.dock.open .dock-panel{max-height:min(62svh,560px);opacity:1;visibility:visible;transform:none;transition:transform .62s cubic-bezier(.22,1,.36,1),opacity .45s ease}
+.dock-panel-inner>*{opacity:0;transform:translateY(12px);transition:opacity .3s ease,transform .38s cubic-bezier(.22,1,.36,1)}
+.dock.open .dock-panel-inner>*{opacity:1;transform:none;transition:opacity .42s ease,transform .55s cubic-bezier(.22,1,.36,1)}
+.dock.open .dock-panel-inner>*:nth-child(1){transition-delay:.05s}
+.dock.open .dock-panel-inner>*:nth-child(2){transition-delay:.09s}
+.dock.open .dock-panel-inner>*:nth-child(3){transition-delay:.13s}
+.dock.open .dock-panel-inner>*:nth-child(4){transition-delay:.17s}
+.dock.open .dock-panel-inner>*:nth-child(5){transition-delay:.21s}
+.dock.open .dock-panel-inner>*:nth-child(6){transition-delay:.25s}
+.dock.open .dock-panel-inner>*:nth-child(7){transition-delay:.29s}
+.dock.open .dock-panel-inner>*:nth-child(8){transition-delay:.33s}
+.dock.open .dock-panel-inner>*:nth-child(n+9){transition-delay:.37s}
+html.reduce-motion .dock-panel,html.reduce-motion .dock-panel-inner>*{transition:none}
 
 /* v68 card detail silky: compositor-only flight, no shadow paint */
 .modal.animating{box-shadow:none!important;will-change:transform}

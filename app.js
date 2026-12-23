@@ -1204,7 +1204,10 @@
         });
       }
     }
+    var frontLayer = null, prevLayers = null, prevFront = null, layerFade = 1;
     function buildLayers() {
+      /* v77 crossfade old sky into new: rebuilds never pop */
+      if (layerCanvases.length) { prevLayers = layerCanvases; prevFront = frontLayer; layerFade = 0; }
       layerCanvases = LAYERS.map(function () {
         var c = document.createElement("canvas");
         c.width = Math.max(1, Math.round((W + 80) * curDpr));
@@ -1224,6 +1227,24 @@
                     x - size / 2, y - size / 2, size, size);
         g.globalAlpha = 1;
       });
+      /* v77 front near-stars pre-rendered too: scrolling draws 12 images,
+         never hundreds of per-star sprites (that was the scroll lag) */
+      frontLayer = document.createElement("canvas");
+      frontLayer.width = Math.max(1, Math.round((W + 80) * curDpr));
+      frontLayer.height = Math.max(1, Math.round((H + 88) * curDpr));
+      var fg = frontLayer.getContext("2d");
+      fg.setTransform(curDpr, 0, 0, curDpr, 0, 0);
+      stars.forEach(function (s) {
+        if (!s.front) return;
+        var fz = Math.max(0, Math.min(1, s.z));
+        var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4 + 40;
+        var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4 + 40;
+        var size = s.r * (s.hero ? 15 : 8.5) * (0.75 + fz * 0.55); /* depth size brightness haze, depth haze halo baked in */
+        fg.globalAlpha = Math.min(1, (s.a * bright * 1.25 + 0.10) * (0.85 + fz * 0.45)) * (isLight ? 0.5 : 1);
+        fg.drawImage(isLight ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
+                     x - size / 2, y - size / 2, size, size);
+      });
+      fg.globalAlpha = 1;
     }
     function spawnMeteor() {
       var fromLeft = Math.random() < 0.5;
@@ -1246,7 +1267,8 @@
       var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
       frame.last = now;
       fpsAcc += dt; fpsFrames++;
-      if (now - fpsWindowStart > 1200) { /* v63 aggressive adaptive quality */
+      if (now - fpsWindowStart > 1200 &&
+          !document.body.classList.contains("is-scrolling")) { /* v77 quality changes only when settled: resizing canvases mid-scroll was a hitch */
         var fps = fpsFrames / Math.max(fpsAcc, 0.001);
         if (fps < 50 && quality < 3) { quality++; goodWindows = 0; resize(); }
         else if (fps > 58 && quality > 0) { if (++goodWindows >= 4) { quality--; goodWindows = 0; resize(); } }
@@ -1282,100 +1304,59 @@
       var mOff = mouseOffsets();
       for (var fdi = 0; fdi < stars.length; fdi++)
         if (stars[fdi].fade < 1) stars[fdi].fade = Math.min(1, stars[fdi].fade + dt / 1.4); /* v76 fade-in */
-      /* scatter update: target displacement away from cursor, eased
-         (fast out, slow home, critically damped — never overshoots) */
+      /* v77 background stars stay calm — no drift, no scatter, and no
+         per-star redraw while scrolling: pre-rendered layers only, so
+         scroll speed can never change how the sky is drawn */
+      var scatterOn = false; /* v51: background stars stay calm — mouse scatter moved to the rotating orb particles (Nabil) */
       scatterSettled = true; scatterDisplaced = 0; scatterMax = 0;
       mousePos.speed *= Math.exp(-dt * 3.5);
-      var scatterOn = false; /* v51: background stars stay calm — mouse scatter moved to the rotating orb particles (Nabil) */
-      if (scatterOn || stars.some(function (st) { return st.ox || st.oy; })) {
-        for (var si = 0; si < stars.length; si++) {
-          var st2 = stars[si];
-          var bx = wrapPos(st2.x + mOff[st2.layer].x, W + 8) - 4;
-          var by = wrapPos(st2.y - smoothScroll[st2.layer] * LAYERS[st2.layer].factor * parAmt + mOff[st2.layer].y, H + 8) - 4;
-          var tx = 0, ty = 0;
-          if (scatterOn && mousePos.active) {
-            var ddx = bx - mousePos.x, ddy = by - mousePos.y;
-            var R = SCATTER_R * (0.62 + st2.layer * 0.14);
-            var d2 = ddx * ddx + ddy * ddy;
-            if (d2 < R * R) {
-              var d = Math.sqrt(d2) || 0.001;
-              var fall = 1 - d / R; fall *= fall;
-              var push = fall * (16 + st2.layer * 13) * (1 + Math.min(mousePos.speed / 1100, 0.85));
-              var ux = ddx / d, uy = ddy / d;
-              /* slight tangential swirl, deterministic per star */
-              var swirl = Math.sin(st2.phase) * 0.35;
-              tx = (ux - uy * swirl) * push;
-              ty = (uy + ux * swirl) * push;
-            }
-          }
-          var rate = (tx || ty) ? 11 : 3.2;
-          var kk = staticFrame ? 1 : 1 - Math.exp(-dt * rate);
-          st2.ox += (tx - st2.ox) * kk;
-          st2.oy += (ty - st2.oy) * kk;
-          if (Math.abs(tx - st2.ox) < 0.05) st2.ox = tx;
-          if (Math.abs(ty - st2.oy) < 0.05) st2.oy = ty;
-          if (st2.ox !== tx || st2.oy !== ty) scatterSettled = false;
-          var mag2 = Math.hypot(st2.ox, st2.oy);
-          if (mag2 > 0.5) scatterDisplaced++;
-          if (mag2 > scatterMax) scatterMax = mag2;
-        }
-      }
-      var scatterActive = scatterDisplaced > 0 || !scatterSettled;
       var instVel = dt > 0 ? (smoothScroll[LAYERS.length - 1] - prevNear) / dt : 0;
       scrollVel += (instVel - scrollVel) * (1 - Math.exp(-dt / 0.12));
       function wrap(v, m) { return ((v % m) + m) % m; }
       sctx.clearRect(0, 0, W, H);
       if (showStars) {
         if (!light) { sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H); }
-        if (!scatterActive && Math.abs(scrollVel) < 40 && layerCanvases.length === LAYERS.length) {
+        /* v77 always the same pre-rendered layers (no jump at layer switch
+           because there is no switch): parallax offsets glide via
+           smoothScroll, independent of scroll speed spikes */
+        if (layerFade < 1) layerFade = Math.min(1, layerFade + dt / 0.9);
+        function drawSky(layers, alphaMul) {
+          if (!layers) return;
           for (var li2 = 0; li2 < LAYERS.length; li2++) {
+            if (!layers[li2]) continue;
             var av = aliveOff(li2, now);
             var off = wrap(-smoothScroll[li2] * LAYERS[li2].factor * parAmt + av.y, H + 8);
             var dx = mOff[li2].x + av.x - 40, dy = mOff[li2].y - 40;
-            sctx.drawImage(layerCanvases[li2], dx, off - (H + 8) - 4 + dy, W + 80, H + 88);
-            sctx.drawImage(layerCanvases[li2], dx, off - 4 + dy, W + 80, H + 88);
+            sctx.globalAlpha = alphaMul;
+            sctx.drawImage(layers[li2], dx, off - (H + 8) - 4 + dy, W + 80, H + 88);
+            sctx.drawImage(layers[li2], dx, off - 4 + dy, W + 80, H + 88);
           }
-        } else for (var i = 0; i < stars.length; i++) {
-          var s = stars[i]; if (s.front) continue;
-          var L = LAYERS[s.layer], depth = Math.max(0, Math.min(1, s.z));
-          var av2 = aliveOff(s.layer, now);
-          var x = wrap(s.x + mOff[s.layer].x + av2.x, W + 8) - 4 + s.ox;
-          var y = wrap(s.y - smoothScroll[s.layer] * L.factor * parAmt + mOff[s.layer].y + av2.y, H + 8) - 4 + s.oy;
-          var act76 = Math.max(0, Math.min(1, (Math.abs(scrollVel) - 40) / 100));
-          act76 = act76 * act76 * (3 - 2 * act76); /* v76 no jump at layer switch */
-          var twk = s.hero ? 1 + (0.86 + 0.14 * Math.sin(now / 850 + s.phase * 7) - 1) * act76 : 1;
-          var alpha = Math.min(1, (s.a * bright * 1.25 + 0.08) * twk * (1 + Math.min(Math.hypot(s.ox, s.oy) / 60, 0.45))) * (light ? 0.5 : 1) * (s.fade === undefined ? 1 : s.fade);
-          var size = s.r * (s.hero ? 13 : 7.5);
-          var stretch = staticFrame ? 0
-            : Math.min(Math.abs(scrollVel) * L.factor / 2400, 0.55) * depth * act76;
-          var sw = size * (1 - stretch * 0.25), sh = size * (1 + stretch);
-          sctx.globalAlpha = alpha;
-          sctx.drawImage(light ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
-                         x - sw / 2, y - sh / 2, sw, sh);
         }
+        if (layerFade < 1 && prevLayers) drawSky(prevLayers, 1 - layerFade);
+        drawSky(layerCanvases, layerFade);
+        if (layerFade >= 1) { prevLayers = null; prevFront = null; }
         sctx.globalAlpha = 1;
       }
       /* front 3D star layer: near stars pass IN FRONT of content with
          size/brightness/haze by depth — real depth, not flat background */
       if (fctx) {
         fctx.clearRect(0, 0, W, H);
-        if (showStars) for (var fi = 0; fi < stars.length; fi++) {
-          var fs = stars[fi]; if (!fs.front) continue;
-          var fL = LAYERS[fs.layer], fz = Math.max(0, Math.min(1, fs.z));
-          var av3 = aliveOff(fs.layer, now);
-          var fx = wrap(fs.x + mOff[fs.layer].x + av3.x, W + 8) - 4 + fs.ox;
-          var fy = wrap(fs.y - smoothScroll[fs.layer] * fL.factor * parAmt + mOff[fs.layer].y + av3.y, H + 8) - 4 + fs.oy;
-          var ftwk = 0.9 + 0.1 * Math.sin(now / 760 + fs.phase * 9); /* v55 gentle twinkle front layer */
-          var fsize = fs.r * (fs.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (0.92 + 0.14 * ftwk);
-          var falpha = Math.min(1, (fs.a * bright * 1.25 + 0.10) * ftwk * (0.85 + fz * 0.45)) * (light ? 0.5 : 1) * (fs.fade === undefined ? 1 : fs.fade);
-          var fstretch = staticFrame ? 0
-            : Math.min(Math.abs(scrollVel) * fL.factor / 2400, 0.55) * fz;
-          var sprite = light ? STAR_SPRITES.light : STAR_SPRITES[fs.temp];
-          if (W >= 700) { fctx.globalAlpha = falpha * 0.16; /* depth haze halo (desktop; v63 phone single-draw) */
-          fctx.drawImage(sprite, fx - fsize * 1.15, fy - fsize * 1.15, fsize * 2.3, fsize * 2.3); }
-          fctx.globalAlpha = falpha;
-          fctx.drawImage(sprite, fx - fsize / 2, fy - fsize * (1 + fstretch) / 2,
-                         fsize * (1 - fstretch * 0.25), fsize * (1 + fstretch));
+        if (showStars && frontLayer) {
+          /* gentle twinkle front layer: whole-layer breathing, pre-rendered */
+          var fav = aliveOff(LAYERS.length - 1, now);
+          var foff = wrap(-smoothScroll[LAYERS.length - 1] *
+                          LAYERS[LAYERS.length - 1].factor * parAmt + fav.y, H + 8);
+          var fdx = mOff[LAYERS.length - 1].x + fav.x - 40;
+          var fdy = mOff[LAYERS.length - 1].y - 40;
+          var breatheA = prefs.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(now / 760);
+          function drawFront(img, a) {
+            if (!img || a <= 0.003) return;
+            fctx.globalAlpha = a;
+            fctx.drawImage(img, fdx, foff - (H + 8) - 4 + fdy, W + 80, H + 88);
+            fctx.drawImage(img, fdx, foff - 4 + fdy, W + 80, H + 88);
+          }
+          if (layerFade < 1 && prevFront) drawFront(prevFront, (1 - layerFade) * breatheA);
+          drawFront(frontLayer, layerFade * breatheA);
         }
         fctx.globalAlpha = 1;
       }
@@ -3101,7 +3082,8 @@
                   anchorSide: 1, mood: "core", lastInteract: 0, seed: 0.37, clock: 0,
                   eVel: 0, clockVel: 0, cvx: 0, cvy: 0, play: 0.45, lean: 0, leanX: 0, leanY: 0,
                   anchorCurX: 0.5, anchorCurY: 0.4, rotPhase: 0, shapePhase: 0.4, pulsePhase: 0,
-                  clockPhase: 0, morphFromPts: null }; /* v76 continuous-motion state */
+                  clockPhase: 0, morphFromPts: null, hx: -1, hy: -1, placeR: 1,
+                  rotLean: 0, moodCand: null, moodSince: 0, pendingShape: -1 }; /* v77 decoupled follow state */
     P45.shapeName = "star"; P45.mood = "core";
     /* v70 star behaviour system: 10 places x 10 behaviours = 100
        states. Not a routine: a small decision brain scores every
@@ -3161,7 +3143,11 @@
       P45.starState = best.place + ":" + best.behavior;
       P45.starEnergy = Math.round(brain.energy * 100);
       if (best.shape !== brain.shapeTo && brain.e > 0.3 && !prefs.reduceMotion)
-        startMorph(best.shape, now);
+        requestMorph(best.shape, now);
+    }
+    function requestMorph(next, now) { /* v77 never interrupt a morph mid-flight: queue it, shapes finish becoming themselves first */
+      if (brain.morph < 0.85) { brain.pendingShape = next; return; }
+      startMorph(next, now);
     }
     function startMorph(next, now) { /* v76 snapshot current blend: interrupting a morph never jumps */
       var sm0 = smooth01(brain.morph), from = brain.morphFromPts || shapeSets[brain.shapeFrom], to = shapeSets[brain.shapeTo];
@@ -3192,12 +3178,20 @@
       if (mood !== undefined && mood !== brain.shapeTo && brainRnd() < 0.65) next = mood;
       else { do { next = Math.floor(brainRnd() * shapeSets.length); }
              while (next === brain.shapeTo); }
-      startMorph(next, now);
+      requestMorph(next, now);
       var base = prefs.mode === "calm" ? 12000
                : prefs.mode === "cinematic" ? 6000 : 8500;
       brain.nextMorph = now + base + brainRnd() * 3500;
     }
     var lastT = 0, orbFrameNo = 0, gbCtx = back.getContext("2d"), gfCtx = front.getContext("2d"), cachedLr = null, cachedSr = null;
+    var dotSprite = (function () { /* v77 pre-rendered dot: drawImage beats 340 arc fills while scrolling */
+      var c = document.createElement("canvas"); c.width = c.height = 64;
+      var g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.32, "rgba(255,255,255,0.96)");
+      gr.addColorStop(0.55, "rgba(235,240,248,0.34)"); gr.addColorStop(1, "rgba(220,228,240,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
+    })();
+    var frontCleared = false;
     ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
       window.addEventListener(ev, function () {
         brain.lastInteract = performance.now();
@@ -3242,7 +3236,7 @@
       });
       var gb = gbCtx, gf = gfCtx; /* v63 cached contexts */
       gb.setTransform(dpr, 0, 0, dpr, 0, 0); gb.clearRect(0, 0, W, H);
-      gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
+      if (brain.e < 0.97) { gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H); }
       if (!cachedLr || orbFrameNo % 90 === 0) { /* v76 document coords: scroll tracked exactly, no rect jumps */
         var br0 = btn.getBoundingClientRect(), sr0 = slogan ? slogan.getBoundingClientRect() : null;
         cachedLr = { left: br0.left + scrollX, top: br0.top + scrollY, width: br0.width, height: br0.height };
@@ -3254,7 +3248,7 @@
       var lr = viewRect(cachedLr);
       if (!lr.width) return;
       var sr = viewRect(cachedSr);
-      var dt = Math.min(0.1, Math.max(0.001, (now - (lastT || now)) / 1000));
+      var dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now)) / 1000)); /* v77 hitch = gentle slow-mo, never a leap */
       lastT = now; orbMouse.speed *= Math.exp(-dt * 3.5);
       if (orbMouse.active) brain.lastInteract = now;
       /* FREE DESCENT: only whether the logo is in view matters, never the
@@ -3291,18 +3285,25 @@
       var orbCx = logoCx, orbCy = logoCy + lr.height * 0.36;
       /* intelligence: notice the place they are in; a new section makes
          them choose a fitting shape soon and drift to a fresh side */
-      var mood = document.body.getAttribute("data-atmo") || "core";
-      if (mood !== brain.mood) {
-        brain.mood = mood; P45.mood = mood;
-        /* v71 stars know where they are: new place, new decision soon */
-        brain.stateUntil = Math.min(brain.stateUntil || now + 600, now + 600);
+      /* v77 stars know where they are, but react when you settle there —
+         flying past sections while scrolling must not yank shape/anchor
+         every half second (that read as sudden, unsmooth changes) */
+      var moodNow = document.body.getAttribute("data-atmo") || "core";
+      if (moodNow !== brain.moodCand) { brain.moodCand = moodNow; brain.moodSince = now; }
+      var settledHere = now - brain.moodSince > 850 &&
+                        !document.body.classList.contains("is-scrolling");
+      if (settledHere && brain.moodCand !== brain.mood) {
+        brain.mood = brain.moodCand; P45.mood = brain.mood;
+        brain.stateUntil = Math.min(brain.stateUntil || now + 900, now + 900);
         if (e > 0.4) {
-          brain.nextMorph = Math.min(brain.nextMorph || now + 1400, now + 1400);
-          pickAnchor(now);
-          var prof = PLACE_PROFILE[mood];
+          brain.nextMorph = Math.max(now + 1600,
+            Math.min(brain.nextMorph || now + 2600, now + 2600));
+          brain.nextAnchor = Math.min(brain.nextAnchor || now + 2400, now + 2400);
+          var prof = PLACE_PROFILE[brain.mood];
           if (prof) brain.anchorY = prof.y;
         }
       }
+      var mood = brain.mood;
       if (!brain.nextMorph) brain.nextMorph = now + 5000;
       var idleNow = now - (brain.lastInteract || now);
       if (now >= brain.stateUntil && !prefs.reduceMotion)
@@ -3316,10 +3317,17 @@
       });
       var bp = brain.params;
       if (!brain.nextAnchor) pickAnchor(now);
-      if (now >= brain.nextAnchor && e > 0.4) pickAnchor(now);
-      if (now >= brain.nextMorph && e > 0.3 && !prefs.reduceMotion) pickShape(now);
+      if (now >= brain.nextAnchor && e > 0.4 &&
+          !document.body.classList.contains("is-scrolling")) pickAnchor(now); /* v77 no new home mid-scroll */
+      if (now >= brain.nextMorph && e > 0.3 && !prefs.reduceMotion &&
+          !document.body.classList.contains("is-scrolling")) pickShape(now); /* v77 shapes change when calm, not mid-flight */
       if (brain.morph < 1)
-        brain.morph = Math.min(1, (now - brain.morphStart) / 3600); /* v76 slower, silkier morph */
+        brain.morph = Math.min(1, (now - brain.morphStart) / 4200); /* v77 slower, silkier morph */
+      if (brain.morph >= 0.85 && brain.pendingShape > -1 &&
+          brain.pendingShape !== brain.shapeTo && !prefs.reduceMotion) {
+        var pend = brain.pendingShape; brain.pendingShape = -1;
+        startMorph(pend, now);
+      } else if (brain.pendingShape === brain.shapeTo) brain.pendingShape = -1;
       /* free wander: lissajous play around their anchor; wider when idle,
          calmer while you interact/read; curious lean toward the pointer */
       var idleFor = now - (brain.lastInteract || now);
@@ -3349,6 +3357,20 @@
       brain.cy = yRes[0]; brain.cvy = yRes[1];
       brain.vx = brain.cvx; brain.vy = brain.cvy;
       var cx = brain.cx, cy = brain.cy;
+      /* v77 FOLLOW, NOT TIED: the orb's home centre is its own smoothed
+         state. At the hero it follows the logo closely; the moment you
+         scroll away it stops being dragged by the logo's viewport
+         position (fast scroll used to stretch/tear the cluster) and
+         glides to the companion centre at capped speed. Returning, it
+         glides back to the logo the same capped, smooth way. */
+      if (brain.hx < 0) { brain.hx = orbCx; brain.hy = orbCy; }
+      var homeTX = eTarget === 0 ? orbCx : cx;
+      var homeTY = eTarget === 0 ? orbCy : cy;
+      var homeCap = eTarget === 0 ? 760 : 420; /* px/s, smooth-capped */
+      var hvx = (homeTX - brain.hx) / 0.09, hvy = (homeTY - brain.hy) / 0.09;
+      brain.hx += homeCap * Math.tanh(hvx / homeCap) * dt;
+      brain.hy += homeCap * Math.tanh(hvy / homeCap) * dt;
+      var homeCx = brain.hx, homeCy = brain.hy;
       var morphDip = 1 - Math.sin(smooth01(brain.morph) * Math.PI) * 0.05;
       if (!prefs.reduceMotion) { /* v76 integrate phases: changing spin/speed never teleports */
         brain.pulsePhase += dt * 0.45 * bp.speed;
@@ -3356,7 +3378,9 @@
         brain.shapePhase += dt * 0.14 * bp.spin;
         brain.clockPhase += dt * 0.16;
       }
-      var R = Math.min(W, H) * 0.34 * morphDip * bp.radius * ((PLACE_PROFILE[brain.mood] || {}).r || 1)
+      brain.placeR += (((PLACE_PROFILE[brain.mood] || {}).r || 1) - brain.placeR) *
+                      (1 - Math.exp(-dt / 1.6)); /* v77 place radius eases, never snaps per section */
+      var R = Math.min(W, H) * 0.34 * morphDip * bp.radius * brain.placeR
             * (prefs.reduceMotion ? 1 : 1 + Math.sin(brain.pulsePhase) * (0.03 + bp.pulse));
       var rotY = prefs.reduceMotion ? 0.6 : brain.rotPhase;
       var tiltX = 0.42 + (prefs.reduceMotion ? 0 : Math.sin(now * 0.00011) * 0.09);
@@ -3366,19 +3390,25 @@
       var setA = brain.morphFromPts || shapeSets[brain.shapeFrom], setB = shapeSets[brain.shapeTo];
       var sm = smooth01(brain.morph);
       /* lean into their own travel, like a living thing turning */
-      var shapeRot = prefs.reduceMotion ? 0.4
-        : brain.shapePhase + Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006));
+      brain.rotLean += (Math.max(-0.22, Math.min(0.22, brain.vx * 0.0006)) - brain.rotLean) *
+                       (1 - Math.exp(-dt / 0.8)); /* v77 travel lean eases */
+      var shapeRot = prefs.reduceMotion ? 0.4 : brain.shapePhase + brain.rotLean;
       var ca = Math.cos(shapeRot), sa = Math.sin(shapeRot);
       var lift = Math.sin(e * Math.PI) * 26; /* gentle arc while descending */
-      gb.fillStyle = "#d7dee9"; gf.fillStyle = "#f2f5fa"; /* v63 batched, not per-particle */
+      var drawFront = e < 0.97; /* v77 companion mode: front canvas sleeps */
+      if (!drawFront && !frontCleared) {
+        gf.setTransform(dpr, 0, 0, dpr, 0, 0); gf.clearRect(0, 0, W, H);
+        frontCleared = true;
+      }
+      if (drawFront) frontCleared = false;
       for (var i = 0; i < N; i++) {
         var q = ring[i];
         /* rotate sphere point: Y spin then X tilt; depth = z after rotation */
         var x1 = q.px * cyr + q.pz * syr, z1 = -q.px * syr + q.pz * cyr;
         var y2 = q.py * cxt - z1 * sxt, depth = q.py * sxt + z1 * cxt;
         var persp = 1 + depth * 0.10;
-        var ringX = orbCx + x1 * orbR * breathe * persp;
-        var ringY = orbCy + y2 * orbR * breathe * persp;
+        var ringX = homeCx + x1 * orbR * breathe * persp;
+        var ringY = homeCy + y2 * orbR * breathe * persp;
         var pa = setA[i], pb = setB[i];
         var smi = smooth01(sm * 1.35 - q.delay * 0.35);
         var sx = pa.x + (pb.x - pa.x) * smi, sy = pa.y + (pb.y - pa.y) * smi;
@@ -3414,35 +3444,41 @@
             ty = (ddy / dd + ddx / dd * swirl) * push;
           }
         }
-        var om = 5.5, steps2 = dt > 0.034 ? 3 : 1, hh = dt / steps2; /* v76 flee/return spring */
-        for (var fs2 = 0; fs2 < steps2; fs2++) {
-          q.ovx += ((tx - q.ox) * om * om - 2 * om * q.ovx) * hh;
-          q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * hh;
-          q.ox += q.ovx * hh; q.oy += q.ovy * hh;
-        }
+        var om = 5.5; /* v76 flee/return spring, one stable step (dt clamped) */
+        q.ovx += ((tx - q.ox) * om * om - 2 * om * q.ovx) * dt;
+        q.ovy += ((ty - q.oy) * om * om - 2 * om * q.ovy) * dt;
+        q.ox += q.ovx * dt; q.oy += q.ovy * dt;
         x += q.ox; yy += q.oy;
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(now * 0.0016 + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
         var alpha = Math.min(1, q.o * tw * 1.3 * (1 - 0.38 * ei) * (0.48 + d01 * 0.72));
         /* v76 depth/text dimming blend gradually — no pop crossing equator or letters */
+        if (x < -36 || x > W + 36 || yy < -36 || yy > H + 36) continue; /* v77 cull offscreen */
         var bf = smooth01((depth + 0.09) / 0.18);
-        function rectDist(r) {
-          if (!r) return 999;
-          var dxr = Math.max(r.left - x, 0, x - r.right);
-          var dyr = Math.max(r.top - yy, 0, yy - r.bottom);
-          return Math.sqrt(dxr * dxr + dyr * dyr);
+        /* depth/text dimming blend gradually — no pop crossing equator or letters */
+        var textDim = 1;
+        if (ei < 0.9) {
+          var dxr = Math.max(lr.left - x, 0, x - lr.right);
+          var dyr = Math.max(lr.top - yy, 0, yy - lr.bottom);
+          var rd = dxr * dxr + dyr * dyr;
+          if (sr) {
+            var dxs = Math.max(sr.left - x, 0, x - sr.right);
+            var dys = Math.max(sr.top - yy, 0, yy - sr.bottom);
+            rd = Math.min(rd, dxs * dxs + dys * dys);
+          }
+          textDim = 0.14 + 0.86 * smooth01(Math.sqrt(rd) / 48);
         }
-        var textDim = 0.14 + 0.86 * smooth01(Math.min(rectDist(lr), rectDist(sr)) / 48);
         var frontA = alpha * bf * (1 - ei) * textDim;
         var backA = alpha * (1 - bf * (1 - ei));
+        var ds = size * 4.6; /* sprite diameter for the same visual dot */
         if (backA > 0.002) {
-          gb.globalAlpha = backA;
-          gb.beginPath(); gb.arc(x, yy, size, 0, 6.283); gb.fill();
+          gb.globalAlpha = Math.min(1, backA * 1.12);
+          gb.drawImage(dotSprite, x - ds / 2, yy - ds / 2, ds, ds);
         }
-        if (frontA > 0.002) {
-          gf.globalAlpha = frontA;
-          gf.beginPath(); gf.arc(x, yy, size, 0, 6.283); gf.fill();
+        if (drawFront && frontA > 0.002) {
+          gf.globalAlpha = Math.min(1, frontA * 1.12);
+          gf.drawImage(dotSprite, x - ds / 2, yy - ds / 2, ds, ds);
         }
       }
       gb.globalAlpha = 1; gf.globalAlpha = 1;
