@@ -1518,37 +1518,71 @@
   var fxUI = document.createElement("div");
   fxUI.className = "fx-ui"; fxUI.setAttribute("aria-hidden", "true"); /* v57 controls above dock */
   fxUI.innerHTML = '<div class="fx-caption"></div><div class="fx-controls">' +
-    '<button type="button" data-fx="pause">❚❚</button>' +
-    '<button type="button" data-fx="mode">◎</button>' +
-    '<button type="button" data-fx="overview">⌂</button>' +
-    '<button type="button" data-fx="close">✕</button></div>';
+    '<button type="button" data-fx="pause"><i>❚❚</i><span></span></button>' +
+    '<button type="button" data-fx="mode"><i>◎</i><span></span></button>' +
+    '<button type="button" data-fx="overview"><i>⌂</i><span></span></button>' +
+    '<button type="button" data-fx="close"><i>✕</i><span></span></button></div>';
   document.body.appendChild(fxUI);
   var fxCaption = fxUI.querySelector(".fx-caption");
+  function fxLabelList() {
+    return { en: ["Pause", "Free", "Overview", "Close"],
+             ar: ["إيقاف", "حر", "شاملة", "إغلاق"],
+             fr: ["Pause", "Libre", "Vue", "Fermer"] }[lang] ||
+           ["Pause", "Free", "Overview", "Close"];
+  }
   function fxLabels() {
-    var L = { en: ["Pause", "Free / Cinematic", "Overview", "Close"],
-              ar: ["إيقاف", "حر / سينمائي", "نظرة شاملة", "إغلاق"],
-              fr: ["Pause", "Libre / Cinéma", "Vue d'ensemble", "Fermer"] }[lang] ||
-            ["Pause", "Free / Cinematic", "Overview", "Close"];
+    var L = fxLabelList();
     fxUI.querySelectorAll("button").forEach(function (b, i) {
       b.title = L[i]; b.setAttribute("aria-label", L[i]);
+      b.querySelector("span").textContent = L[i];
     });
   }
-  var fxBtnAt = 0;
+  function fxSyncButtons() {
+    fxUI.querySelectorAll("button").forEach(function (b) {
+      var act = b.getAttribute("data-fx");
+      if (act === "pause") {
+        b.querySelector("i").textContent = fxPaused ? "▶" : "❚❚";
+        b.classList.toggle("on", fxPaused);
+      } else if (act === "mode") b.classList.toggle("on", fxFree);
+      else if (act === "overview")
+        b.classList.toggle("on", fxFree && fxFocus === -1 && freeZoom === 1);
+    });
+  }
+  function fxFlash(text) {
+    fxCaption.textContent = text;
+    fxCaption.classList.remove("show"); void fxCaption.offsetWidth;
+    fxCaption.classList.add("show");
+  }
+  /* v59: act on pointerdown (instant), dedupe PER BUTTON only — the old
+     global 350ms lock swallowed real taps on other buttons, and overview
+     had no visible state, so buttons felt dead on the phone. */
+  var fxBtnAt = {};
   function fxButton(e) {
-    var b = e.target.closest ? e.target.closest("button") : null;
+    var b = e.target.closest ? e.target.closest("button[data-fx]") : null;
     if (!b || !fxActive) return;
     e.preventDefault(); e.stopPropagation();
+    var act = b.getAttribute("data-fx");
     var now = performance.now();
-    if (now - fxBtnAt < 350) return; /* pointerup+click dedupe */
-    fxBtnAt = now;
-    var act = b.getAttribute("data-fx"); blip("click");
-    if (act === "pause") { fxPaused = !fxPaused; b.textContent = fxPaused ? "▶" : "❚❚"; b.classList.toggle("on", fxPaused); }
-    else if (act === "mode") { fxFree = !fxFree; if (fxFree && fxFocus === -2) fxFocus = -1; b.classList.toggle("on", fxFree); }
-    else if (act === "overview") { fxFree = true; fxFocus = -1; freeZoom = 1; freeRot = 0; freeTilt = 0; }
-    else if (act === "close") endLogoEffect();
+    if (now - (fxBtnAt[act] || 0) < 500) return; /* same-button echo only */
+    fxBtnAt[act] = now;
+    b.classList.add("pressed");
+    setTimeout(function () { b.classList.remove("pressed"); }, 220);
+    blip("click");
+    var L = fxLabelList();
+    if (act === "pause") {
+      fxPaused = !fxPaused;
+      fxFlash(fxPaused ? L[0] + " ❚❚" : "▶");
+    } else if (act === "mode") {
+      fxFree = !fxFree; if (fxFree && fxFocus === -2) fxFocus = -1;
+      fxFlash(fxFree ? L[1] + " ◎" : "NG7");
+    } else if (act === "overview") {
+      fxFree = true; fxFocus = -1; freeZoom = 1; freeRot = 0; freeTilt = 0;
+      fxFlash(L[2] + " ⌂");
+    } else if (act === "close") { endLogoEffect(); return; }
+    fxSyncButtons();
   }
-  fxUI.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  fxUI.addEventListener("pointerup", fxButton);
+  fxUI.addEventListener("pointerdown", fxButton);
+  fxUI.addEventListener("touchstart", fxButton, { passive: false });
   fxUI.addEventListener("click", fxButton);
   var bgStars = [];
   for (var bi2 = 0; bi2 < 300; bi2++)
@@ -1855,7 +1889,8 @@
     fxActive = LOGO_FX[0]; fxStart = performance.now();
     fxSim = 0; fxElapsed = 0; fxPrevNow = 0; fxPaused = false; fxFree = false;
     fxFocus = -2; freeZoom = 1; freeRot = 0; freeTilt = 0; fxSceneIdx = -1; fxLabels();
-    var pb = fxUI.querySelector('[data-fx="pause"]'); if (pb) pb.textContent = "❚❚";
+    fxSyncButtons();
+    document.body.appendChild(fxUI); /* v59 topmost DOM node, nothing above */
     document.body.classList.add("fx-on", "fx-galaxy"); fxUI.setAttribute("aria-hidden", "false");
     blip("fx-galaxy");
     cancelAnimationFrame(fxRaf);
@@ -1931,7 +1966,9 @@
       var foc = fxFree ? focusPt(fxFocus < 0 ? -1 : fxFocus)
         : { x: fA.x + (fB.x - fA.x) * camK.q, y: fA.y + (fB.y - fA.y) * camK.q };
       if (!camSm) camSm = { x: foc.x, y: foc.y, zoom: zoom, rot: camRot };
-      var k = fxPaused ? 0 : Math.max(.16, 1 - Math.pow(.0018, dt / 1000)); /* inertia */
+      /* camera keeps gliding even while paused so overview/mode taps are
+         visibly answered (planets stay frozen) */
+      var k = Math.max(.14, 1 - Math.pow(.0018, dt / 1000)); /* inertia */
       camSm.x += (foc.x - camSm.x) * k; camSm.y += (foc.y - camSm.y) * k;
       camSm.zoom += (zoom - camSm.zoom) * k; camSm.rot += (camRot - camSm.rot) * k;
       var scale = U * camSm.zoom, ca = Math.cos(ORBIT_ROT + camSm.rot),
@@ -2181,8 +2218,8 @@
     fxBodies.forEach(function (b) {
       if (Math.hypot(e.clientX - b.x, e.clientY - b.y) < Math.max(26, b.pr * 1.7)) hit = b;
     });
-    if (hit) { fxFree = true; fxFocus = hit.j; freeZoom = Math.max(freeZoom, 1); blip("open"); return; }
-    if (fxFree) { fxFree = false; fxFocus = -2; blip("click"); return; }
+    if (hit) { fxFree = true; fxFocus = hit.j; freeZoom = Math.max(freeZoom, 1); fxSyncButtons(); blip("open"); return; }
+    if (fxFree) { fxFree = false; fxFocus = -2; fxSyncButtons(); blip("click"); return; }
     var dur2 = fxActive.dur, p2 = fxElapsed / dur2, next = null;
     FX_SCENES.forEach(function (sc) { if (sc.at > p2 + .01 && next === null) next = sc.at; });
     if (next === null) { endLogoEffect(); return; }
@@ -2660,7 +2697,9 @@
       return { built: !!galArt, planets: galArt ? galArt.planets.length : 0,
                milkyLayers: galArt ? galArt.milky.length : 0, orbits: PLANETS.length,
                belt: galArt ? galArt.belt.length : 0, spiral: !!(galArt && galArt.spiral),
-               types: PLANETS.map(function (pl) { return pl.type; }) };
+               types: PLANETS.map(function (pl) { return pl.type; }),
+               active: !!fxActive, paused: fxPaused, free: fxFree,
+               focus: fxFocus, elapsed: Math.round(fxElapsed) };
     };
     window.NG7.p45 = function () { return { ring: !!P45.ringCv,
       companion: !!P45.scrollCv, ring3d: true, orb: true, alive: true,
