@@ -2899,7 +2899,6 @@
       if (datePhys.glowQ !== glowQ) {
         datePhys.glowQ = glowQ;
         ssFace.style.setProperty("--mark-glow", glowQ.toFixed(3));
-        ssFace.style.setProperty("--mark-scale", (1 + glowQ * 0.045).toFixed(3));
         ssFace.style.setProperty("--mark-skew", (glowQ * 1.6).toFixed(2) + "deg");
       }
     }
@@ -2977,7 +2976,7 @@
      second drop. The clock appears at the same moment the logo starts
      moving. Same single path in reverse when the clock goes. */
   var brandFlying = false, pendingReturn = false;
-  function logoFlightFrames(from, to, peakW, fromOpacity, toOpacity) {
+  function logoFlightFrames(from, to, fromOpacity, toOpacity) {
     var sx = from.left + from.width / 2, sy = from.top + from.height / 2;
     var ex = to.left + to.width / 2, ey = to.top + to.height / 2;
     var dx = ex - sx, dy = ey - sy;
@@ -2987,22 +2986,19 @@
     var px = dy / dist, py = -dx / dist;
     var c1x = sx + dx / 3 + px * bow, c1y = sy + dy / 3 + py * bow;
     var c2x = sx + dx * 2 / 3 + px * bow, c2y = sy + dy * 2 / 3 + py * bow;
-    var endScale = to.width / from.width;
-    var peakScale = Math.max(1, endScale, peakW / from.width);
-    var frames = [], steps = 28, i, t, u, v, x, y, scale, w, h;
+    /* v86 same size the whole way: the glass pill never grows,
+       never shrinks, no jump on landing — scale is 1 in every frame */
+    var frames = [], steps = 28, i, t, u, v, x, y, w, h;
     for (i = 0; i <= steps; i++) {
       t = i / steps;
       u = t * t * t * (t * (t * 6 - 15) + 10); /* smootherstep: soft start/end, no stop in between */
       v = 1 - u;
       x = v * v * v * sx + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex;
       y = v * v * v * sy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey;
-      /* grows smoothly to a peak mid-flight, settles to the mark size */
-      scale = 1 + (endScale - 1) * u +
-        (peakScale - (1 + endScale) / 2) * Math.sin(Math.PI * u);
-      w = from.width * scale; h = from.height * scale;
+      w = from.width; h = from.height;
       frames.push({
         transform: "translate(" + (x - w / 2 - from.left).toFixed(2) + "px," +
-          (y - h / 2 - from.top).toFixed(2) + "px) scale(" + scale.toFixed(4) + ")",
+          (y - h / 2 - from.top).toFixed(2) + "px) scale(1)",
         opacity: fromOpacity + (toOpacity - fromOpacity) * u,
         offset: t
       });
@@ -3020,28 +3016,36 @@
     if (a && a.finished && a.finished.then) a.finished.then(rm, rm);
     setTimeout(rm, 450);
   }
+  function makeFlyClone(from) {
+    /* the travelling logo is the whole liquid-glass pill, same size
+       as the brand pill and as the clock frame it lands on */
+    var clone = brandBtn.cloneNode(true);
+    clone.className = "logo-fly brand-glass";
+    clone.removeAttribute("href");
+    clone.setAttribute("aria-hidden", "true");
+    clone.setAttribute("tabindex", "-1");
+    clone.style.left = from.left + "px";
+    clone.style.top = from.top + "px";
+    clone.style.width = from.width + "px";
+    clone.style.margin = "0";
+    document.body.appendChild(clone);
+    return clone;
+  }
   function flyBrandToClock(force) {
     if (brandFlying || ssActive || fxActive || spaceActive ||
         modalBack.classList.contains("open") || (!force && ssBlocked())) {
       if (!force) scheduleIdle();
       return;
     }
-    var img = brandBtn ? brandBtn.querySelector("img") : null;
-    var mark = ssEl ? ssEl.querySelector(".ss-mark") : null;
-    if (!img || !mark || prefs.reduceMotion || !img.animate) {
+    var mark = ssEl ? ssEl.querySelector(".ss-mark-frame") : null;
+    if (!brandBtn || !mark || prefs.reduceMotion || !brandBtn.animate) {
       showScreensaver(force); return;
     }
-    var from = img.getBoundingClientRect();
+    var from = brandBtn.getBoundingClientRect();
     if (!from.width) { showScreensaver(force); return; }
     brandFlying = true;
     document.body.classList.add("logo-flying", "logo-in-clock");
-    var clone = img.cloneNode(false);
-    clone.className = "logo-fly";
-    clone.setAttribute("aria-hidden", "true");
-    clone.style.left = from.left + "px";
-    clone.style.top = from.top + "px";
-    clone.style.width = from.width + "px";
-    document.body.appendChild(clone);
+    var clone = makeFlyClone(from);
     /* v80 clock appears at the same time as the logo starts moving */
     showScreensaver(force);
     if (!ssActive) {
@@ -3056,7 +3060,7 @@
       return;
     }
     var anim = clone.animate(
-      logoFlightFrames(from, to, Math.min(innerWidth * 0.40, 200), 1, 0.85),
+      logoFlightFrames(from, to, 1, 1),
       { duration: 1100, easing: "linear", fill: "forwards" });
     var finished = false;
     var done = function () {
@@ -3065,7 +3069,7 @@
       brandFlying = false;
       if (!ssActive && pendingReturn) { clone.remove(); pendingReturn = false; flyClockToBrand(); }
       else {
-        fadeFlyClone(clone, 0.85);
+        fadeFlyClone(clone, 1);
         if (!ssActive) document.body.classList.remove("logo-in-clock");
       }
     };
@@ -3077,29 +3081,22 @@
   /* v80 clock goes -> the logo flies back along the same one smooth
      path, while the clock fades at the same time */
   function flyClockToBrand() {
-    var img = brandBtn ? brandBtn.querySelector("img") : null;
-    var mark = ssEl ? ssEl.querySelector(".ss-mark") : null;
-    if (!img || !mark || prefs.reduceMotion || !img.animate || brandFlying) {
+    var mark = ssEl ? ssEl.querySelector(".ss-mark-frame") : null;
+    if (!brandBtn || !mark || prefs.reduceMotion || !brandBtn.animate || brandFlying) {
       document.body.classList.remove("logo-in-clock", "logo-flying");
       return;
     }
     var from = mark.getBoundingClientRect();
-    var to = img.getBoundingClientRect();
+    var to = brandBtn.getBoundingClientRect();
     if (!from.width || !to.width) {
       document.body.classList.remove("logo-in-clock", "logo-flying");
       return;
     }
     brandFlying = true;
     document.body.classList.add("logo-flying", "logo-in-clock");
-    var clone = img.cloneNode(false);
-    clone.className = "logo-fly";
-    clone.setAttribute("aria-hidden", "true");
-    clone.style.left = from.left + "px";
-    clone.style.top = from.top + "px";
-    clone.style.width = from.width + "px";
-    document.body.appendChild(clone);
+    var clone = makeFlyClone(from);
     var anim = clone.animate(
-      logoFlightFrames(from, to, Math.min(innerWidth * 0.40, 200), 0.85, 1),
+      logoFlightFrames(from, to, 1, 1),
       { duration: 1000, easing: "linear", fill: "forwards" });
     var finished = false;
     var done = function () {
@@ -3170,7 +3167,7 @@
     else scheduleIdle();
   });
   scheduleIdle();
-  window.NG7 = { showScreensaver: showScreensaver, hideScreensaver: hideScreensaver, flyBrandToClock: flyBrandToClock, flyClockToBrand: flyClockToBrand,
+  window.NG7 = { logoFlightFrames: logoFlightFrames, showScreensaver: showScreensaver, hideScreensaver: hideScreensaver, flyBrandToClock: flyBrandToClock, flyClockToBrand: flyClockToBrand,
                  enterSpaceMode: enterSpaceMode, exitSpaceMode: exitSpaceMode,
                  isScreensaverOn: function () { return ssActive; },
                  clockRingStars: function () { return ringStars.length; },

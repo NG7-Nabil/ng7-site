@@ -1,4 +1,4 @@
-# NG7 — v85
+# NG7 — v86
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -30,3 +30,10 @@ ring batched. Render lists cached; glass slider debounced; detail
 resize mid-flight; re-render no longer leaves sky paused. Admin
 theme/ready/move in place, lighter phone blur. Alive animations pause
 under overlays. Old backups deleted. Regression 619/619. SW ng7-v88.
+
+v86: clock logo in a liquid-glass frame (same pill as the topbar
+brand); all hands pass behind it and reflect/refract through the
+glass (backdrop blur, glow brightens as a hand passes, no scale).
+The logo travels as the whole glass pill at one constant size —
+scale 1 in every frame, going to the clock and returning, exact
+landing, no grow and no jump. Regression 633/633. SW ng7-v89.

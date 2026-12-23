@@ -455,11 +455,11 @@ body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .s
 :root{--ease20:cubic-bezier(.32,.72,0,1)}
 .card.detail-source{transition:none}
 #modalBody{will-change:opacity,transform}
-.topbar .brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015) 55%,rgba(0,0,0,.08));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.35);transition:transform .25s var(--ease20)}
-.topbar .brand-glass:active{transform:scale(.96)}
-.topbar .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
-.topbar .brand-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.22),transparent 65%)}
-html[data-theme="light"] .topbar .brand-glass img{filter:invert(.88)}
+.brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015) 55%,rgba(0,0,0,.08));border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.10),0 6px 16px rgba(0,0,0,.35);transition:transform .25s var(--ease20)}
+.brand-glass:active{transform:scale(.96)}
+.brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
+.brand-glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.22),transparent 65%)}
+html[data-theme="light"] .brand-glass img{filter:invert(.88)}
 body.intro-playing .intro-line{animation:lineDraw20 .7s var(--ease20) .05s both}
 @keyframes lineDraw20{0%{opacity:0;transform:translate(-50%,-50%) scaleX(0)}45%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleX(1)}}
 body.intro-playing .intro-iris{animation:irisOpen20 1.15s var(--ease20) .28s both}
@@ -496,7 +496,7 @@ main,.topbar,.dock-wrap,footer{transition:opacity 1.1s ease}
 .section-head{position:relative;z-index:1}
 .tap-star{position:fixed;z-index:80;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.95) 0 8%,rgba(232,236,244,.55) 22%,transparent 62%);clip-path:polygon(50% 0,58% 38%,100% 50%,58% 62%,50% 100%,42% 62%,0 50%,42% 38%);filter:drop-shadow(0 0 6px rgba(232,236,244,.65));animation:tapStar 1.05s cubic-bezier(.22,1,.36,1) forwards}
 @keyframes tapStar{0%{opacity:0;transform:scale(.35) rotate(0deg)}22%{opacity:1}100%{opacity:0;transform:scale(1.15) rotate(28deg)}}
-.topbar .brand-glass.droplet-press{animation:dropletPress .62s cubic-bezier(.22,1,.36,1)}
+.brand-glass.droplet-press{animation:dropletPress .62s cubic-bezier(.22,1,.36,1)}
 @keyframes dropletPress{0%{transform:scale(1,1);border-radius:999px}32%{transform:scale(1.07,.88);border-radius:58% 58% 46% 46%/72% 72% 40% 40%}100%{transform:scale(1,1);border-radius:999px}}
 /*v28 luxury refinement: restraint, rhythm, hairlines*/
 ::selection{background:rgba(232,234,239,.85);color:#000}
@@ -539,17 +539,19 @@ footer .brand{letter-spacing:.22em}
 .ss-date{position:absolute;left:12%;right:12%;top:35%;text-align:center;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(10px,2.4vw,14px);font-weight:600;color:rgba(255,255,255,.82);text-shadow:0 0 14px rgba(255,255,255,.25);pointer-events:none}
 .ss-date-letter{display:inline-block;transform-origin:50% 55%;will-change:transform;white-space:pre}
 .ss-date[dir=rtl]{letter-spacing:.02em}
-.ss-mark{position:absolute;left:50%;top:61%;width:23%;transform:translateX(-50%) scale(var(--mark-scale,1)) skewX(var(--mark-skew,0deg));opacity:.85;pointer-events:none;will-change:transform,filter;filter:brightness(calc(1 + var(--mark-glow,0)*.55)) drop-shadow(0 0 calc(var(--mark-glow,0)*22px) rgba(255,255,255,.75))}
-.ss-mark-glow{position:absolute;left:50%;top:61%;width:34%;aspect-ratio:2.2;transform:translate(-50%,-18%) scale(calc(.8 + var(--mark-glow,0)*.45));border-radius:50%;pointer-events:none;opacity:calc(var(--mark-glow,0)*.8);background:radial-gradient(ellipse at center,rgba(255,255,255,.42),rgba(190,205,230,.16) 42%,transparent 72%);filter:blur(6px)}
+.ss-mark-frame{position:absolute;left:50%;top:61%;z-index:2;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;pointer-events:none;will-change:transform;transform:translateX(-50%) skewX(var(--mark-skew,0deg));background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.02) 55%,rgba(0,0,0,.10));border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.35),0 0 calc(var(--mark-glow,0)*26px) rgba(255,255,255,.45);-webkit-backdrop-filter:blur(7px) saturate(1.5) brightness(calc(1 + var(--mark-glow,0)*.35));backdrop-filter:blur(7px) saturate(1.5) brightness(calc(1 + var(--mark-glow,0)*.35))}
+.ss-mark-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(70px circle at 50% 0%,rgba(255,255,255,.38),transparent 65%);opacity:calc(.35 + var(--mark-glow,0)*.65)}
+.ss-mark{position:relative;z-index:1;width:58px;height:auto;display:block;opacity:.92;pointer-events:none;filter:brightness(calc(1 + var(--mark-glow,0)*.55)) drop-shadow(0 0 calc(var(--mark-glow,0)*14px) rgba(255,255,255,.75))}
+.ss-mark-glow{position:absolute;z-index:1;left:50%;top:61%;width:34%;aspect-ratio:2.2;transform:translate(-50%,-18%) scale(calc(.8 + var(--mark-glow,0)*.45));border-radius:50%;pointer-events:none;opacity:calc(var(--mark-glow,0)*.8);background:radial-gradient(ellipse at center,rgba(255,255,255,.42),rgba(190,205,230,.16) 42%,transparent 72%);filter:blur(6px)}
 .ss-tick{position:absolute;left:50%;top:50%;width:1px;height:50%;transform-origin:50% 0;pointer-events:none}
 .ss-tick::before{content:"";position:absolute;left:-.5px;bottom:3%;width:1px;height:9px;background:rgba(255,255,255,.34);border-radius:2px}
 .ss-tick-hour::before{left:-1px;width:2px;height:18px;background:linear-gradient(180deg,#fff,rgba(255,255,255,.35));box-shadow:0 0 8px rgba(255,255,255,.45)}
-.ss-hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:99px;pointer-events:none;will-change:transform}
+.ss-hand{position:absolute;z-index:1;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:99px;pointer-events:none;will-change:transform}
 .ss-hour{width:5px;height:24%;margin-left:-2.5px;background:linear-gradient(180deg,#fff,#aeb4c0);box-shadow:0 0 14px rgba(255,255,255,.35)}
 .ss-minute{width:3px;height:36%;margin-left:-1.5px;background:linear-gradient(180deg,#fff,#c7ccd6);box-shadow:0 0 12px rgba(255,255,255,.30)}
 .ss-second{width:1px;height:42%;margin-left:-.5px;background:rgba(255,255,255,.8);box-shadow:0 0 8px rgba(255,255,255,.5)}
 .ss-second::after{content:"";position:absolute;left:50%;bottom:-15%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#9aa1ae 70%);box-shadow:0 0 10px rgba(255,255,255,.55)}
-.ss-center{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8f96a3 75%);box-shadow:0 0 16px rgba(255,255,255,.6),inset 0 0 3px rgba(0,0,0,.35);z-index:2}
+.ss-center{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#8f96a3 75%);box-shadow:0 0 16px rgba(255,255,255,.6),inset 0 0 3px rgba(0,0,0,.35);z-index:3}
 .ss-orbit{position:absolute;inset:-4.5%;transform:rotateX(68deg);border:1px solid rgba(255,255,255,.16);border-radius:50%;pointer-events:none;animation:ssOrbit 26s linear infinite}
 .ss-planet{position:absolute;left:50%;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#a7adba 65%,#565c68);box-shadow:0 0 16px rgba(255,255,255,.65)}
 @keyframes ssOrbit{from{transform:rotateX(68deg) rotateZ(0)}to{transform:rotateX(68deg) rotateZ(360deg)}}
@@ -819,12 +821,12 @@ html.reduce-motion .dock-panel,html.reduce-motion .dock-panel-inner>*{transition
 .modal-back.open .modal{backface-visibility:hidden}
 
 /* v80 small logo: one smooth path to the clock, clock same time */
-.logo-fly{position:fixed;z-index:90;pointer-events:none;transform-origin:0 0;will-change:transform,opacity;height:auto}
-body.logo-in-clock .topbar .brand-glass img{opacity:0;transition:opacity .3s ease}
-.topbar .brand-glass img{transition:opacity .3s ease}
-body.logo-flying .ss-mark{opacity:0;transition:none}
-.ss-mark{transition:opacity .45s ease}
-html[data-theme="light"] .logo-fly{filter:invert(.88)}
+.logo-fly{position:fixed;z-index:90;pointer-events:none;transform-origin:0 0;will-change:transform,opacity;transition:none!important;animation:none!important}
+body.logo-in-clock .topbar .brand-glass{opacity:0;transition:opacity .3s ease}
+.topbar .brand-glass{transition:opacity .3s ease,transform .25s var(--ease20)}
+body.logo-flying .ss-mark-frame{opacity:0;transition:none}
+.ss-mark-frame{transition:opacity .45s ease}
+html[data-theme="light"] .logo-fly img{filter:invert(.88)}
 
 /* v78 pro polish */
 h1,h2,h3{text-wrap:balance}
