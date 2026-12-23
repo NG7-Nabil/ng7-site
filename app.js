@@ -569,10 +569,16 @@
     var SEL = ".card,.dock,.brand-glass";
     var tracked = new Map(), glowRaf = 0, scrolling = false, scrollEnd = null;
     addEventListener("scroll", function () {
-      scrolling = true;
-      document.querySelectorAll(".card.liquid-on").forEach(release);
+      if (!scrolling) {
+        scrolling = true;
+        document.body.classList.add("is-scrolling");
+        document.querySelectorAll(".card.liquid-on").forEach(release);
+      }
       clearTimeout(scrollEnd);
-      scrollEnd = setTimeout(function () { scrolling = false; }, 140);
+      scrollEnd = setTimeout(function () {
+        scrolling = false;
+        document.body.classList.remove("is-scrolling");
+      }, 140);
     }, { passive: true });
     function detailOpen() {
       var m = document.getElementById("modalBack");
@@ -843,7 +849,7 @@
   function attachTilt() { if (window.NG7Liquid) window.NG7Liquid.refresh(); }
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
-  }, { threshold: 0.12 }) : null;
+  }, { threshold: 0.08, rootMargin: "0px 0px 12% 0px" }) : null;
   document.documentElement.classList.add("reveal-armed");
   document.querySelectorAll(".reveal").forEach(function (el) {
     if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
@@ -857,12 +863,14 @@
   /* v52: count-up stats + scroll progress hairline (transform only) */
   (function () {
     var bar = document.getElementById("scrollProgress");
-    var ticking = false;
+    var ticking = false, maxScroll = 1;
+    function measure() { maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); }
     function upd() {
       ticking = false;
-      var max = document.documentElement.scrollHeight - innerHeight;
-      if (bar) bar.style.transform = "scaleX(" + (max > 0 ? Math.min(1, scrollY / max) : 0) + ")";
+      if (bar) bar.style.transform = "scaleX(" + Math.min(1, scrollY / maxScroll) + ")";
     }
+    measure(); addEventListener("resize", measure, { passive: true });
+    setTimeout(measure, 1200);
     addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
     upd();
     document.querySelectorAll("[data-count]").forEach(function (el) {
@@ -2821,7 +2829,7 @@
         if (e.isIntersecting) { e.target.classList.add("cine-in"); io2.unobserve(e.target);
           setTimeout(function () { e.target.style.transitionDelay = "0s"; }, 1400); }
       });
-    }, { threshold: 0.18 }) : null;
+    }, { threshold: 0.12, rootMargin: "0px 0px 10% 0px" }) : null;
     document.querySelectorAll(".section-head, .card, .about, .eco").forEach(function (el, i) {
       el.style.setProperty("--ci", i % 4);
       if (io2 && !prefs.reduceMotion) io2.observe(el);
