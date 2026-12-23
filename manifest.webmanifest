@@ -29,5 +29,25 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "id": "./index.html",
+  "categories": [
+    "productivity",
+    "entertainment",
+    "design"
+  ],
+  "shortcuts": [
+    {
+      "name": "Collection",
+      "url": "./index.html#collection"
+    },
+    {
+      "name": "Showcase",
+      "url": "./index.html#showcase"
+    },
+    {
+      "name": "FAQ",
+      "url": "./index.html#faq"
+    }
   ]
 }
