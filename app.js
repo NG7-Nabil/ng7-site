@@ -2159,7 +2159,35 @@
              zoom: Math.exp(Math.log(a[2]) + (Math.log(b[2]) - Math.log(a[2])) * q),
              tilt: a[3] + (b[3] - a[3]) * q, rot: a[4] + (b[4] - a[4]) * q };
   }
+  function fxFallback(W, H) {
+    /* v90 last-resort scene: if sprite art ever fails on a device,
+       draw the sun + planets directly — the show is never empty */
+    var U = Math.min(W, H), cx = W / 2, cy = H * .47;
+    fxCtx.fillStyle = "#000"; fxCtx.fillRect(0, 0, W, H);
+    var glow = fxCtx.createRadialGradient(cx, cy, 0, cx, cy, U * .3);
+    glow.addColorStop(0, "rgba(255,240,200,.95)");
+    glow.addColorStop(.25, "rgba(252,214,145,.35)");
+    glow.addColorStop(1, "rgba(252,214,145,0)");
+    fxCtx.fillStyle = glow; fxCtx.beginPath(); fxCtx.arc(cx, cy, U * .3, 0, 6.283); fxCtx.fill();
+    fxCtx.fillStyle = "#ffedb8"; fxCtx.beginPath();
+    fxCtx.arc(cx, cy, Math.max(10, U * .052), 0, 6.283); fxCtx.fill();
+    PLANETS.forEach(function (pl) {
+      var th = pl.ph + fxSim * pl.w;
+      var x = cx + Math.cos(th) * pl.o * U * 1.6;
+      var y = cy + Math.sin(th) * pl.o * U * 1.6 * .45;
+      fxCtx.fillStyle = pl.c1; fxCtx.beginPath();
+      fxCtx.arc(x, y, Math.max(4, pl.r * U * 1.6), 0, 6.283); fxCtx.fill();
+    });
+  }
   function fxFrame(now) {
+    try { fxFrameInner(now); }
+    catch (e) {
+      if (!fxActive) return;
+      try { fxFallback(innerWidth, innerHeight); } catch (e2) {   }
+      fxRaf = requestAnimationFrame(fxFrame);
+    }
+  }
+  function fxFrameInner(now) {
     if (!fxActive) return;
     var dur = prefs.reduceMotion ? 900 : fxActive.dur;
     var dt = fxPrevNow ? Math.min(80, now - fxPrevNow) : 16;
@@ -2175,7 +2203,7 @@
     if (prefs.reduceMotion) {
       setLogoTransform("", 0.55 + 0.45 * Math.abs(Math.sin(p * Math.PI)));
     } else {
-      var fadeIn = seg(p, 0, .05), fadeOut = fxFree ? 1 : 1 - seg(p, .965, 1);
+      var fadeIn = seg(p, 0, .018), fadeOut = fxFree ? 1 : 1 - seg(p, .965, 1); /* v90 sun/planets present from the first moment, never an empty ring */
       var alpha = Math.min(fadeIn, fadeOut);
       var tSec = fxSim, U = Math.min(W, H);
       var art = buildGalaxyArt(W, H);
@@ -2212,7 +2240,7 @@
       var sunR = Math.max(6, U * .052 * camSm.zoom);
       var bodies = raw.map(function (b) {
         var s2 = proj(b.wx, b.wy);
-        var appear = seg(p, .004 + b.j * .004, .035 + b.j * .004); /* v57 solid fast reveal */
+        var appear = seg(p, b.j * .002, .02 + b.j * .002); /* v90 solid reveal immediately */
         return { pl: b.pl, j: b.j, th: b.th, depth: b.depth, appear: appear,
                  x: s2.x, y: s2.y,
                  pr: Math.max(2.2, b.pl.r * scale) * (0.92 + b.depth * 0.18) };
@@ -2346,7 +2374,7 @@
       function drawBelt(near) {
         /* v85 belt batched by alpha bucket (was 340 arc+fills x2) */
         fxCtx.fillStyle = "#cfc4ae";
-        var beltA = alpha * .38 * seg(p, .04, .16);
+        var beltA = alpha * .38 * seg(p, .008, .07);
         for (var bb2 = 0; bb2 < 6; bb2++) {
           fxCtx.globalAlpha = beltA * (bb2 + 0.5) / 6;
           fxCtx.beginPath();
@@ -2371,10 +2399,10 @@
             .sort(function (a, b) { return a.depth - b.depth; }).forEach(drawBody);
       /* Sun: corona bloom restrained, disc detailed */
       fxCtx.save();
-      fxCtx.globalAlpha = alpha * seg(p, 0, .06);
+      fxCtx.globalAlpha = alpha * seg(p, 0, .025);
       fxCtx.translate(sunX, sunY);
       fxCtx.rotate(Math.sin(now * .00005) * .02);
-      var sunScale = (sunR / (U * .115)) * (0.72 + seg(p, 0, .08) * .28);
+      var sunScale = (sunR / (U * .115)) * (0.86 + seg(p, 0, .04) * .14);
       fxCtx.drawImage(art.sun.cv, -art.sun.half * sunScale, -art.sun.half * sunScale,
                       art.sun.half * sunScale * 2, art.sun.half * sunScale * 2);
       fxCtx.restore();
@@ -2995,8 +3023,16 @@
     };
     sweep();
   }
+  function restoreBrand() {
+    /* v90 watchdog: whatever interrupted the flight, the small logo
+       always comes back once the clock is gone */
+    if (ssActive) return;
+    document.body.classList.remove("logo-in-clock", "logo-flying");
+    brandFlying = false; pendingReturn = false;
+    document.querySelectorAll(".logo-fly").forEach(function (c) { c.remove(); });
+  }
   function hideScreensaver() {
-    if (!ssActive) return;
+    if (!ssActive) { restoreBrand(); return; }
     ssActive = false;
     document.body.classList.remove("screensaver-on");
     document.documentElement.classList.remove("clock-lock"); /* scroll returns exactly where it was */
@@ -3006,6 +3042,7 @@
     else document.body.classList.remove("logo-flying");
     ssEl.setAttribute("aria-hidden", "true");
     if (clockRaf) { cancelAnimationFrame(clockRaf); clockRaf = null; }
+    setTimeout(restoreBrand, 1900); /* v90 return flight is 1s; force-restore after */
   }
   /* v80 tap the small top-left logo: ONE smooth curved path straight
      to the NG7 below the clock centre — no go-to-centre, no hold, no
@@ -3093,11 +3130,14 @@
     if (!to.width) {
       clone.remove(); brandFlying = false;
       document.body.classList.remove("logo-flying");
+      if (!ssActive) document.body.classList.remove("logo-in-clock");
       return;
     }
-    var anim = clone.animate(
+    var anim = null;
+    try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: 1100, easing: "linear", fill: "forwards" });
+      { duration: 1100, easing: "linear", fill: "forwards" }); }
+    catch (e) { anim = null; } /* v90 fallback timer below still lands it */
     var finished = false;
     var done = function () {
       if (finished) return; finished = true;
@@ -3131,9 +3171,11 @@
     brandFlying = true;
     document.body.classList.add("logo-flying", "logo-in-clock");
     var clone = makeFlyClone(from);
-    var anim = clone.animate(
+    var anim = null;
+    try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: 1000, easing: "linear", fill: "forwards" });
+      { duration: 1000, easing: "linear", fill: "forwards" }); }
+    catch (e) { anim = null; }
     var finished = false;
     var done = function () {
       if (finished) return; finished = true;
@@ -3781,12 +3823,24 @@
     window.addEventListener("pointerup", function (e) { if (e.pointerType === "touch") orbMouseGone(); }, { passive: true });
     window.addEventListener("pointercancel", orbMouseGone, { passive: true });
     window.addEventListener("blur", orbMouseGone);
-    var orbRunning = false;
+    var orbRunning = false, orbCleared = false;
     function frame(now) {
       if (document.hidden) { orbRunning = false; lastT = 0; return; }
       requestAnimationFrame(frame);
       if (fxActive || spaceActive ||
-          modalBack.classList.contains("open") || !prefs.stars || prefs.orbStars === false) return;
+          modalBack.classList.contains("open") || !prefs.stars || prefs.orbStars === false) {
+        /* v90 never leave a frozen companion ring hanging over the
+           planet show / space mode / a card */
+        if (!orbCleared) {
+          orbCleared = true;
+          gbCtx.setTransform(1, 0, 0, 1, 0, 0);
+          gbCtx.clearRect(0, 0, back.width, back.height);
+          gfCtx.setTransform(1, 0, 0, 1, 0, 0);
+          gfCtx.clearRect(0, 0, front.width, front.height);
+        }
+        return;
+      }
+      orbCleared = false;
       /* v69 stars stay alive for the clock: they travel to it, orbit
          it, and glide back to the site when it closes */
       /* v63: while touch-scrolling on phone, orb renders every 2nd frame
@@ -3831,6 +3885,11 @@
          so they descend smoothly and return smoothly, at their pace. */
       var heroHome = lr.bottom > H * 0.16 && lr.top < H * 0.8;
       var eTarget = heroHome ? 0 : 1;
+      /* v90 back at the hero the stars are the filled sphere again —
+         a leftover companion/clock ring outline must morph home */
+      if (heroHome && brain.shapeTo !== 5 && brain.morph >= 1 &&
+          !prefs.reduceMotion && brain.clock < 0.05)
+        startMorph(5, now);
       /* v76 critically-damped springs: reversing direction eases, never jerks */
       function springTo(cur, vel, target, omega) {
         var steps = dt > 0.034 ? 3 : 1, h = dt / steps;
