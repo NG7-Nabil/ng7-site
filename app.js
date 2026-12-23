@@ -18,6 +18,12 @@
   };
   function loadJSON(key) { try { return JSON.parse(store.get(key)); } catch (e) { return null; } }
   var CONFIG = deepMerge(window.NG7_DEFAULTS, loadJSON("ng7-config-v1") || {});
+  /* stale hint migration: meteor-shower wording -> planets/space, all languages */
+  try { ["en","fr","ar"].forEach(function (l) {
+    var v = CONFIG.texts && CONFIG.texts.heroHint && CONFIG.texts.heroHint[l];
+    if (v && /meteor|météore|شهب/i.test(v))
+      CONFIG.texts.heroHint[l] = window.NG7_DEFAULTS.texts.heroHint[l];
+  }); } catch (e) {}
   try {
     var q = new URLSearchParams(location.search).get("config");
     if (q) {
@@ -2228,7 +2234,7 @@
       if (scrollTarget === null) return;
       var y = window.scrollY, d = scrollTarget - y;
       if (Math.abs(d) < .6) { window.scrollTo(0, scrollTarget); scrollTarget = null; return; }
-      window.scrollTo(0, y + d * .085);
+      window.scrollTo(0, y + d * .16); /* responsive cinematic, not slow */
       scrollRaf = requestAnimationFrame(scrollLoop);
     }
     addEventListener("wheel", function (e) {
@@ -2237,7 +2243,7 @@
       if (e.target && e.target.closest && e.target.closest(".modal,.dock-panel")) return;
       var delta = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1);
       if (scrollTarget === null) scrollTarget = window.scrollY;
-      delta = Math.max(-140, Math.min(140, delta));
+      delta = Math.max(-340, Math.min(340, delta * 1.15));
       scrollTarget = Math.max(0, Math.min(maxScroll(), scrollTarget + delta));
       debug.smoothScroll = true;
       if (!scrollRaf) scrollRaf = requestAnimationFrame(scrollLoop);
@@ -2473,13 +2479,13 @@
     }
     return out;
   }
-  /* 1+2: silver orb behind big logo, morphs sphere -> galaxy -> NG7 */
+  /* 1+2: silver orb in its own zone below slogan (never over logo/text), morphs sphere -> galaxy -> NG7 */
   function initOrb() {
-    var hero = document.querySelector(".hero");
+    var hero = document.querySelector(".orb-zone");
     if (!hero || P45.orbCv) return;
     var cv = document.createElement("canvas");
     cv.className = "orb-canvas"; cv.setAttribute("aria-hidden", "true");
-    hero.insertBefore(cv, hero.firstChild);
+    hero.appendChild(cv);
     P45.orbCv = cv;
     var N = innerWidth < 700 ? 520 : 900;
     P45.pts = shapePoints(0, N, 1);
@@ -2516,9 +2522,9 @@
       }
       var pts = P45.morph < 1 ? morphPts(P45.from, P45.to, P45.morph) : P45.to;
       var breathe = prefs.reduceMotion ? 1 : 1 + Math.sin(now * 0.00045) * 0.035;
-      var R = Math.min(W, H) * 0.30 * breathe;
+      var R = Math.min(W, H) * 0.42 * breathe; /* own zone, clear of logo+slogan */
       var rot = prefs.reduceMotion ? 0.4 : now * 0.00006;
-      drawPoints(g, pts, W / 2, H * 0.46, R, rot, 0.85);
+      drawPoints(g, pts, W / 2, H / 2, R, rot, 0.85);
     }
     requestAnimationFrame(frame);
   }
