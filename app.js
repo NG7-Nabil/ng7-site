@@ -1516,7 +1516,7 @@
     { at: .88, en: "06 — THE GRAND REVEAL", ar: "06 — الكشف الكبير", fr: "06 — LA GRANDE RÉVÉLATION" }
   ];
   var fxUI = document.createElement("div");
-  fxUI.className = "fx-ui"; fxUI.setAttribute("aria-hidden", "true");
+  fxUI.className = "fx-ui"; fxUI.setAttribute("aria-hidden", "true"); /* v57 controls above dock */
   fxUI.innerHTML = '<div class="fx-caption"></div><div class="fx-controls">' +
     '<button type="button" data-fx="pause">❚❚</button>' +
     '<button type="button" data-fx="mode">◎</button>' +
@@ -1533,15 +1533,23 @@
       b.title = L[i]; b.setAttribute("aria-label", L[i]);
     });
   }
-  fxUI.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
-  fxUI.addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b || !fxActive) return;
+  var fxBtnAt = 0;
+  function fxButton(e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (!b || !fxActive) return;
+    e.preventDefault(); e.stopPropagation();
+    var now = performance.now();
+    if (now - fxBtnAt < 350) return; /* pointerup+click dedupe */
+    fxBtnAt = now;
     var act = b.getAttribute("data-fx"); blip("click");
-    if (act === "pause") { fxPaused = !fxPaused; b.textContent = fxPaused ? "▶" : "❚❚"; }
-    else if (act === "mode") { fxFree = !fxFree; if (fxFree && fxFocus === -2) fxFocus = -1; }
+    if (act === "pause") { fxPaused = !fxPaused; b.textContent = fxPaused ? "▶" : "❚❚"; b.classList.toggle("on", fxPaused); }
+    else if (act === "mode") { fxFree = !fxFree; if (fxFree && fxFocus === -2) fxFocus = -1; b.classList.toggle("on", fxFree); }
     else if (act === "overview") { fxFree = true; fxFocus = -1; freeZoom = 1; freeRot = 0; freeTilt = 0; }
     else if (act === "close") endLogoEffect();
-  });
+  }
+  fxUI.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  fxUI.addEventListener("pointerup", fxButton);
+  fxUI.addEventListener("click", fxButton);
   var bgStars = [];
   for (var bi2 = 0; bi2 < 300; bi2++)
     bgStars.push({ x: Math.random(), y: Math.random(), s: 0.35 + Math.random() * 1.25,
@@ -1848,7 +1856,7 @@
     fxSim = 0; fxElapsed = 0; fxPrevNow = 0; fxPaused = false; fxFree = false;
     fxFocus = -2; freeZoom = 1; freeRot = 0; freeTilt = 0; fxSceneIdx = -1; fxLabels();
     var pb = fxUI.querySelector('[data-fx="pause"]'); if (pb) pb.textContent = "❚❚";
-    document.body.classList.add("fx-on", "fx-galaxy");
+    document.body.classList.add("fx-on", "fx-galaxy"); fxUI.setAttribute("aria-hidden", "false");
     blip("fx-galaxy");
     cancelAnimationFrame(fxRaf);
     fxRaf = requestAnimationFrame(fxFrame);
@@ -1859,7 +1867,7 @@
     fxActive = null;
     cancelAnimationFrame(fxRaf);
     fxCtx.clearRect(0, 0, innerWidth, innerHeight);
-    document.body.classList.remove("fx-on", "fx-galaxy");
+    document.body.classList.remove("fx-on", "fx-galaxy"); fxUI.setAttribute("aria-hidden", "true");
     setLogoTransform("", null);
     fxCooldownUntil = Date.now() + LOGO_COOLDOWN;
     fxPersist();
@@ -1937,7 +1945,7 @@
       var sunR = Math.max(6, U * .052 * camSm.zoom);
       var bodies = raw.map(function (b) {
         var s2 = proj(b.wx, b.wy);
-        var appear = seg(p, .01 + b.j * .008, .09 + b.j * .008);
+        var appear = seg(p, .004 + b.j * .004, .035 + b.j * .004); /* v57 solid fast reveal */
         return { pl: b.pl, j: b.j, th: b.th, depth: b.depth, appear: appear,
                  x: s2.x, y: s2.y,
                  pr: Math.max(2.2, b.pl.r * scale) * (0.92 + b.depth * 0.18) };
@@ -1994,8 +2002,12 @@
         if (b.appear <= .01 || b.x < -b.pr * 4 || b.x > W + b.pr * 4 ||
             b.y < -b.pr * 4 || b.y > H + b.pr * 4) return;
         fxCtx.save();
-        fxCtx.globalAlpha = alpha * b.appear * (.74 + b.depth * .26);
+        fxCtx.globalAlpha = alpha * b.appear; /* v57 opaque solid planets, no see-through */
         var sp = art.planets[b.j], half = sp.half * (b.pr / sp.pr);
+        /* v57 opaque core disc first: stars/orbits never show through */
+        var core = fxCtx.createRadialGradient(b.x - b.pr * .35, b.y - b.pr * .35, b.pr * .1, b.x, b.y, b.pr);
+        core.addColorStop(0, b.pl.c1); core.addColorStop(.75, b.pl.c1); core.addColorStop(1, b.pl.c2);
+        fxCtx.fillStyle = core; fxCtx.beginPath(); fxCtx.arc(b.x, b.y, b.pr, 0, 6.283); fxCtx.fill();
         if (b.pl.ring) { /* Saturn: rings slowly rotate/shimmer, planet disc axial band drift */
           fxCtx.save(); fxCtx.translate(b.x, b.y);
           fxCtx.rotate(Math.sin(tSec * .11) * .035);
@@ -2045,7 +2057,7 @@
         term.addColorStop(0, "rgba(0,0,4,0)");
         term.addColorStop(.52, "rgba(0,0,6,.10)");
         term.addColorStop(.80, "rgba(1,2,8,.55)");
-        term.addColorStop(1, "rgba(0,0,5,.96)");
+        term.addColorStop(1, "rgba(2,3,10,.88)");
         fxCtx.fillStyle = term;
         fxCtx.fillRect(-b.pr, -b.pr, b.pr * 2, b.pr * 2);
         fxCtx.restore();
