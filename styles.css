@@ -977,3 +977,10 @@ body.ng7-app.intro-phone .hero-sub{animation:introRise .45s var(--ease20) .34s b
 body.ng7-app.intro-phone .cta{animation:introRise .45s var(--ease20) .4s both}
 body.ng7-app.intro-phone .hero-hint{animation:introRise .45s var(--ease20) .45s both}
 body.ng7-app.intro-phone .dock-wrap{animation:dockRise20 .5s var(--ease20) .38s both}
+
+/* v108 top buttons: manipulation (no gesture takeover), 44px targets, instant pressed feedback */
+.topbar{z-index:55}
+.topbar-inner,.brand-glass,.lang-pill,.lang-pill button{touch-action:manipulation}
+.lang-pill button{min-height:44px}
+.brand-glass{min-height:44px}
+.tap-pressed{transform:scale(.93)!important;filter:brightness(1.35)}

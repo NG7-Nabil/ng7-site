@@ -128,32 +128,57 @@
     if (document.body) document.body.classList.add("ng7-app"); }
   function isPhone() { return phoneLight.matches; }
   function isAppLight() { return IS_APP && phoneLight.matches; }
-  /* v106 top buttons act on pointerup, not only click: in the app
-     WebView Nabil's taps on the small logo / language produced the
-     tap star (pointerdown reached the page) but no click action.
-     A real tap (small move, short) fires once on pointerup and the
-     echo click is swallowed per element; keyboard/mouse click and
-     website behaviour stay exactly as before. */
+  /* v108 top buttons belt-and-suspenders: v106 pointerup alone still
+     dead in Nabil's app WebView (pointer stream can be cancelled by
+     the browser taking the gesture, MDN touch-action; touch events
+     keep firing in WebView where pointer events do not). So a tap
+     fires on touchend AND pointerup AND click, whichever arrives
+     first, deduped per element for 400ms; touchend preventDefault
+     kills the echo click/ghost. Pressed feedback is immediate on
+     touchstart/pointerdown so he sees the button answer. Drag/scroll
+     (>14px or >700ms) never fires. */
   function onTap(el, fn) {
-    if (!el) return;
-    var down = null, suppressUntil = 0;
-    el.addEventListener("pointerdown", function (e) {
-      down = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
-    }, { passive: true });
-    el.addEventListener("pointerup", function (e) {
-      if (e.pointerType === "mouse" || !down || e.pointerId !== down.id) return;
-      var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      var held = Date.now() - down.t;
+    if (!el || el.__ng7Tap) return;
+    el.__ng7Tap = true;
+    var down = null, lastFire = 0, lastGesture = false;
+    function press(on) { el.classList.toggle("tap-pressed", !!on); }
+    function fire(e, gesture) {
+      var now = Date.now();
+      if (gesture && now - lastFire < 400) return; /* touch+pointer echo */
+      if (!gesture && now - lastFire < 400 && lastGesture) return; /* echo click */
+      lastFire = now; lastGesture = !!gesture;
+      fn(e);
+    }
+    function start(x, y, id) { down = { x: x, y: y, t: Date.now(), id: id }; press(true); }
+    function end(x, y, id, e) {
+      press(false);
+      if (!down || (id != null && down.id != null && id !== down.id)) { down = null; return; }
+      var moved = Math.hypot(x - down.x, y - down.y), held = Date.now() - down.t;
       down = null;
       if (moved > 14 || held > 700) return; /* scroll/drag, not a tap */
-      suppressUntil = Date.now() + 700;
-      fn(e);
-    }); /* not passive: brand handler preventDefaults the anchor */
-    el.addEventListener("pointercancel", function () { down = null; }, { passive: true });
-    el.addEventListener("click", function (e) {
-      if (Date.now() < suppressUntil) { e.preventDefault(); return; }
-      fn(e);
+      fire(e, true);
+    }
+    el.addEventListener("touchstart", function (e) {
+      var t = e.changedTouches && e.changedTouches[0];
+      if (t) start(t.clientX, t.clientY, t.identifier);
+    }, { passive: true });
+    el.addEventListener("touchend", function (e) {
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      e.preventDefault(); /* no echo click, no ghost tap */
+      end(t.clientX, t.clientY, t.identifier, e);
+    }, { passive: false });
+    el.addEventListener("touchcancel", function () { down = null; press(false); }, { passive: true });
+    el.addEventListener("pointerdown", function (e) {
+      if (e.pointerType !== "mouse") start(e.clientX, e.clientY, e.pointerId);
+      else press(true);
+    }, { passive: true });
+    el.addEventListener("pointerup", function (e) {
+      if (e.pointerType === "mouse") { press(false); return; } /* click handles mouse */
+      end(e.clientX, e.clientY, e.pointerId, e);
     });
+    el.addEventListener("pointercancel", function () { down = null; press(false); }, { passive: true });
+    el.addEventListener("click", function (e) { press(false); fire(e); });
   }
   function physLeft(el, bar) {
     return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
