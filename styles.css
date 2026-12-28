@@ -992,3 +992,107 @@ body.ng7-app.intro-phone .dock-wrap{animation:dockRise20 .5s var(--ease20) .38s 
      scroll stays native — pointer stream is never cancelled mid-drag */
   .dock-bar{touch-action:pan-y}
 }
+
+/* v110 top sliding menus + day mode + phone smoothness (Nabil).
+   Language + Night/Day beside each other, liquid indicator like the
+   dock. Important animations stay alive (orb/stars, menus, entry,
+   card detail, clock, planet show); only decorative repaint work
+   stops on phone. Day = readable premium light glass (WCAG 4.5:1
+   text on its surface, glass alpha high enough to be predictable). */
+.top-menus{display:flex;align-items:center;gap:8px}
+.theme-pill{display:flex;gap:2px;padding:3px;border-radius:999px;position:relative;
+  touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;
+  background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.02) 55%,rgba(0,0,0,.14));
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.10),0 8px 22px rgba(0,0,0,.32)}
+.theme-pill button{position:relative;z-index:1;padding:5px 11px;border-radius:999px;
+  font-size:13px;font-weight:700;color:var(--muted);touch-action:manipulation;
+  transition:color .3s ease}
+.theme-pill button[aria-pressed="true"]{color:var(--fg)}
+.lang-pill{touch-action:pan-y}
+.menu-thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:999px;
+  pointer-events:none;transform-origin:50% 50%;overflow:hidden;
+  border:1px solid rgba(255,255,255,.36);
+  background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,rgba(0,0,0,.10));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 18px rgba(0,0,0,.38);
+  transition:transform .42s cubic-bezier(.22,.61,.21,1),width .42s cubic-bezier(.22,.61,.21,1)}
+.menu-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(34px circle at var(--mx,50%) 30%,rgba(255,255,255,.14),transparent 65%)}
+.menu-thumb.dragging{transition:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(0,0,0,.45)}
+.lang-pill button.menu-near,.theme-pill button.menu-near{color:var(--fg)}
+html.reduce-motion .menu-thumb{transition:none}
+/* language harmony: one 420ms timeline with the indicator glide */
+@keyframes langHarmony{0%{opacity:.45;transform:translateY(5px)}100%{opacity:1;transform:none}}
+html.lang-harmony main,html.lang-harmony footer{
+  animation:langHarmony .42s cubic-bezier(.22,.61,.21,1) both}
+html.reduce-motion.lang-harmony main,html.reduce-motion.lang-harmony footer{animation:none}
+@media(max-width:760px){
+  .topbar-inner{gap:8px;padding:8px 10px}
+  .top-menus{gap:6px}
+  .brand-glass{padding:8px 12px}
+  .brand-glass img{width:44px}
+  .lang-pill button,.theme-pill button{padding:9px 10px;min-height:44px;font-size:13px}
+  .lang-thumb{transition:transform .42s cubic-bezier(.22,.61,.21,1),width .42s cubic-bezier(.22,.61,.21,1)}
+  /* decorative repaint stops; living/important motion stays */
+  #atmo .neb,.galaxy-glow,.marquee-track,.hero-hint,.dock-bar .ic,
+  .bento-mark,.tl-dot{animation:none}
+  .tap-star{display:none!important}
+}
+@media(max-width:380px){
+  .brand-glass{padding:8px 9px}
+  .brand-glass img{width:36px}
+  .top-menus{gap:4px}
+  .lang-pill button,.theme-pill button{padding:9px 7px;font-size:12px}
+}
+/* ---- day mode: premium light glass, readable everywhere ---- */
+html[data-theme="light"]{--bg:#e8eaf0;--fg:#14161b;--muted:#454a55}
+html[data-theme="light"] body{background:linear-gradient(180deg,#eef0f5,#e2e5ec 55%,#d9dde7)}
+html[data-theme="light"] .topbar-inner,html[data-theme="light"] .dock{
+  background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(255,255,255,.62));
+  border-color:rgba(20,22,28,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 18px 44px rgba(30,32,60,.18)}
+html[data-theme="light"] .card,html[data-theme="light"] .about,
+html[data-theme="light"] .eco,html[data-theme="light"] .world,
+html[data-theme="light"] .stat,html[data-theme="light"] .bento-cell{
+  background:linear-gradient(160deg,rgba(255,255,255,.78),rgba(255,255,255,.55) 55%,rgba(226,230,240,.65));
+  border-color:rgba(20,22,28,.15);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 22px 50px rgba(30,32,60,.16)}
+html[data-theme="light"] .card::before,html[data-theme="light"] .about::before,
+html[data-theme="light"] .eco::before{opacity:.25}
+html[data-theme="light"] .card::after,html[data-theme="light"] .about::after,
+html[data-theme="light"] .eco::after{opacity:.18}
+html[data-theme="light"] .lang-pill,html[data-theme="light"] .theme-pill,
+html[data-theme="light"] .seg,html[data-theme="light"] .chip{
+  background:rgba(20,22,28,.07);border-color:rgba(20,22,28,.16);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 16px rgba(30,32,60,.12)}
+html[data-theme="light"] .menu-thumb,html[data-theme="light"] .lang-thumb{
+  background:linear-gradient(160deg,#ffffff,#eef0f6);
+  border-color:rgba(20,22,28,.18);
+  box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(30,32,60,.22)}
+html[data-theme="light"] .brand-glass{background:rgba(255,255,255,.75);
+  border-color:rgba(20,22,28,.16);box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(30,32,60,.14)}
+html[data-theme="light"] .dock-panel{
+  background:linear-gradient(165deg,rgba(250,251,253,.985),rgba(238,240,246,.99));
+  border-color:rgba(20,22,28,.16);
+  box-shadow:inset 0 1px 0 #fff,0 24px 60px rgba(30,32,60,.28)}
+html[data-theme="light"] .modal{
+  background:linear-gradient(165deg,rgba(250,251,253,.97),rgba(238,240,246,.98));
+  border-color:rgba(20,22,28,.16);box-shadow:0 30px 80px rgba(30,32,60,.30)}
+html[data-theme="light"] .switch{background:rgba(20,22,28,.16);border-color:rgba(20,22,28,.22)}
+html[data-theme="light"] .switch::after{background:linear-gradient(160deg,#ffffff,#dfe3ec)}
+html[data-theme="light"] .switch[aria-checked="true"]{
+  background:linear-gradient(160deg,#2b2e36,#101216);border-color:rgba(20,22,28,.7)}
+html[data-theme="light"] .switch[aria-checked="true"]::after{
+  background:linear-gradient(160deg,#ffffff,#e8ebf2)}
+html[data-theme="light"] .dock-pill{
+  background:linear-gradient(160deg,rgba(255,255,255,.95),rgba(232,235,243,.9));
+  border-color:rgba(20,22,28,.18);box-shadow:inset 0 1px 0 #fff,0 8px 22px rgba(30,32,60,.20)}
+html[data-theme="light"] .cta{color:var(--fg);border-bottom-color:rgba(20,22,28,.65)}
+html[data-theme="light"] .marquee{color:rgba(20,22,28,.34)}
+html[data-theme="light"] #atmo .neb{opacity:.14}
+html[data-theme="light"] .galaxy-glow{opacity:.18}
+html[data-theme="light"] .hero-hint,html[data-theme="light"] .kicker{color:#454a55}
+html[data-theme="light"] input[type="range"]{accent-color:#2b2e36}
+html[data-theme="light"] .dock-bar>a.active,html[data-theme="light"] .dock-bar>button.active{color:#14161b}
+html[data-theme="light"] .dock-panel{background:linear-gradient(165deg,#fbfcfe,#eef0f6)}
+.dock-panel{background:linear-gradient(165deg,#0e0f14,#040508)}

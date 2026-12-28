@@ -84,7 +84,7 @@
       screensaver:"Space screensaver", spaceHint:"Scroll to travel through space",
       offlineNote:"You are offline — this project needs internet to open.",
       updateReady:"A new version of NG7 is ready — tap to update", intro:"Entrance animation",
-      appearance:"Appearance", theme:"Theme", dark:"Dark", light:"Light", stars:"Stars",
+      appearance:"Appearance", theme:"Theme", dark:"Dark", light:"Light", night:"Night", day:"Day", stars:"Stars",
       parallax:"Parallax", glow:"Cursor glow", glassIntensity:"Glass intensity",
       reduceMotion:"Reduce motion", sound:"Sound", language:"Language", install:"Install app",
       share:"Share", copyLink:"Copy link", copied:"Link copied ✓",
@@ -95,7 +95,7 @@
       screensaver:"Écran de veille spatial", spaceHint:"Faites défiler pour voyager",
       offlineNote:"Vous êtes hors ligne — ce projet nécessite Internet.",
       updateReady:"Une nouvelle version de NG7 est prête — touchez pour mettre à jour", intro:"Animation d’entrée",
-      appearance:"Apparence", theme:"Thème", dark:"Sombre", light:"Clair", stars:"Étoiles",
+      appearance:"Apparence", theme:"Thème", dark:"Sombre", light:"Clair", night:"Nuit", day:"Jour", stars:"Étoiles",
       parallax:"Parallaxe", glow:"Halo du curseur", glassIntensity:"Intensité du verre",
       reduceMotion:"Réduire les mouvements", sound:"Son", language:"Langue", install:"Installer l’app",
       share:"Partager", copyLink:"Copier le lien", copied:"Lien copié ✓",
@@ -106,7 +106,7 @@
       screensaver:"شاشة التوقف الفضائية", spaceHint:"انزل للسفر في الفضاء",
       offlineNote:"أنت بدون اتصال — هذا المشروع يحتاج إنترنت ليفتح.",
       updateReady:"نسخة جديدة من NG7 جاهزة — اضغط للتحديث", intro:"أنيميشن الدخول",
-      appearance:"المظهر", theme:"المظهر", dark:"داكن", light:"فاتح", stars:"النجوم",
+      appearance:"المظهر", theme:"المظهر", dark:"داكن", light:"فاتح", night:"ليل", day:"نهار", stars:"النجوم",
       parallax:"حركة العمق", glow:"توهج المؤشر", glassIntensity:"قوة الزجاج",
       reduceMotion:"تقليل الحركة", sound:"الصوت", language:"اللغة", install:"تثبيت التطبيق",
       share:"مشاركة", copyLink:"نسخ الرابط", copied:"تم نسخ الرابط ✓",
@@ -171,7 +171,7 @@
     el.addEventListener("touchend", function (e) {
       var t = e.changedTouches && e.changedTouches[0];
       if (!t) return;
-      e.preventDefault(); /* no echo click / ghost tap / double-tap zoom */
+      if (e.cancelable) e.preventDefault(); /* no echo click; v110 no console error when browser owns scroll */
       finish(t.clientX, t.clientY, e);
     }, { passive: false });
     el.addEventListener("touchcancel", cancel, { passive: true });
@@ -223,14 +223,14 @@
     prefs.reduceMotion = true;
   var langAnimTimer = null;
   function moveLangThumbs() {
-    document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
+    document.querySelectorAll(".lang-pill,.theme-pill").forEach(function (pill) {
       if (pillSuppressed(pill)) return;
-      var thumb = pill.querySelector(".lang-thumb");
+      var thumb = pill.querySelector(".menu-thumb");
       if (!thumb) {
         thumb = document.createElement("span");
-        thumb.className = "lang-thumb"; thumb.setAttribute("aria-hidden", "true");
+        thumb.className = "menu-thumb"; thumb.setAttribute("aria-hidden", "true");
         pill.insertBefore(thumb, pill.firstChild);
-        pill.classList.add("has-lang-thumb");
+        pill.classList.add("has-menu-thumb");
       }
       var active = pill.querySelector('button[aria-pressed="true"]');
       if (!active) return;
@@ -244,7 +244,17 @@
     });
   }
   function animateLangSwitch() {
-    if (isAppLight()) return; /* v105 app-only: language tap answers instantly: no 90-node stagger repaint on phone */
+    if (isPhone()) { /* v110 harmony: indicator glide, RTL flip and
+       content share one 420ms timeline; no 90-node stagger repaint */
+      document.documentElement.classList.remove("lang-harmony");
+      void document.documentElement.offsetWidth;
+      document.documentElement.classList.add("lang-harmony");
+      clearTimeout(langAnimTimer);
+      langAnimTimer = setTimeout(function () {
+        document.documentElement.classList.remove("lang-harmony");
+      }, 460);
+      return;
+    }
     var targets = document.querySelectorAll(
       ".hero > *:not(.orbit), .section-head, .card, .about, .eco, footer > *," +
       " .topbar nav a, .dock-bar > a, .dock-bar > button, .dock-panel h4, .dock-panel .set-row");
@@ -645,6 +655,7 @@
     });
     if (glassRangeEl && document.activeElement !== glassRangeEl)
       glassRangeEl.value = prefs.glass || 1;
+    moveLangThumbs(); /* v110 theme thumb needs aria-pressed first */
     Sky.setLight(prefs.theme === "light");
     Sky.setEnabled(!!prefs.stars && !prefs.reduceMotion, !!prefs.stars);
   }
@@ -655,10 +666,14 @@
       if (typeof scheduleIdle === "function") scheduleIdle();
     });
   });
+  function commitTheme(val) {
+    if (val !== "dark" && val !== "light") return;
+    if (prefs.theme === val) { moveLangThumbs(); blip("click"); return; }
+    prefs.theme = val; savePrefs(); applyPrefs(); blip();
+    requestAnimationFrame(moveLangThumbs);
+  }
   themeBtns.forEach(function (b) {
-    onTap(b, function () {
-      prefs.theme = b.getAttribute("data-theme-val"); savePrefs(); applyPrefs(); blip();
-    });
+    onTap(b, function () { commitTheme(b.getAttribute("data-theme-val")); });
   });
   /* v85 slider: --glass updates instantly, save+full apply debounced
      (was localStorage + sky restart on every input tick = slider lag) */
@@ -669,17 +684,18 @@
     clearTimeout(glassSaveTimer);
     glassSaveTimer = setTimeout(function () { savePrefs(); applyPrefs(); }, 180);
   });
+  function commitLang(next) {
+    if (!UI[next]) return;
+    if (next === lang) { moveLangThumbs(); blip("click"); return; }
+    var y = window.scrollY;
+    lang = next;
+    store.set("ng7-lang", lang);
+    render(); animateLangSwitch(); blip("language");
+    window.scrollTo({ top: y, left: 0, behavior: "instant" });
+    requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
+  }
   langBtns.forEach(function (b) {
-    onTap(b, function () {
-      var next = b.getAttribute("data-lang");
-      if (next === lang) { moveLangThumbs(); blip("click"); return; } /* v106 tap on active language still answers */
-      var y = window.scrollY;
-      lang = next;
-      store.set("ng7-lang", lang);
-      render(); animateLangSwitch(); blip("language");
-      window.scrollTo({ top: y, left: 0, behavior: "instant" });
-      requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
-    });
+    onTap(b, function () { commitLang(b.getAttribute("data-lang")); });
   });
   addEventListener("resize", moveLangThumbs);
   var dock = document.getElementById("dock");
@@ -732,14 +748,17 @@
      centre clamps inside it and stretch is capped near an edge so
      the droplet only ever stretches inward. One clamp shared by
      tap glide, drag and settle, physical coords so RTL = LTR. */
-  var pillPad = null;
-  addEventListener("resize", function () { pillPad = null; }, { passive: true });
-  function clampPill(center, width, stretch) {
-    var bw = dockBar ? dockBar.clientWidth : 0;
+  var pillPads = new WeakMap();
+  addEventListener("resize", function () { pillPads = new WeakMap(); }, { passive: true });
+  function clampPill(center, width, stretch, bar) {
+    bar = bar || dockBar;
+    var bw = bar ? bar.clientWidth : 0;
     if (!bw || !(width > 0)) return { center: center, stretch: stretch || 0 };
+    var pillPad = pillPads.get(bar);
     if (!pillPad) {
-      var cs = getComputedStyle(dockBar);
+      var cs = getComputedStyle(bar);
       pillPad = { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
+      pillPads.set(bar, pillPad);
     }
     var half = width / 2, lo = pillPad.l + half, hi = bw - pillPad.r - half;
     var c = lo > hi ? bw / 2 : Math.max(lo, Math.min(hi, center));
@@ -922,7 +941,8 @@
     document.addEventListener("click", function (e) {
       /* v104 suppress ONLY the dock's own echo click: the old global
          capture lock also swallowed real taps on the top buttons */
-      if (Date.now() < suppressClickUntil && e.target.closest && e.target.closest("#dockBar")) {
+      if (Date.now() < suppressClickUntil && e.target.closest &&
+          e.target.closest("#dockBar,.lang-pill,.theme-pill")) {
         e.preventDefault(); e.stopPropagation();
       }
     }, true);
@@ -1012,12 +1032,12 @@
       return e.target && e.target.closest ? e.target.closest(SEL) : null;
     }
     document.addEventListener("pointermove", function (e) {
-      if (reduced() || scrolling || (IS_APP && e.pointerType === "touch")) return; /* v106 no touch tracking in app */
+      if (reduced() || scrolling || (isPhone() && e.pointerType === "touch")) return; /* v110 no touch tracking on phone */
       var el = surfaceOf(e);
       if (el && !(el.classList.contains("card") && detailOpen())) track(el, e, e.buttons > 0);
     }, { passive: true });
     document.addEventListener("pointerdown", function (e) {
-      if (reduced() || scrolling || (IS_APP && e.pointerType === "touch")) return; /* v106 no touch tracking in app */
+      if (reduced() || scrolling || (isPhone() && e.pointerType === "touch")) return; /* v110 no touch tracking/ripple on phone */
       var el = surfaceOf(e);
       if (el && el.classList.contains("card") && detailOpen()) return;
       if (el) { track(el, e, true); ripple(el, e); }
@@ -1031,7 +1051,7 @@
       var el = surfaceOf(e);
       if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) release(el);
     }, { passive: true });
-    function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap) {
+    function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap, direct) {
       if (!bar || !items.length) return null;
       var st = { id: null, dragging: false, startX: 0, startY: 0, lastX: 0, lastT: 0,
                  cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [],
@@ -1046,12 +1066,12 @@
       function clampCenter(x, width) {
         /* v107 same track clamp as the glide: padding box, not the
            border box the old clamp used (that let it poke out) */
-        return clampPill(x, width, 0).center;
+        return clampPill(x, width, 0, bar).center;
       }
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
         var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16);
-        var cl = clampPill(st.cur, st.width, stretch); /* stretch inward only */
+        var cl = clampPill(st.cur, st.width, stretch, bar); /* stretch inward only */
         st.cur = cl.center; stretch = cl.stretch;
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
@@ -1108,8 +1128,10 @@
         var p = pillOf();
         if (p) p.style.setProperty("--mx",
           (((x - (st.cur - st.width / 2)) / Math.max(st.width, 1)) * 100) + "%");
-        kick();
-      });
+        if (direct) { /* v110 top menus: finger 1:1, no lerp lag */
+          st.cur = st.target; st.width = st.targetWidth; renderPill();
+        } else kick();
+      }, { passive: false });
       function finish(e) {
         if (st.id === null || (e && e.pointerId !== st.id)) return;
         st.id = null;
@@ -1160,7 +1182,37 @@
         }
         movePill(item, true, 620);
       });
-    var langDrags = []; /* v104 language = clean static tap buttons, no sliding segment (only the bottom menu slides) */
+    /* v110 top menus slide (Nabil named them): language + Night/Day,
+       same NG7 mechanics as the dock — grab offset kept, stretch
+       inward clamped in track, settle nearest, no rebound. Settings
+       segmented controls stay static. Commit on release only, so
+       language/theme never flicker mid-drag. */
+    function topMenu(barSel, getIdx, commit) {
+      var bar = document.querySelector(barSel);
+      if (!bar) return null;
+      var items = Array.prototype.slice.call(bar.querySelectorAll("button"));
+      return makeDraggable(bar,
+        function () { return bar.querySelector(".menu-thumb"); }, items,
+        getIdx,
+        function (idx) {
+          items.forEach(function (x, i) {
+            x.classList.toggle("menu-near", i === idx);
+          });
+        },
+        function (item) {
+          items.forEach(function (x) { x.classList.remove("menu-near"); });
+          commit(item);
+        }, true);
+    }
+    var langDrag = topMenu(".topbar .lang-pill",
+      function () {
+        var i = ["ar", "fr", "en"].indexOf(lang); return i < 0 ? 0 : i;
+      },
+      function (item) { commitLang(item.getAttribute("data-lang")); });
+    var themeDrag = topMenu(".topbar .theme-pill",
+      function () { return prefs.theme === "light" ? 1 : 0; },
+      function (item) { commitTheme(item.getAttribute("data-theme-val")); });
+    var langDrags = [langDrag, themeDrag];
     return {
       dockDrag: dockDrag,
       langDrags: langDrags,
@@ -2777,9 +2829,11 @@
     flyBrandToClock(true); /* v80 one smooth path, clock at the same time */
   });
   var tapStars = 0;
-  /* v106 app: no tap star at all (Nabil); website keeps it */
-  if (!IS_APP) document.addEventListener("pointerdown", function (e) {
-    if (tapStars > 6 || e.clientX == null) return;
+  /* v110: no tap star on phone at all (Nabil, website + app);
+     PC mouse keeps the single elegant star */
+  document.addEventListener("pointerdown", function (e) {
+    if (isPhone() || e.pointerType === "touch" ||
+        tapStars > 6 || e.clientX == null) return;
     tapStars++;
     var st = document.createElement("span");
     st.className = "tap-star";
