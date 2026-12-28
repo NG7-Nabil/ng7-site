@@ -868,3 +868,15 @@ body.fx-galaxy .marquee-track,body.fx-galaxy .card::after,
 body.fx-galaxy .about::after,body.fx-galaxy .eco::after,
 body.fx-galaxy .hero-slogan,body.fx-galaxy .chip i,
 body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
+
+/* v102 phone star lag/stutter fix (Nabil POCO video). Isolated under
+   4x CPU throttle: blur(44px) on huge animated nebula layers was the
+   single biggest frame cost (median 83->17ms without it), then
+   background-position/box-shadow decorative animations (83->33ms).
+   Gradients are already soft: no blur needed. Sheen/slogan/chip
+   stay as static luxury on phone; transform/opacity life remains. */
+@media(max-width:760px){
+  #atmo .neb{filter:none;will-change:auto}
+  .card::after,.about::after,.eco::after,.hero-slogan,.chip i{animation:none}
+  #starsFront{z-index:1} /* v102 near stars behind content on phone, depth via parallax */
+}

@@ -1,4 +1,4 @@
-# NG7 — v101
+# NG7 — v102
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -8,6 +8,19 @@ idle analog clock with a living star ring, full Admin (PIN/biometric,
 controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
+
+v102: star lag/stutter + stars-on-top fix (Nabil POCO video).
+Isolated under 4x CPU throttle, phone viewport: blur(44px) on the
+huge animated nebula layers was the biggest frame cost, then
+background-position/box-shadow decorative animations. Phone: no
+nebula blur (gradients already soft), sheen/slogan/chip static
+luxury, front near-stars sparse/faint and BEHIND content, orb
+210 smaller/dimmer particles at DPR 1, front hemisphere dimmed
+with all hero text protected, sky cap 200, governor sheds in
+450ms (two levels on hard drop, orb stride at quality 3) and
+recovers slowly. Median frame 83-117ms -> 16.7ms in throttled
+headless (SwiftShader, not a POCO claim). APK v102 same package
+com.ng7.site, same signing key, installs over v101. SW ng7-v105.
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
 
 v101: NG7 menu + frame stability + APK. Bottom dock is a true
