@@ -1118,7 +1118,7 @@
   });
   var io = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } });
-  }, { threshold: 0.08, rootMargin: "0px 0px 12% 0px" }) : null;
+  }, { threshold: 0.08, rootMargin: "0px 0px 35% 0px" /* v103 reveal earlier: no ghost overlap on fast scroll */ }) : null;
   document.documentElement.classList.add("reveal-armed");
   document.querySelectorAll(".reveal").forEach(function (el) {
     if (io && !prefs.reduceMotion) io.observe(el); else el.classList.add("in");
@@ -1386,7 +1386,7 @@
       var base = Math.round((W * H) / 1600 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 2.1 : 1));
       var phoneCap = Math.min(innerWidth, innerHeight) < 500; /* v63 */
-      var count = Math.max(spaceMode ? 220 : (phoneCap ? 100 : 120), Math.min(spaceMode ? (phoneCap ? 520 : 800) : (phoneCap ? 200 : 420), base)); /* v102 phone sky sparser */
+      var count = Math.max(spaceMode ? 220 : (phoneCap ? 100 : 120), Math.min(spaceMode ? (phoneCap ? 520 : 800) : (phoneCap ? 240 : 420), base)); /* v102 phone sky sparser */
       starLimit = count;
       if (stars.length && oldW && oldH) { /* v76 continuity: scale, don't reseed */
         stars.forEach(function (st) { st.x *= W / oldW; st.y *= H / oldH; });
@@ -1458,7 +1458,7 @@
         return layerCanvas(recycle && recycle[li]);
       });
       var layerCtx = layerCanvases.map(function (c) { return c.getContext("2d"); });
-      var bright = (CONFIG.appearance.starBrightness || 1) * (skyPhone ? 0.78 : 1); /* v102 phone stars calmer */
+      var bright = (CONFIG.appearance.starBrightness || 1) * (skyPhone ? 0.95 : 1); /* v103 star brightness restored, governor keeps frames */
       var bakeN = starLimit ? Math.min(starLimit, stars.length) : stars.length;
       for (var bi = 0; bi < bakeN; bi++) {
         var s = stars[bi];
@@ -1483,8 +1483,8 @@
         var fz = Math.max(0, Math.min(1, s.z));
         var x = ((s.x % (W + 8)) + W + 8) % (W + 8) - 4 + 40;
         var y = ((s.y % (H + 8)) + H + 8) % (H + 8) - 4 + 40;
-        var size = s.r * (s.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (skyPhone ? 0.8 : 1); /* depth haze halo baked in; v102 smaller front stars on phone */
-        fg.globalAlpha = Math.min(1, (s.a * bright * 1.25 + 0.10) * (0.85 + fz * 0.45)) * (isLight ? 0.5 : 1) * (skyPhone ? 0.45 : 1); /* v102 faint front layer on phone */
+        var size = s.r * (s.hero ? 15 : 8.5) * (0.75 + fz * 0.55) * (skyPhone ? 0.9 : 1); /* v103 front star size restored near v101 */
+        fg.globalAlpha = Math.min(1, (s.a * bright * 1.25 + 0.10) * (0.85 + fz * 0.45)) * (isLight ? 0.5 : 1) * (skyPhone ? 0.70 : 1); /* v103 front layer visible again, still behind content */
         fg.drawImage(isLight ? STAR_SPRITES.light : STAR_SPRITES[s.temp],
                      x - size / 2, y - size / 2, size, size);
       }
@@ -3725,7 +3725,7 @@
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
     var slogan = document.querySelector(".hero-slogan");
-    var rnd = p45rand(777), N = innerWidth < 700 ? 210 : 680 /* v102 phone orb lighter (was 300) */ /* v87 PC lighter, slightly larger sprites below */ /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
+    var rnd = p45rand(777), N = innerWidth < 700 ? 280 : 680 /* v103 orb presence restored (v102 210 too dim, v101 300 too much) */ /* v87 PC lighter, slightly larger sprites below */ /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
     for (var i = 0; i < N; i++) {
       /* Fibonacci sphere: even, clear coverage like the screenshot */
       var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
@@ -3733,7 +3733,7 @@
       var shell = 0.94 + rnd() * 0.10;
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
-                  s: (innerWidth < 700 ? .72 : .85) + rnd() * (innerWidth < 700 ? .95 : 1.55), o: (innerWidth < 700 ? .38 : .5) + rnd() * (innerWidth < 700 ? .47 : .5), /* v102 smaller, dimmer phone particles */ tw: rnd() * 6.283, ox: 0, oy: 0,
+                  s: (innerWidth < 700 ? .95 : .85) + rnd() * (innerWidth < 700 ? 1.25 : 1.55), o: (innerWidth < 700 ? .55 : .5) + rnd() * (innerWidth < 700 ? .45 : .5), /* v103 particle size/alpha near v101 */ tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd(), ovx: 0, ovy: 0, lane: 0, swirl: 0 }); /* v76 flee velocity: continuous, no snap */
       var qp = ring[ring.length - 1];
       qp.lane = 1.025 + (qp.o - 0.5) * 0.014 + Math.sin(qp.tw * 3) * 0.003; /* v94 precomputed, was sin/particle/frame */
@@ -3946,7 +3946,7 @@
          (scroll itself stays native 60fps; stars still glide smoothly) */
       orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
       var W = innerWidth, H = innerHeight;
-      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1 : 1.3); /* v102 phone orb DPR 1: soft sprites, far fewer pixels */
+      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1.15 : 1.3); /* v103 orb DPR back to v101 clarity */
       var tw = Math.round(W * dpr), th = Math.round(H * dpr);
       if (tw !== orbCvW || Math.abs(th - orbCvH) > 140 * dpr) {
         orbCvW = tw; orbCvH = th;
@@ -4164,7 +4164,7 @@
       var fleeBaseR = pcMouse ? 218 : 150;
       var fleeSpeedK = 1 + Math.min(orbMouse.speed / (pcMouse ? 820 : 1100), pcMouse ? 1.18 : 0.85);
       var fleeMul = orbMouse.touch ? 0.55 : pcMouse ? 1.82 : 1;
-      var dsK = W < 700 ? 3.9 : 4.9, orbRB = orbR * breathe; /* v102 phone dots luxury-small, not snowballs */
+      var dsK = W < 700 ? 4.7 : 4.9, orbRB = orbR * breathe; /* v102 phone dots luxury-small, not snowballs */
       var shapeCa = R * ca, shapeSa = R * sa, twBase = now * 0.0016;
       var bMinX = 1e9, bMinY = 1e9, bMaxX = -1e9, bMaxY = -1e9;
       var fMinX = 1e9, fMinY = 1e9, fMaxX = -1e9, fMaxY = -1e9;
@@ -4244,7 +4244,7 @@
         var tw = prefs.reduceMotion ? .9 : .68 + .32 * Math.sin(twBase + q.tw);
         var d01 = (depth + 1) / 2;
         var size = q.s * (0.62 + d01 * 0.85) * (1 - ei * 0.18);
-        var alpha = Math.min(1, q.o * tw * (W < 700 ? 1.05 : 1.3) * (1 - 0.38 * ei) * (0.48 + d01 * 0.72)); /* v102 phone orb alpha calmer */
+        var alpha = Math.min(1, q.o * tw * (W < 700 ? 1.35 : 1.3) * (1 - 0.38 * ei) * (0.48 + d01 * 0.72)); /* v102 phone orb alpha calmer */
         /* v76 depth/text dimming blend gradually — no pop crossing equator or letters */
         if (x < -36 || x > W + 36 || yy < -36 || yy > H + 36) continue; /* v77 cull offscreen */
         var bf = depth <= -0.09 ? 0 : depth >= 0.09 ? 1 : smooth01((depth + 0.09) / 0.18); /* v94 */
@@ -4259,9 +4259,9 @@
             var dys = Math.max(sr.top - yy, 0, yy - sr.bottom);
             rd = Math.min(rd, dxs * dxs + dys * dys);
           }
-          textDim = rd >= 5184 ? 1 : 0.05 + 0.95 * smooth01(Math.sqrt(rd) / 72); /* v102 wider, deeper text protection */
+          textDim = rd >= 3136 ? 1 : 0.10 + 0.90 * smooth01(Math.sqrt(rd) / 56); /* v103 text protected, sphere still alive around it */
         }
-        var frontA = alpha * bf * (1 - ei) * textDim * (W < 700 ? 0.65 : 1); /* v102 front stars never sit bright on phone text */
+        var frontA = alpha * bf * (1 - ei) * textDim * (W < 700 ? 0.95 : 1); /* v103 front hemisphere present, dimmed only over text */
         var backA = alpha * (1 - bf * (1 - ei));
         var ds = size * dsK; /* v87 PC fewer, slightly larger dots: same clear orb */
         if (backA > 0.002) {
