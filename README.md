@@ -1,4 +1,4 @@
-# NG7 — v104
+# NG7 — v105
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,19 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v105: split website vs app (Nabil: do not cripple the website to
+match the laggier app). Website (Chrome/PWA) full richness restored:
+orb 280 DPR 1.15, sky 240/520, nebula/marquee/orbit/grain alive,
+gradual clock, richer 1.5s one-timeline entry. App (APK WebView,
+?ng7app=1 flag) keeps the lighter v104 profile (orb 190 DPR 1, sky
+170/380, static decor, blur 4px, fast governor/clock) plus native
+fixes: highest display refresh requested (preferredRefreshRate +
+setRequestedFrameRate API 35), explicit hardware acceleration +
+hardware layer, renderer priority important, onPause/onResume.
+Shared fixes kept both: top buttons work, language static taps,
+stars off top bar, liquid dock menu, no-ghost entry. SW ng7-v108.
+APK v105 same package/signing, installs over v104.
 
 v104: phone-light edition (Nabil POCO video: top buttons dead, lag,
 stars over the top, entry a chicken). Top buttons fixed: dock click
@@ -20,7 +33,7 @@ than PC: orb 190 particles DPR 1, sky cap 170, static nebula/
 marquee/orbit, no grain layer, blur 4px bars, faster governor.
 PC unchanged except language static + click-suppress scope. APK v104
 same package com.ng7.site, same signing key, installs over v103.
-SW ng7-v107.
+SW ng7-v108.
 
 v103: restore look v102 washed out; black glass identity back.
 

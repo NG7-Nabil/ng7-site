@@ -455,7 +455,6 @@ body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .s
 .modal::after{transition:none}
 :root{--ease20:cubic-bezier(.32,.72,0,1)}
 .card.detail-source{transition:none}
-#modalBody{} /* v94 no permanent will-change layer while closed */
 .brand-glass{position:relative;display:inline-flex;align-items:center;padding:6px 14px;border-radius:999px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.05);transition:transform .25s var(--ease20)}
 .brand-glass:active{transform:scale(.96)}
 .brand-glass img{width:58px;height:auto;display:block;position:relative;z-index:1}
@@ -694,7 +693,7 @@ body.is-scrolling .card::after,body.is-scrolling .about::after,body.is-scrolling
 #cursorLight.on{opacity:1}
 .glass{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -18px 34px rgba(120,145,205,.05),0 24px 60px rgba(0,0,0,.45)}
 .card{position:relative;overflow:hidden}
-.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.85;background:radial-gradient(420px 240px at 85% -10%,color-mix(in srgb,var(--accent,#c9d2e4) 16%,transparent),transparent 65%)}
+.card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.85;background:radial-gradient(420px 240px at 85% -10%,color-mix(in srgb,var(--accent,#c9d2e4) 9%,transparent),transparent 65%)}
 .card:hover{border-color:color-mix(in srgb,var(--accent,#c9d2e4) 45%,rgba(255,255,255,.14))}
 .reveal{transition:opacity .95s var(--lux),transform .95s var(--lux)} /* v83 no filter transition: costly, nothing to animate */
 .section-head h2{text-shadow:0 0 34px rgba(170,190,235,.14)}
@@ -899,11 +898,12 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   .reveal{transition:opacity .5s var(--lux),transform .5s var(--lux)} /* v103 no ghost overlap fast scroll */
 }
 
-/* v104 phone-light edition (Nabil POCO video: top buttons dead, lag,
-   stars flying over the top, entry a chicken). Phone is NOT a shrunk
-   PC: fewer particles, no animated nebula/marquee/grain, simpler
-   transitions, entry = hero itself in one chained timeline.
-   PC rules above are untouched; everything here is max-width:760px. */
+/* v105 split website vs app (Nabil: website must not be crippled to
+   match the laggier app). Shared phone fixes stay for both: stars off
+   the top bar, real tap targets, static language, one-timeline entry.
+   Lightening (static decor, no grain, blur 4px, fast clock) is
+   body.ng7-app only; the website keeps nebula/marquee/orbit/grain
+   life and richer entry. */
 @media(max-width:760px){
   /* stars never sit over the top bar / small logo / language */
   #sky,.ring-back,.ring-front,#starsFront{
@@ -912,24 +912,31 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   body.clock-gradual .ring-back,body.clock-gradual .ring-front{
     -webkit-mask-image:none;mask-image:none} /* clock circle keeps its stars */
   /* top buttons: real tap targets, instant static language state */
-  .topbar-inner{position:relative;z-index:2;min-height:54px;
+  .topbar-inner{position:relative;z-index:2;min-height:54px}
+  body.ng7-app .topbar-inner,body.ng7-app .dock{
     -webkit-backdrop-filter:blur(4px) saturate(1.15)!important;
-    backdrop-filter:blur(4px) saturate(1.15)!important}
-  .dock{-webkit-backdrop-filter:blur(4px) saturate(1.15)!important;
     backdrop-filter:blur(4px) saturate(1.15)!important}
   .brand-glass{padding:10px 16px;touch-action:manipulation}
   .lang-pill button{padding:9px 11px;min-height:38px;touch-action:manipulation}
   .lang-thumb{transition:none} /* v104 static selected state, no slide */
   .lang-pill,.lang-seg{cursor:default}
-  /* lighter decor: static nebula/marquee/orbit, no grain layer */
-  #atmo .neb,.galaxy-glow,.marquee-track,.orbit i,.bento-mark,.tl-dot{animation:none}
-  body::after{display:none}
-  .reveal{transition:opacity .38s var(--lux),transform .38s var(--lux)}
-  /* clock arrives/leaves at phone pace, not PC gradual */
-  #screensaver{transition:opacity .95s cubic-bezier(.22,.61,.21,1)}
-  body.clock-gradual header.topbar,body.clock-gradual main,
-  body.clock-gradual footer,body.clock-gradual .dock-wrap{
+  /* app-only lighter decor: static nebula/marquee/orbit, no grain */
+  body.ng7-app #atmo .neb,body.ng7-app .galaxy-glow,
+  body.ng7-app .marquee-track,body.ng7-app .orbit i,
+  body.ng7-app .bento-mark,body.ng7-app .tl-dot{animation:none}
+  body.ng7-app::after{display:none}
+  body.ng7-app .reveal{transition:opacity .38s var(--lux),transform .38s var(--lux)}
+  /* app clock at phone pace; website keeps gradual clock */
+  body.ng7-app #screensaver{transition:opacity .95s cubic-bezier(.22,.61,.21,1)}
+  body.ng7-app.clock-gradual header.topbar,body.ng7-app.clock-gradual main,
+  body.ng7-app.clock-gradual footer,body.ng7-app.clock-gradual .dock-wrap{
     transition:opacity .9s cubic-bezier(.22,.61,.21,1)}
+  /* website entry richer: orb canvases breathe in with the logo */
+  body.intro-phone:not(.ng7-app) .ring-back,
+  body.intro-phone:not(.ng7-app) .ring-front{
+    animation:introRise 1.05s var(--ease20) .12s both}
+  body.intro-phone:not(.ng7-app) .logo-btn{
+    animation:introRise .9s var(--ease20) .1s both}
   /* falcon entry: no opaque overlay, no second logo/ring/sheen block;
      topbar -> logo -> words -> dock, one chained timeline ~1.1s */
   body.intro-phone #intro{background:transparent;pointer-events:none;animation:none}
@@ -945,4 +952,14 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   body.intro-phone .hero-hint{animation:introRise .55s var(--ease20) .56s both}
   body.intro-phone .dock-wrap{animation:dockRise20 .6s var(--ease20) .48s both}
   body.intro-phone .card{animation:none}
+}
+
+/* v105 PC cards: transparent glass, not foggy/milky (Nabil PC note).
+   White layer stack was bg .055 + ::before five gradients + ::after
+   radial/sheen always on + accent 16% = fog. PC only; phone kept. */
+@media(min-width:761px){
+  .card{background:linear-gradient(160deg,rgba(255,255,255,.030),rgba(255,255,255,.012) 46%,rgba(0,0,0,.16))}
+  .card::before{opacity:.45}
+  .card::after{opacity:.32}
+  .card:hover::after,.card:focus-within::after{opacity:.65}
 }

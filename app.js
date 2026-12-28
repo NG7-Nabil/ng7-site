@@ -118,8 +118,16 @@
     document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false });
   });
   if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (err) {} }
-  var phoneLight = window.matchMedia("(max-width:760px)"); /* v104 phone is its own lighter edition, not a shrunk PC */
-  function isPhoneLight() { return phoneLight.matches; }
+  var phoneLight = window.matchMedia("(max-width:760px)");
+  /* v105 split: website (Chrome/PWA) keeps full richness; only the
+     native app (WebView, flag injected by MainActivity) runs lighter.
+     WebView lags Chrome by architecture, so the app sheds work the
+     website does not have to. */
+  var IS_APP = window.__NG7_APP__ === true || /[?&]ng7app=1(?:&|$)/.test(location.search);
+  if (IS_APP) { window.__NG7_APP__ = true;
+    if (document.body) document.body.classList.add("ng7-app"); }
+  function isPhone() { return phoneLight.matches; }
+  function isAppLight() { return IS_APP && phoneLight.matches; }
   function physLeft(el, bar) {
     return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
   }
@@ -172,7 +180,7 @@
     });
   }
   function animateLangSwitch() {
-    if (isPhoneLight()) return; /* v104 top language tap answers instantly: no 90-node stagger repaint on phone */
+    if (isAppLight()) return; /* v105 app-only: language tap answers instantly: no 90-node stagger repaint on phone */
     var targets = document.querySelectorAll(
       ".hero > *:not(.orbit), .section-head, .card, .about, .eco, footer > *," +
       " .topbar nav a, .dock-bar > a, .dock-bar > button, .dock-panel h4, .dock-panel .set-row");
@@ -332,7 +340,7 @@
   var flipSource = null;
   var detailState = "closed", detailEnd = null, detailStart = null;
   var DETAIL_EASE = "cubic-bezier(.32,.72,0,1)";
-  var DETAIL_OPEN_MS = 580, DETAIL_CLOSE_MS = 540; /* v68 silky open/close */ /* v66 smoother card detail, direct no rebound */
+  var DETAIL_OPEN_MS = 580, DETAIL_CLOSE_MS = 620; /* v105 closing especially smooth */ /* v68 silky open/close */ /* v66 smoother card detail, direct no rebound */
   var detailProgress = 0, detailRaf = 0, detailAnim = null;
   function detailEase(x) {
     if (x <= 0) return 0; if (x >= 1) return 1;
@@ -344,7 +352,7 @@
       t -= (cx - x) / d;
     }
     var y = 3 * (1 - t) * (1 - t) * t * .72 + 3 * (1 - t) * t * t * 1 + t * t * t;
-    return y * y * (3 - 2 * y) * 0.35 + y * 0.65; /* v68 soft start+landing */
+    return y; /* v105 pure direct ease: no velocity kink mid-close, no rebound */
   }
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function setSkyPaused(on) {
@@ -392,6 +400,9 @@
     modalBody.style.opacity = body.toFixed(3);
     modalBody.style.transform = "translate3d(0," + ((1 - body) * 14).toFixed(1) + "px,0)";
     if (flipSource) flipSource.style.opacity = p < .38 ? ((.38 - p) / .38).toFixed(3) : "0"; /* v68 source melts back gradually */
+    /* v105 modal melts into the source card at the end of closing
+       (and out of it at open start): no hard swap, no foggy scaled text */
+    modalEl.style.opacity = p < .2 ? (.3 + .7 * (p / .2)).toFixed(3) : "1";
     /* v85 no debug object allocation per animation frame */
   }
   function stopDetailAnim() {
@@ -486,7 +497,7 @@
       modalBack.setAttribute("aria-hidden", "true");
       document.documentElement.classList.remove("detail-lock");
       if (flipSource) { flipSource.classList.remove("detail-source"); flipSource.style.opacity = ""; }
-      modalEl.style.cssText = ""; modalBody.style.opacity = ""; modalBody.style.transform = "";
+      modalEl.style.cssText = ""; modalEl.style.opacity = ""; modalBody.style.opacity = ""; modalBody.style.transform = "";
       modalBack.style.backgroundColor = "";
       var backTo = flipSource;
       flipSource = null; detailState = "closed"; detailProgress = 0;
@@ -1381,7 +1392,7 @@
       var base = Math.round((W * H) / 1600 * (CONFIG.starfield.density || 1) * QUALITY[quality].density
                             * (spaceMode ? 2.1 : 1));
       var phoneCap = Math.min(innerWidth, innerHeight) < 500; /* v63 */
-      var count = Math.max(spaceMode ? 220 : (phoneCap ? 100 : 120), Math.min(spaceMode ? (phoneCap ? 380 : 800) : (phoneCap ? 170 : 420), base)); /* v102 phone sky sparser */
+      var count = Math.max(spaceMode ? 220 : (phoneCap ? 100 : 120), Math.min(spaceMode ? (phoneCap ? (IS_APP ? 380 : 520) : 800) : (phoneCap ? (IS_APP ? 170 : 240) : 420), base)); /* v102 phone sky sparser */
       starLimit = count;
       if (stars.length && oldW && oldH) { /* v76 continuity: scale, don't reseed */
         stars.forEach(function (st) { st.x *= W / oldW; st.y *= H / oldH; });
@@ -1522,7 +1533,7 @@
          BEFORE frames drop — at 60, 90 or 120Hz alike. Upgrades
          need sustained headroom so quality never thrashes. */
       if (dt > 0.002 && dt < refreshEst) refreshEst = dt;
-      if (now - fpsWindowStart > (innerWidth < 760 ? 320 : 450) && /* v102 governor reacts in half the time */
+      if (now - fpsWindowStart > (isAppLight() ? 320 : 450) && /* v102 governor reacts in half the time */
           !document.body.classList.contains("is-scrolling")) { /* v77 quality changes only when settled: resizing canvases mid-scroll was a hitch */
         var fps = fpsFrames / Math.max(fpsAcc, 0.001);
         var refresh = Math.min(144, Math.max(50, 1 / Math.max(refreshEst, 0.004)));
@@ -2668,7 +2679,7 @@
     }, 650);
     var now = Date.now();
     if (ssActive || brandFlying || fxActive || spaceActive ||
-        modalBack.classList.contains("open") || now - brandClockAt < (isPhoneLight() ? 2600 : 4000))
+        modalBack.classList.contains("open") || now - brandClockAt < (isAppLight() ? 2600 : 4000))
       return; /* spam: squash only */
     brandClockAt = now;
     blip("click");
@@ -3215,7 +3226,7 @@
     var anim = null;
     try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: isPhoneLight() ? 950 : 1600, easing: "linear", fill: "forwards" }); }
+      { duration: isAppLight() ? 950 : 1600, easing: "linear", fill: "forwards" }); }
     catch (e) { anim = null; } /* v90 fallback timer below still lands it */
     var finished = false;
     var done = function () {
@@ -3253,7 +3264,7 @@
     var anim = null;
     try { anim = clone.animate(
       logoFlightFrames(from, to, 1, 1),
-      { duration: isPhoneLight() ? 950 : 1600, easing: "linear", fill: "forwards" }); }
+      { duration: isAppLight() ? 950 : 1600, easing: "linear", fill: "forwards" }); }
     catch (e) { anim = null; }
     var finished = false;
     var done = function () {
@@ -3559,12 +3570,12 @@
       return;
     }
     document.body.classList.add("intro-playing");
-    if (isPhoneLight()) {
-      /* v104 falcon entry on phone: hero itself rises in one chained
-         timeline (~1.1s), no opaque overlay, no second logo, no ring,
-         no sheen block, no late text jump; tap still fast-forwards */
+    if (isPhone()) {
+      /* v104 falcon entry kept both profiles: hero itself rises in one
+         chained timeline, no opaque overlay/second logo/ghost; website
+         entry richer/longer, app entry lighter/shorter (v105 split) */
       document.body.classList.add("intro-phone");
-      startIntroClock(1250);
+      startIntroClock(IS_APP ? 1250 : 1500);
       return;
     }
     startIntroClock(2200);
@@ -3728,7 +3739,7 @@
     document.body.appendChild(back); document.body.appendChild(front);
     P45.ringCv = back; P45.scrollCv = front; P45.blend = 0;
     var slogan = document.querySelector(".hero-slogan");
-    var rnd = p45rand(777), N = innerWidth < 700 ? 190 : 680 /* v103 orb presence restored (v102 210 too dim, v101 300 too much) */ /* v87 PC lighter, slightly larger sprites below */ /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
+    var rnd = p45rand(777), N = innerWidth < 700 ? (IS_APP ? 190 : 280) : 680 /* v103 orb presence restored (v102 210 too dim, v101 300 too much) */ /* v87 PC lighter, slightly larger sprites below */ /* v83 phone: fewer sprites, same clear orb */, ring = []; /* v63 phone lighter, same big clear orb (slightly larger dots below) */
     for (var i = 0; i < N; i++) {
       /* Fibonacci sphere: even, clear coverage like the screenshot */
       var yy0 = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - yy0 * yy0));
@@ -3736,7 +3747,7 @@
       var shell = 0.94 + rnd() * 0.10;
       ring.push({ px: Math.cos(th) * rad * shell, py: yy0 * shell,
                   pz: Math.sin(th) * rad * shell,
-                  s: (innerWidth < 700 ? 1.05 : .85) + rnd() * (innerWidth < 700 ? 1.35 : 1.55), o: (innerWidth < 700 ? .62 : .5) + rnd() * (innerWidth < 700 ? .38 : .5), /* v103 particle size/alpha near v101 */ tw: rnd() * 6.283, ox: 0, oy: 0,
+                  s: (innerWidth < 700 ? (IS_APP ? 1.05 : .95) : .85) + rnd() * (innerWidth < 700 ? (IS_APP ? 1.35 : 1.25) : 1.55), o: (innerWidth < 700 ? (IS_APP ? .62 : .55) : .5) + rnd() * (innerWidth < 700 ? (IS_APP ? .38 : .45) : .5), /* v103 particle size/alpha near v101 */ tw: rnd() * 6.283, ox: 0, oy: 0,
                   delay: rnd(), ovx: 0, ovy: 0, lane: 0, swirl: 0 }); /* v76 flee velocity: continuous, no snap */
       var qp = ring[ring.length - 1];
       qp.lane = 1.025 + (qp.o - 0.5) * 0.014 + Math.sin(qp.tw * 3) * 0.003; /* v94 precomputed, was sin/particle/frame */
@@ -3949,7 +3960,7 @@
          (scroll itself stays native 60fps; stars still glide smoothly) */
       orbFrameNo++; /* v76 every frame: skipping frames made motion choppy */
       var W = innerWidth, H = innerHeight;
-      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? 1 : 1.3); /* v103 orb DPR back to v101 clarity */
+      var dpr = Math.min(devicePixelRatio || 1, W < 700 ? (IS_APP ? 1 : 1.15) : 1.3); /* v103 orb DPR back to v101 clarity */
       var tw = Math.round(W * dpr), th = Math.round(H * dpr);
       if (tw !== orbCvW || Math.abs(th - orbCvH) > 140 * dpr) {
         orbCvW = tw; orbCvH = th;
@@ -4171,7 +4182,7 @@
       var shapeCa = R * ca, shapeSa = R * sa, twBase = now * 0.0016;
       var bMinX = 1e9, bMinY = 1e9, bMaxX = -1e9, bMaxY = -1e9;
       var fMinX = 1e9, fMinY = 1e9, fMaxX = -1e9, fMaxY = -1e9;
-      var orbStride = (W < 700 && window.NG7Sky && NG7Sky.quality() >= 2) ? 2 : 1; /* v102 governor sheds orb density before frames */
+      var orbStride = (W < 700 && window.NG7Sky && NG7Sky.quality() >= (IS_APP ? 2 : 3)) ? 2 : 1; /* v102 governor sheds orb density before frames */
       for (var i = 0; i < N; i += orbStride) {
         var q = ring[i];
         /* rotate sphere point: Y spin then X tilt; depth = z after rotation */
