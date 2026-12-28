@@ -699,7 +699,7 @@ body.is-scrolling .card::after,body.is-scrolling .about::after,body.is-scrolling
 .reveal{transition:opacity .95s var(--lux),transform .95s var(--lux)} /* v83 no filter transition: costly, nothing to animate */
 .section-head h2{text-shadow:0 0 34px rgba(170,190,235,.14)}
 body.is-scrolling #atmo .neb,body.is-scrolling .galaxy-glow{animation-play-state:paused}
-@media(max-width:760px){#atmo .neb{filter:blur(44px);opacity:.38}#cursorLight{display:none}}
+@media(max-width:760px){#cursorLight{display:none}}
 html.reduce-motion #atmo .neb,html.reduce-motion .galaxy-glow{animation:none}
 html.reduce-motion #cursorLight{display:none}
 @media(prefers-reduced-motion:reduce){#atmo .neb,.galaxy-glow{animation:none}#cursorLight{display:none}}
@@ -897,4 +897,52 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   .card::before,.about::before,.eco::before{opacity:.45}
   .card::after,.about::after,.eco::after{opacity:.35} /* v103 frozen sheen no longer paints gray band */
   .reveal{transition:opacity .5s var(--lux),transform .5s var(--lux)} /* v103 no ghost overlap fast scroll */
+}
+
+/* v104 phone-light edition (Nabil POCO video: top buttons dead, lag,
+   stars flying over the top, entry a chicken). Phone is NOT a shrunk
+   PC: fewer particles, no animated nebula/marquee/grain, simpler
+   transitions, entry = hero itself in one chained timeline.
+   PC rules above are untouched; everything here is max-width:760px. */
+@media(max-width:760px){
+  /* stars never sit over the top bar / small logo / language */
+  #sky,.ring-back,.ring-front,#starsFront{
+    -webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 62px,#000 116px);
+    mask-image:linear-gradient(180deg,transparent 0,transparent 62px,#000 116px)}
+  body.clock-gradual .ring-back,body.clock-gradual .ring-front{
+    -webkit-mask-image:none;mask-image:none} /* clock circle keeps its stars */
+  /* top buttons: real tap targets, instant static language state */
+  .topbar-inner{position:relative;z-index:2;min-height:54px;
+    -webkit-backdrop-filter:blur(4px) saturate(1.15)!important;
+    backdrop-filter:blur(4px) saturate(1.15)!important}
+  .dock{-webkit-backdrop-filter:blur(4px) saturate(1.15)!important;
+    backdrop-filter:blur(4px) saturate(1.15)!important}
+  .brand-glass{padding:10px 16px;touch-action:manipulation}
+  .lang-pill button{padding:9px 11px;min-height:38px;touch-action:manipulation}
+  .lang-thumb{transition:none} /* v104 static selected state, no slide */
+  .lang-pill,.lang-seg{cursor:default}
+  /* lighter decor: static nebula/marquee/orbit, no grain layer */
+  #atmo .neb,.galaxy-glow,.marquee-track,.orbit i,.bento-mark,.tl-dot{animation:none}
+  body::after{display:none}
+  .reveal{transition:opacity .38s var(--lux),transform .38s var(--lux)}
+  /* clock arrives/leaves at phone pace, not PC gradual */
+  #screensaver{transition:opacity .95s cubic-bezier(.22,.61,.21,1)}
+  body.clock-gradual header.topbar,body.clock-gradual main,
+  body.clock-gradual footer,body.clock-gradual .dock-wrap{
+    transition:opacity .9s cubic-bezier(.22,.61,.21,1)}
+  /* falcon entry: no opaque overlay, no second logo/ring/sheen block;
+     topbar -> logo -> words -> dock, one chained timeline ~1.1s */
+  body.intro-phone #intro{background:transparent;pointer-events:none;animation:none}
+  body.intro-phone .intro-center{display:none}
+  body.intro-phone main{animation:none}
+  body.intro-phone .topbar{animation:introDrop .55s var(--ease20) .05s both}
+  body.intro-phone .logo-btn{animation:introRise .7s var(--ease20) .08s both}
+  body.intro-phone .hero-kicker{animation:introRise .55s var(--ease20) .16s both}
+  body.intro-phone .hero-slogan .slogan-word{opacity:0;
+    animation:wordIn .5s var(--ease20) calc(.24s + var(--i)*.05s) both}
+  body.intro-phone .hero-sub{animation:introRise .55s var(--ease20) .42s both}
+  body.intro-phone .cta{animation:introRise .55s var(--ease20) .5s both}
+  body.intro-phone .hero-hint{animation:introRise .55s var(--ease20) .56s both}
+  body.intro-phone .dock-wrap{animation:dockRise20 .6s var(--ease20) .48s both}
+  body.intro-phone .card{animation:none}
 }
