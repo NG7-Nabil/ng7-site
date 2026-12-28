@@ -1,4 +1,4 @@
-# NG7 — v100
+# NG7 — v101
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -9,6 +9,18 @@ controls everything), AR/EN/FR, offline PWA. Vanilla HTML/CSS/JS.
 
 Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v101: NG7 menu + frame stability + APK. Bottom dock is a true
+liquid indicator: tap glides from its current place (never to the
+finger), droplet stretch mid-flight, exact-centre settle, no
+rebound; drag keeps grab offset 1:1, release settles nearest;
+tap between options picks nearest. One timeline: pill + section
+travel / menu panel share start, duration, easing. Refresh-aware
+frame governor (60/90/120Hz) sheds star density/DPR before frames
+drop; QR deferred off menu-open frame. Nothing removed. APK:
+com.ng7.site v101 (versionCode 101), site bundled fully offline,
+Admin via long-press launcher shortcut, external links open in
+browser. SW ng7-v104.
 
 v100: empty-space fix (Nabil video). World cards were created
 after the reveal observer was armed and never observed, so they

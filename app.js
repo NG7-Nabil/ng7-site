@@ -611,7 +611,10 @@
     dock.classList.toggle("open", open);
     menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
     dockPanel.setAttribute("aria-hidden", open ? "false" : "true");
-    if (open) drawQR();
+    if (open) { /* v101 QR off the open frame: panel glides first */
+      if (window.requestIdleCallback) requestIdleCallback(drawQR, { timeout: 600 });
+      else setTimeout(drawQR, 120);
+    }
   }
   menuBtn.addEventListener("click", function () {
     var opening = !dock.classList.contains("open");
@@ -640,21 +643,89 @@
   addEventListener("scrollend", function () {
     if (pillTapTarget && Date.now() >= pillTapLockUntil) pillTapTarget = null;
   }, { passive: true });
-  function movePill(el, force) {
+  /* v101 liquid indicator engine: ONE timeline drives the pill and
+     the content change. Tap: glides from where it is (never teleports
+     to or centres on the finger), stretches like a droplet mid-flight,
+     settles exactly on the option centre, direct easing, no rebound.
+     Behaviour only from the reel — menu content stays NG7's own. */
+  var pillState = { center: null, width: 0, raf: 0, anim: null };
+  function pillEase(t) { return t * t * t * (t * (t * 6 - 15) + 10); } /* smootherstep: gentle start, direct settle, no overshoot, bounded frame step */
+  function renderPillAt(center, width, stretch) {
+    pillState.center = center; pillState.width = width;
+    dockPill.style.width = width + "px";
+    dockPill.style.left = "0";
+    dockPill.style.transform = "translateX(" + (center - width / 2) + "px) scale(" +
+      (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
+  }
+  function pillCurrent(el) {
+    if (pillState.center !== null && pillState.width > 0) return pillState;
+    var from = dockItems.filter(function (i) { return i.classList.contains("active"); })[0] || el;
+    return { center: physCenter(from, dockBar), width: from.offsetWidth };
+  }
+  function glidePill(el, duration) {
+    if (!dockPill || !el) return;
+    var cur = pillCurrent(el);
+    var toC = physCenter(el, dockBar), toW = el.offsetWidth;
+    var dist = Math.abs(toC - cur.center);
+    dockPill.classList.add("on");
+    if (prefs.reduceMotion || dist < 0.5) {
+      if (pillState.raf) cancelAnimationFrame(pillState.raf);
+      pillState.raf = 0; pillState.anim = null;
+      document.body.classList.remove("pill-gliding");
+      renderPillAt(toC, toW, 0);
+      return;
+    }
+    var dur = duration || Math.max(340, Math.min(520, 300 + dist * 0.9));
+    var fromC = cur.center, fromW = cur.width;
+    var stretchMax = Math.min(dist / 1400, 0.15);
+    var start = performance.now();
+    pillState.anim = { fromC: fromC, toC: toC, dur: dur, start: start };
+    document.body.classList.add("pill-gliding");
+    if (pillState.raf) cancelAnimationFrame(pillState.raf);
+    (function step(now) {
+      var t = Math.min(1, (now - start) / dur);
+      var e = pillEase(t);
+      var stretch = Math.sin(Math.PI * t) * stretchMax;
+      renderPillAt(fromC + (toC - fromC) * e, fromW + (toW - fromW) * e, stretch);
+      if (t < 1) { pillState.raf = requestAnimationFrame(step); }
+      else {
+        pillState.raf = 0; pillState.anim = null;
+        document.body.classList.remove("pill-gliding");
+        renderPillAt(toC, toW, 0); /* exact centre, exact width */
+      }
+    })(start);
+  }
+  /* v101 one-timeline section travel: same start/duration/easing as
+     the pill glide; user wheel/touch cancels instantly. */
+  var scrollAnim = 0;
+  function travelTo(el, duration) {
+    var href = el.getAttribute("href");
+    if (!href || href.charAt(0) !== "#") return;
+    var target = href === "#top" ? 0 :
+      Math.max(0, (document.getElementById(href.slice(1)) || {}).offsetTop - 84 || 0);
+    var from = scrollY, dist = Math.abs(target - from);
+    try { history.pushState(null, "", href); } catch (e) { location.hash = href; }
+    if (prefs.reduceMotion || dist < 2) { scrollTo({ top: target, behavior: "instant" }); return; }
+    var start = performance.now();
+    if (scrollAnim) cancelAnimationFrame(scrollAnim);
+    (function step(now) {
+      var t = Math.min(1, (now - start) / duration);
+      scrollTo({ top: from + (target - from) * pillEase(t), behavior: "instant" });
+      if (t < 1) scrollAnim = requestAnimationFrame(step); else scrollAnim = 0;
+    })(start);
+  }
+  ["wheel", "touchstart"].forEach(function (ev) {
+    addEventListener(ev, function () {
+      if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = 0; }
+    }, { passive: true });
+  });
+  function movePill(el, force, duration) {
     if (!dockPill || !el) return;
     if (!force && pillSuppressed(dockBar)) return;
     if (!force && pillLocked() && el !== pillTapTarget) return;
     if (force) lockPillTo(el);
     dockItems.forEach(function (i) { i.classList.toggle("active", i === el); });
-    var w = el.offsetWidth + "px";
-    var tr = "translateX(" + physLeft(el, dockBar) + "px)";
-    if (dockPill.style.width !== w ||
-        (dockPill.style.transform !== tr && dockPill.style.transform !== tr + " scale(1,1)")) {
-      dockPill.style.width = w;
-      dockPill.style.left = "0";
-      dockPill.style.transform = tr;
-    }
-    dockPill.classList.add("on");
+    glidePill(el, duration);
   }
   function movePillToActive() {
     var el = dockItems.filter(function (i) { return i.classList.contains("active"); })[0] ||
@@ -667,7 +738,40 @@
     var el = dockItems.filter(function (i) { return i.getAttribute("href") === h; })[0] || dockItems[0];
     movePill(el);
   }
-  dockItems.forEach(function (i) { i.addEventListener("click", function () { movePill(i, true); }); });
+  dockItems.forEach(function (i) {
+    i.addEventListener("click", function (e) {
+      if (i === menuBtn) { movePill(i, true, 620); return; } /* panel timeline */
+      var href = i.getAttribute("href");
+      if (href && href.charAt(0) === "#") {
+        e.preventDefault();
+        var dur = prefs.reduceMotion ? 0 : 560;
+        movePill(i, true, dur || undefined);
+        travelTo(i, dur || 1);
+      } else movePill(i, true);
+    });
+  });
+  /* v101 tap between options selects the nearest one (NG7 menu rule);
+     the pill then glides from its current place, never to the finger */
+  dockBar.addEventListener("click", function (e) {
+    if (e.target.closest("a,button")) return;
+    var best = null, bd = Infinity;
+    dockItems.forEach(function (i) {
+      var r = i.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - e.clientX);
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best) best.click();
+  });
+  document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (bar) {
+    bar.addEventListener("click", function (e) {
+      if (e.target.closest("button")) return;
+      var best = null, bd = Infinity;
+      bar.querySelectorAll("button").forEach(function (b) {
+        var r = b.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - e.clientX);
+        if (d < bd) { bd = d; best = b; }
+      });
+      if (best) best.click();
+    });
+  });
   addEventListener("resize", pillForHash);
   addEventListener("hashchange", pillForHash);
   /* v72 scroll-spy: #top is <main> (whole page) so it never leaves —
@@ -844,6 +948,7 @@
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
           (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
+        if (bar === dockBar) { pillState.center = st.cur; pillState.width = st.width; }
       }
       function loop() {
         st.raf = 0;
@@ -908,9 +1013,15 @@
         var idx = nearest(st.target), item = items[idx];
         if (pill) {
           pill.classList.remove("dragging");
-          pill.style.width = item.offsetWidth + "px";
-          pill.style.left = "0";
-          pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
+          if (bar === dockBar) {
+            /* v101 settle from the exact drag position, droplet glide */
+            pillState.center = st.cur; pillState.width = st.width;
+            glidePill(item, 380);
+          } else {
+            pill.style.width = item.offsetWidth + "px";
+            pill.style.left = "0";
+            pill.style.transform = "translateX(" + physLeft(item, bar) + "px) scale(1,1)";
+          }
         }
         if (setActive) setActive(idx);
         if (onSnap) onSnap(item, idx);
@@ -935,10 +1046,11 @@
           setDock(opening); blip(opening ? "open" : "close");
         } else {
           setDock(false);
-          var href = item.getAttribute("href");
-          if (href) location.hash = href;
+          movePill(item, true, 560);
+          travelTo(item, 560);
+          return;
         }
-        movePill(item, true);
+        movePill(item, true, 620);
       });
     var langDrags = [];
     document.querySelectorAll(".lang-pill,.lang-seg").forEach(function (pill) {
@@ -1255,6 +1367,7 @@
     if (navigator.deviceMemory && navigator.deviceMemory <= 4) quality = Math.max(quality, 2);
     var bgGrad = null, isLight = false;
     var fpsAcc = 0, fpsFrames = 0, fpsWindowStart = performance.now(), goodWindows = 0;
+    var refreshEst = 1 / 60; /* v101 tightens to 1/90, 1/120 on fast panels */
     function resize() {
       var dpr = Math.min(devicePixelRatio || 1, QUALITY[quality].dpr);
       var oldW = W, oldH = H; /* v76 keep the same stars, scaled — never a sudden new sky */
@@ -1408,11 +1521,17 @@
       var dt = Math.min(0.05, (now - (frame.last || now)) / 1000 || 0.016);
       frame.last = now;
       fpsAcc += dt; fpsFrames++;
-      if (now - fpsWindowStart > 1200 &&
+      /* v101 frame governor: estimate the display refresh from the
+         shortest frames seen, then shed work (density/DPR/meteors)
+         BEFORE frames drop — at 60, 90 or 120Hz alike. Upgrades
+         need sustained headroom so quality never thrashes. */
+      if (dt > 0.002 && dt < refreshEst) refreshEst = dt;
+      if (now - fpsWindowStart > 900 &&
           !document.body.classList.contains("is-scrolling")) { /* v77 quality changes only when settled: resizing canvases mid-scroll was a hitch */
         var fps = fpsFrames / Math.max(fpsAcc, 0.001);
-        if (fps < 50 && quality < 3) { quality++; goodWindows = 0; resize(); }
-        else if (fps > 58 && quality > 0) { if (++goodWindows >= 4) { quality--; goodWindows = 0; resize(); } }
+        var refresh = Math.min(144, Math.max(50, 1 / Math.max(refreshEst, 0.004)));
+        if (fps < refresh * 0.82 && quality < 3) { quality++; goodWindows = 0; resize(); }
+        else if (fps > refresh * 0.97 && quality > 0) { if (++goodWindows >= 5) { quality--; goodWindows = 0; resize(); } }
         else goodWindows = 0;
         fpsAcc = 0; fpsFrames = 0; fpsWindowStart = now;
       }

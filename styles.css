@@ -444,7 +444,8 @@ html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
 .card.detail-source{opacity:0}
 .card{transition:transform .8s var(--lux),box-shadow .8s var(--lux),opacity .25s ease}
 :root{--spring:cubic-bezier(.22,1,.36,1);--spring-soft:cubic-bezier(.22,1,.36,1)}
-.dock-pill{transition:transform .32s cubic-bezier(.22,1,.36,1),width .32s cubic-bezier(.22,1,.36,1),opacity .25s ease}
+.dock-pill{transition:opacity .25s ease} /* v101 JS liquid engine drives transform/width: glide+stretch+exact settle, one timeline with content */
+body.pill-gliding .dock-bar .ic,body.pill-gliding .marquee-track,body.pill-gliding .hero-hint{animation-play-state:paused} /* v101 shed paint work while the indicator flies */
 .lang-thumb{transition:transform .22s cubic-bezier(.22,1,.36,1),width .22s cubic-bezier(.22,1,.36,1),opacity .2s ease} /* v98 language thumb answers faster */
 .toast{transition:opacity .3s ease,transform .3s cubic-bezier(.22,1,.36,1)}
 body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .slogan-word{animation-timing-function:cubic-bezier(.22,1,.36,1)}
