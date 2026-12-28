@@ -1,4 +1,4 @@
-# NG7 — v110
+# NG7 — v111
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,15 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v111: top bar layout (Nabil screenshots). Phone: brand fixed, Night/Day
++ language menus share remaining width with equal segments, breathing
+room at 320-430px, sliding menus unchanged (finger 1:1, clamped).
+PC: logo inline-start, controls pushed to empty inline-end (right LTR,
+mirrored RTL). Click sound: Kenney glass_001 CC0 premium glass tap replaces droplet,
+off by default. Day redesigned pearl-dawn like NG7 NOTES (adapted):
+warm pearl, dawn glows, ink logo clear, stars faint dust, white glass
+cards/bars; night untouched. SW ng7-v114. APK v111 over v110.
 
 v110: phone top menus + day mode (Nabil). Language menu on top now
 slides like NG7 menu (liquid indicator, finger 1:1 direct, grab
@@ -38,12 +47,3 @@ end decides tap vs drag and fires once, echoes ignored, real clicks
 (mouse/keyboard/spam) always fire. Applied to every phone control:
 language, small logo, dock menu+items (panel+pill one gesture),
 cards/detail, switches, theme, modal close, copy/share, space exit,
-install, worlds, discoveries, modes. Phone entry: compositor-only
-CSS timeline + one finish timer, no rAF clock / animation scan.
-Phone CSS consolidated to one clean layer; no huge blur on phone.
-SW ng7-v112. APK v109 same package/signing, installs over v108.
-
-v107: menu indicator clamped inside track padding at both extremes,
-stretch inward only, measured overflow 2.9px -> 0px EN/AR.
-v106: app no tap star / no touch tracking, entry 1050ms one timeline.
-v105: website full richness, app lighter profile + highest refresh.

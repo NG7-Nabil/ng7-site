@@ -1,4 +1,4 @@
-var CACHE = "ng7-v113";
+var CACHE = "ng7-v114";
 var SHELL = [
   "./",
   "./index.html",
@@ -15,7 +15,7 @@ var SHELL = [
   "./assets/icon-512.png",
   "./assets/icon-maskable-512.png",
   "./assets/apple-touch-icon.png",
-  "./assets/water-drop.mp3",
+  "./assets/ng7-click.mp3",
   "./assets/fonts/font-0.woff2",
   "./assets/fonts/font-1.woff2",
   "./assets/fonts/font-2.woff2",

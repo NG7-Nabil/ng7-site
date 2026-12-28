@@ -865,7 +865,7 @@
       }
       var href = i.getAttribute("href");
       if (href && href.charAt(0) === "#") {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         var dur = prefs.reduceMotion ? 0 : 560;
         movePill(i, true, dur || undefined);
         travelTo(i, dur || 1);
@@ -1340,53 +1340,29 @@
     var bus = ensureSoundBus(ctx);
     node.connect(bus.master); node.connect(bus.echo);
   }
-  function plip(ctx, peakHz, at, peak, dur) {
+  /* v111 premium glass tap (Nabil: droplet was bad, most luxurious
+     sound). Sample: Kenney Interface Sounds glass_001, CC0 1.0
+     (kenney.nl/assets/interface-sounds, license verified in pack
+     LICENSE.txt) — soft glass/metal tap 0.29s, not a cheap beep.
+     Fallback synth below mirrors it if the sample cannot load. */
+  function glassTap(ctx, baseHz, at, peak) {
     var t0 = ctx.currentTime + at;
-    var formant = ctx.createBiquadFilter();
-    formant.type = "bandpass"; formant.Q.value = 2.2;
-    formant.frequency.setValueAtTime(peakHz * 0.9, t0);
-    formant.frequency.exponentialRampToValueAtTime(peakHz * 1.25, t0 + 0.045);
-    formant.frequency.exponentialRampToValueAtTime(peakHz * 0.7, t0 + 0.14);
-    var out = ctx.createGain(); out.gain.value = 1;
-    formant.connect(out); voiceOut(ctx, out);
-    [[1, 1], [2.76, .12]].forEach(function (h) {
+    [[1, 1], [2.71, .38], [5.13, .14]].forEach(function (h) {
       var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "sine";
-      o.frequency.setValueAtTime(peakHz * 0.36 * h[0], t0);
-      o.frequency.exponentialRampToValueAtTime(peakHz * h[0], t0 + 0.045);
-      o.frequency.exponentialRampToValueAtTime(peakHz * 0.5 * h[0], t0 + 0.12);
-      o.frequency.exponentialRampToValueAtTime(peakHz * 0.44 * h[0], t0 + dur);
+      o.type = "sine"; o.frequency.value = baseHz * h[0];
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak * h[1], t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(peak * h[1] * .35, t0 + 0.13);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g).connect(formant);
-      o.start(t0); o.stop(t0 + dur + 0.05);
+      g.gain.exponentialRampToValueAtTime(peak * h[1], t0 + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+      o.connect(g); voiceOut(ctx, g);
+      o.start(t0); o.stop(t0 + 0.32);
     });
-    splash(ctx, at, peak * .5);
   }
-  function splash(ctx, at, peak) {
-    var t0 = ctx.currentTime + at, sr = ctx.sampleRate;
-    var buf = ctx.createBuffer(1, Math.round(sr * .07), sr);
-    var data = buf.getChannelData(0);
-    for (var i = 0; i < data.length; i++)
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.6);
-    var src = ctx.createBufferSource(); src.buffer = buf;
-    var f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = .7;
-    f.frequency.setValueAtTime(2600, t0);
-    f.frequency.exponentialRampToValueAtTime(550, t0 + .07);
-    var g = ctx.createGain();
-    g.gain.setValueAtTime(peak, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + .07);
-    src.connect(f).connect(g); voiceOut(ctx, g);
-    src.start(t0);
-  }
-  var dropBuffer = null, dropLoading = false, dropFailed = false;
-  function loadDrop(ctx) {
-    if (dropBuffer || dropLoading || dropFailed || !window.fetch) return;
-    dropLoading = true;
-    fetch("assets/water-drop.mp3").then(function (r) {
-      if (!r.ok) throw new Error("drop fetch");
+  var clickBuffer = null, clickLoading = false, clickFailed = false;
+  function loadClick(ctx) {
+    if (clickBuffer || clickLoading || clickFailed || !window.fetch) return;
+    clickLoading = true;
+    fetch("assets/ng7-click.mp3").then(function (r) {
+      if (!r.ok) throw new Error("click fetch");
       return r.arrayBuffer();
     }).then(function (buf) {
       return new Promise(function (res, rej) {
@@ -1394,26 +1370,26 @@
         if (pr && pr.catch) pr.catch(rej);
       });
     }).then(function (decoded) {
-      dropBuffer = decoded; dropLoading = false;
-    }).catch(function () { dropFailed = true; dropLoading = false; });
+      clickBuffer = decoded; clickLoading = false;
+    }).catch(function () { clickFailed = true; clickLoading = false; });
   }
-  function playDrop(ctx, rate, at, gain) {
-    if (!dropBuffer) return false;
-    var src = ctx.createBufferSource(); src.buffer = dropBuffer;
+  function playClick(ctx, rate, at, gain) {
+    if (!clickBuffer) return false;
+    var src = ctx.createBufferSource(); src.buffer = clickBuffer;
     src.playbackRate.value = rate;
-    var g = ctx.createGain(); g.gain.value = gain;
+    var g = ctx.createGain(); g.gain.value = gain * .8;
     src.connect(g); voiceOut(ctx, g);
     src.start(ctx.currentTime + at);
     return true;
   }
-  function dropNote(ctx, rate, at, gain) {
-    if (!playDrop(ctx, rate, at, gain))
-      plip(ctx, Math.round(1400 * rate), at, gain * .45, .5);
+  function clickNote(ctx, rate, at, gain) {
+    if (!playClick(ctx, rate, at, gain))
+      glassTap(ctx, Math.round(1560 * rate), at, gain * .4);
   }
   function blip(kind) {
     var ctx = ensureAudio();
     if (!ctx) return;
-    loadDrop(ctx);
+    loadClick(ctx);
     try {
       var seq;
       if (kind === "open") seq = [[1, 0, .85], [1.25, .1, .8]];
@@ -1422,7 +1398,7 @@
       else if (kind === "logo") seq = [[.95, 0, .8], [1.15, .11, .8], [1.35, .22, .78], [1.6, .35, .7]];
       else if (kind === "fx-galaxy") seq = [[1.15, 0, .7]]; /* once only (Nabil) */
       else seq = [[1, 0, .9]];
-      seq.forEach(function (n) { dropNote(ctx, n[0], n[1], n[2]); });
+      seq.forEach(function (n) { clickNote(ctx, n[0], n[1], n[2]); });
     } catch (e) {   }
   }
   document.addEventListener("click", function (e) {
@@ -2810,9 +2786,13 @@
   /* v80 spam guard: first tap opens the clock; spamming the small logo
      after that only squashes it — no repeated clock, flight or sound.
      Covers rapid taps, wake-and-retap cycles and held Enter key. */
-  var brandClockAt = 0, brandSquashTimer = null;
+  var brandClockAt = 0, brandSquashTimer = null, brandLockUntil = 0;
   if (brandBtn) onTap(brandBtn, function (e) {
-    e.preventDefault();
+    if (e.cancelable && e.type !== "pointerup") e.preventDefault(); /* pointerup listener is passive */
+    /* v111 logo lock (Nabil): unpressable during clock flight until
+       the clock fully completes + 1s wait, same on return flight —
+       spam cannot break it. No squash, no sound, nothing. */
+    if (brandFlying || ssActive || Date.now() < brandLockUntil) return;
     brandBtn.classList.remove("droplet-press");
     void brandBtn.offsetWidth;
     brandBtn.classList.add("droplet-press");
@@ -3353,6 +3333,7 @@
     var from = brandBtn.getBoundingClientRect();
     if (!from.width) { showScreensaver(force); return; }
     brandFlying = true;
+    brandLockUntil = Date.now() + (isAppLight() ? 950 : 1600) + 1000;
     document.body.classList.add("logo-flying", "logo-in-clock");
     var clone = makeFlyClone(from, brandBtn);
     /* v80 clock appears at the same time as the logo starts moving */
@@ -3405,6 +3386,7 @@
       return;
     }
     brandFlying = true;
+    brandLockUntil = Date.now() + (isAppLight() ? 950 : 1600) + 1000;
     document.body.classList.add("logo-flying", "logo-in-clock");
     var clone = makeFlyClone(from, mark);
     var anim = null;
@@ -3452,11 +3434,12 @@
       if (e.type === "pointerup" || e.type === "touchend") {
         var wasTap = ssPointer.down && !ssPointer.moved;
         ssPointer.down = false; ssPointer.moved = false;
+        if (wasTap && Date.now() < brandLockUntil) return; /* v111 clock completing +1s: spam taps cannot break it */
         if (wasTap) {
           /* v106 dismiss tap must not fall through as a click on the
              big logo underneath (it opened the planet show) */
           var swallow = function (ce) {
-            ce.preventDefault(); ce.stopPropagation();
+            if (ce.cancelable) ce.preventDefault(); ce.stopPropagation();
             removeEventListener("click", swallow, true);
           };
           addEventListener("click", swallow, true);
