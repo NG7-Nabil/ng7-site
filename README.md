@@ -1,4 +1,4 @@
-# NG7 — v106
+# NG7 — v107
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,16 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v107: menu clamp (Nabil, all apps: dragging the liquid menu to the
+far left/right poked outside its track). One shared clampPill for
+tap glide, drag and settle: centre clamped inside the bar padding
+box (old drag clamp used the border box, glide had none), stretch
+capped near an edge so the droplet only stretches inward, finger
+1:1 mid-track, settle exact nearest, RTL = LTR physical coords.
+Measured headless phone: overflow into track padding 2.9px -> 0px
+at both extremes EN/AR, rapid drags 0px. SW ng7-v110. APK v107
+same package/signing, installs over v106.
 
 v106: app top buttons + no tap star / no touch tracking in app
 (Nabil app video: top taps spawned only the tap star). Top buttons

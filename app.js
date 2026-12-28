@@ -691,7 +691,29 @@
      Behaviour only from the reel — menu content stays NG7's own. */
   var pillState = { center: null, width: 0, raf: 0, anim: null };
   function pillEase(t) { return t * t * t * (t * (t * 6 - 15) + 10); } /* smootherstep: gentle start, direct settle, no overshoot, bounded frame step */
+  /* v107 menu clamp (Nabil, all apps): the indicator never pokes
+     outside its track. The track is the bar's padding box; the
+     centre clamps inside it and stretch is capped near an edge so
+     the droplet only ever stretches inward. One clamp shared by
+     tap glide, drag and settle, physical coords so RTL = LTR. */
+  var pillPad = null;
+  addEventListener("resize", function () { pillPad = null; }, { passive: true });
+  function clampPill(center, width, stretch) {
+    var bw = dockBar ? dockBar.clientWidth : 0;
+    if (!bw || !(width > 0)) return { center: center, stretch: stretch || 0 };
+    if (!pillPad) {
+      var cs = getComputedStyle(dockBar);
+      pillPad = { l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
+    }
+    var half = width / 2, lo = pillPad.l + half, hi = bw - pillPad.r - half;
+    var c = lo > hi ? bw / 2 : Math.max(lo, Math.min(hi, center));
+    var room = Math.min(c - pillPad.l, bw - pillPad.r - c);
+    var maxStretch = Math.max(0, room * 2 / width - 1);
+    return { center: c, stretch: Math.min(stretch || 0, maxStretch) };
+  }
   function renderPillAt(center, width, stretch) {
+    var cl = clampPill(center, width, stretch);
+    center = cl.center; stretch = cl.stretch;
     pillState.center = center; pillState.width = width;
     dockPill.style.width = width + "px";
     dockPill.style.left = "0";
@@ -980,16 +1002,16 @@
         });
         return best;
       }
-      function clampCenter(x, width, stretch) {
-        var half = width * (1 + (stretch || 0)) / 2;
-        var bw = bar.clientWidth || 0;
-        if (!bw || half * 2 >= bw) return bw / 2;
-        return Math.max(half, Math.min(bw - half, x));
+      function clampCenter(x, width) {
+        /* v107 same track clamp as the glide: padding box, not the
+           border box the old clamp used (that let it poke out) */
+        return clampPill(x, width, 0).center;
       }
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
         var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16);
-        st.cur = clampCenter(st.cur, st.width, stretch);
+        var cl = clampPill(st.cur, st.width, stretch); /* stretch inward only */
+        st.cur = cl.center; stretch = cl.stretch;
         pill.style.width = st.width + "px";
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
           (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
@@ -1037,7 +1059,7 @@
         st.lastX = e.clientX; st.lastT = now;
         var x = st.startCenter + dx;
         x = Math.max(st.lo, Math.min(st.hi, x));
-        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07, 0.16);
+        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07);
         st.target = x;
         var idx = nearest(x);
         st.targetWidth = items[idx].offsetWidth * 1.07;
