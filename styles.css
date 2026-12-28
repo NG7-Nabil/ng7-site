@@ -964,11 +964,19 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   .card:hover::after,.card:focus-within::after{opacity:.65}
 }
 
-/* v106 app: tap star removed entirely; top bar always above star
-   canvases and receives taps first (Nabil app video) */
+/* v109 PHONE LAYER — clean, single source (replaces v106+v108 patch
+   tails). App: no tap star. Top bar above star canvases, below modal/
+   clock. All phone controls: manipulation (browser never takes the
+   gesture), >=44px targets, instant pressed feedback. Entry is
+   transform/opacity only (compositor), one chained timeline. */
 body.ng7-app .tap-star{display:none!important}
-.topbar{z-index:55} /* above dock/canvases, below modal 60 + clock 70 */
-.topbar-inner{pointer-events:auto}
+.topbar{z-index:55}
+.topbar-inner,.brand-glass,.lang-pill,.lang-pill button,
+.dock-bar>a,.dock-bar>button,.switch,.btn,.modal-close,.space-exit{
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.lang-pill button{min-height:44px}
+.brand-glass{min-height:44px}
+.tap-pressed{transform:scale(.93)!important;filter:brightness(1.35)}
 body.ng7-app.intro-phone .topbar{animation:introDrop .45s var(--ease20) .02s both}
 body.ng7-app.intro-phone .logo-btn{animation:introRise .6s var(--ease20) .05s both}
 body.ng7-app.intro-phone .hero-kicker{animation:introRise .45s var(--ease20) .12s both}
@@ -977,10 +985,10 @@ body.ng7-app.intro-phone .hero-sub{animation:introRise .45s var(--ease20) .34s b
 body.ng7-app.intro-phone .cta{animation:introRise .45s var(--ease20) .4s both}
 body.ng7-app.intro-phone .hero-hint{animation:introRise .45s var(--ease20) .45s both}
 body.ng7-app.intro-phone .dock-wrap{animation:dockRise20 .5s var(--ease20) .38s both}
-
-/* v108 top buttons: manipulation (no gesture takeover), 44px targets, instant pressed feedback */
-.topbar{z-index:55}
-.topbar-inner,.brand-glass,.lang-pill,.lang-pill button{touch-action:manipulation}
-.lang-pill button{min-height:44px}
-.brand-glass{min-height:44px}
-.tap-pressed{transform:scale(.93)!important;filter:brightness(1.35)}
+@media(max-width:760px){
+  /* no huge blur on phone: bars 6px website / 4px app, cards none */
+  .card,.about,.eco,.world{-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* dock drag: horizontal gesture belongs to the menu, vertical
+     scroll stays native — pointer stream is never cancelled mid-drag */
+  .dock-bar{touch-action:pan-y}
+}

@@ -128,57 +128,69 @@
     if (document.body) document.body.classList.add("ng7-app"); }
   function isPhone() { return phoneLight.matches; }
   function isAppLight() { return IS_APP && phoneLight.matches; }
-  /* v108 top buttons belt-and-suspenders: v106 pointerup alone still
-     dead in Nabil's app WebView (pointer stream can be cancelled by
-     the browser taking the gesture, MDN touch-action; touch events
-     keep firing in WebView where pointer events do not). So a tap
-     fires on touchend AND pointerup AND click, whichever arrives
-     first, deduped per element for 400ms; touchend preventDefault
-     kills the echo click/ghost. Pressed feedback is immediate on
-     touchstart/pointerdown so he sees the button answer. Drag/scroll
-     (>14px or >700ms) never fires. */
+  /* v109 PHONE TAP — rewritten clean from scratch (Nabil: phone code
+     rebuilt). Root cause of dead top buttons, reproduced with real
+     touchscreen taps: ONE finger produces BOTH touch and pointer
+     streams. v108 stored a single down-id, so pointerdown overwrote
+     the touch id, touchend then mismatched and cleared the gesture,
+     pointerup found nothing, and touchend preventDefault had already
+     killed the fallback click. Every tap died. jsdom synthetic
+     single-stream tests passed; a real finger did not.
+     Clean design: one gesture object; touch and pointer downs JOIN
+     the same gesture (ids collected, never overwrite); the FIRST end
+     (touchend or pointerup) decides tap vs drag by distance/time and
+     fires once; later ends/clicks of the same gesture are echoes and
+     are ignored by timestamp; a click with no gesture (mouse,
+     keyboard, assistive tech) still fires. Pressed feedback is
+     immediate. Drag/scroll (>16px or >800ms) never fires. */
   function onTap(el, fn) {
     if (!el || el.__ng7Tap) return;
     el.__ng7Tap = true;
-    var down = null, lastFire = 0, lastGesture = false;
+    var gesture = null;      /* {x,y,t,ids:{}} one finger, both streams */
+    var gestureFiredAt = 0;  /* echo suppression: only gesture->click */
     function press(on) { el.classList.toggle("tap-pressed", !!on); }
-    function fire(e, gesture) {
-      var now = Date.now();
-      if (gesture && now - lastFire < 400) return; /* touch+pointer echo */
-      if (!gesture && now - lastFire < 400 && lastGesture) return; /* echo click */
-      lastFire = now; lastGesture = !!gesture;
+    function join(x, y, id) {
+      if (!gesture) gesture = { x: x, y: y, t: Date.now(), ids: {} };
+      if (id != null) gesture.ids[id] = true;
+      press(true);
+    }
+    function finish(x, y, e) {
+      press(false);
+      if (!gesture) return; /* echo end of an already-decided gesture */
+      var g = gesture; gesture = null;
+      var moved = Math.hypot(x - g.x, y - g.y);
+      if (moved > 16 || Date.now() - g.t > 800) return; /* scroll/drag */
+      gestureFiredAt = Date.now();
       fn(e);
     }
-    function start(x, y, id) { down = { x: x, y: y, t: Date.now(), id: id }; press(true); }
-    function end(x, y, id, e) {
-      press(false);
-      if (!down || (id != null && down.id != null && id !== down.id)) { down = null; return; }
-      var moved = Math.hypot(x - down.x, y - down.y), held = Date.now() - down.t;
-      down = null;
-      if (moved > 14 || held > 700) return; /* scroll/drag, not a tap */
-      fire(e, true);
-    }
+    function cancel() { gesture = null; press(false); }
     el.addEventListener("touchstart", function (e) {
       var t = e.changedTouches && e.changedTouches[0];
-      if (t) start(t.clientX, t.clientY, t.identifier);
+      if (t) join(t.clientX, t.clientY, "t" + t.identifier);
     }, { passive: true });
     el.addEventListener("touchend", function (e) {
       var t = e.changedTouches && e.changedTouches[0];
       if (!t) return;
-      e.preventDefault(); /* no echo click, no ghost tap */
-      end(t.clientX, t.clientY, t.identifier, e);
+      e.preventDefault(); /* no echo click / ghost tap / double-tap zoom */
+      finish(t.clientX, t.clientY, e);
     }, { passive: false });
-    el.addEventListener("touchcancel", function () { down = null; press(false); }, { passive: true });
+    el.addEventListener("touchcancel", cancel, { passive: true });
     el.addEventListener("pointerdown", function (e) {
-      if (e.pointerType !== "mouse") start(e.clientX, e.clientY, e.pointerId);
-      else press(true);
+      if (e.pointerType === "mouse") { press(true); return; }
+      join(e.clientX, e.clientY, "p" + e.pointerId);
     }, { passive: true });
     el.addEventListener("pointerup", function (e) {
-      if (e.pointerType === "mouse") { press(false); return; } /* click handles mouse */
-      end(e.clientX, e.clientY, e.pointerId, e);
+      if (e.pointerType === "mouse") { press(false); return; }
+      finish(e.clientX, e.clientY, e);
+    }, { passive: true });
+    el.addEventListener("pointercancel", function (e) {
+      if (e.pointerType !== "mouse") cancel();
+    }, { passive: true });
+    el.addEventListener("click", function (e) {
+      press(false);
+      if (Date.now() - gestureFiredAt < 500) return; /* echo of touch/pointer */
+      fn(e); /* real click (mouse/keyboard/spam) always fires */
     });
-    el.addEventListener("pointercancel", function () { down = null; press(false); }, { passive: true });
-    el.addEventListener("click", function (e) { press(false); fire(e); });
   }
   function physLeft(el, bar) {
     return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
@@ -333,13 +345,13 @@
         : '<span class="eco-row eco-soon">' + inner + '</span>';
     }).join("");
     cardsEl.querySelectorAll("[data-detail]").forEach(function (b) {
-      b.addEventListener("click", function (e) {
+      onTap(b, function (e) {
         e.stopPropagation();
         toggleCard(b.closest(".card"));
       });
     });
     cardsEl.querySelectorAll(".card").forEach(function (card) {
-      card.addEventListener("click", function (e) {
+      onTap(card, function (e) {
         if (e.target.closest("a")) return;
         if (e.target.closest("button") && !e.target.closest("[data-detail]")) return;
         if (e.target.closest("[data-detail]")) return;
@@ -578,7 +590,7 @@
     applyDetail(detailProgress);
     if (detailState === "open") modalBack.classList.add("flip-done");
   });
-  document.getElementById("modalClose").addEventListener("click", function () { closeCard(true); });
+  onTap(document.getElementById("modalClose"), function () { closeCard(true); });
   modalBack.addEventListener("click", function (e) {
     if (e.target.closest && e.target.closest("a")) return;
     closeCard(true);
@@ -637,14 +649,14 @@
     Sky.setEnabled(!!prefs.stars && !prefs.reduceMotion, !!prefs.stars);
   }
   prefBtns.forEach(function (b) {
-    b.addEventListener("click", function () {
+    onTap(b, function () {
       var k = b.getAttribute("data-pref");
       prefs[k] = !prefs[k]; savePrefs(); applyPrefs(); blip();
       if (typeof scheduleIdle === "function") scheduleIdle();
     });
   });
   themeBtns.forEach(function (b) {
-    b.addEventListener("click", function () {
+    onTap(b, function () {
       prefs.theme = b.getAttribute("data-theme-val"); savePrefs(); applyPrefs(); blip();
     });
   });
@@ -682,10 +694,9 @@
       else setTimeout(drawQR, 120);
     }
   }
-  menuBtn.addEventListener("click", function () {
-    var opening = !dock.classList.contains("open");
-    setDock(opening); blip(opening ? "open" : "close");
-  });
+  /* v109 menu button handled in the dockItems PhoneTap loop below:
+     one gesture opens the panel AND glides the pill (touchend
+     preventDefault kills the old separate click, so they must merge) */
   document.addEventListener("click", function (e) {
     if (dock.classList.contains("open") && !dock.contains(e.target)) setDock(false);
   });
@@ -827,8 +838,12 @@
     movePill(el);
   }
   dockItems.forEach(function (i) {
-    i.addEventListener("click", function (e) {
-      if (i === menuBtn) { movePill(i, true, 620); return; } /* panel timeline */
+    onTap(i, function (e) {
+      if (i === menuBtn) {
+        var opening = !dock.classList.contains("open");
+        setDock(opening); blip(opening ? "open" : "close");
+        movePill(i, true, 620); return; /* panel + pill, one timeline */
+      }
       var href = i.getAttribute("href");
       if (href && href.charAt(0) === "#") {
         e.preventDefault();
@@ -836,6 +851,7 @@
         movePill(i, true, dur || undefined);
         travelTo(i, dur || 1);
       } else movePill(i, true);
+      if (i !== menuBtn) setDock(false);
     });
   });
   /* v101 tap between options selects the nearest one (NG7 menu rule);
@@ -1185,15 +1201,15 @@
       for (var x = 0; x < matrix.length; x++)
         if (matrix[y][x]) ctx.fillRect((x + quiet) * cell, (y + quiet) * cell, Math.ceil(cell), Math.ceil(cell));
   }
-  document.getElementById("copyLinkBtn").addEventListener("click", function () {
-    var btn = this;
+  onTap(document.getElementById("copyLinkBtn"), function () {
+    var btn = document.getElementById("copyLinkBtn");
     function done() { btn.querySelector("span").textContent = ui("copied");
       setTimeout(function () { btn.querySelector("span").textContent = ui("copyLink"); }, 1800); }
     if (navigator.clipboard && navigator.clipboard.writeText)
       navigator.clipboard.writeText(siteURL()).then(done, done);
     else done();
   });
-  document.getElementById("shareBtn").addEventListener("click", function () {
+  onTap(document.getElementById("shareBtn"), function () {
     if (navigator.share) navigator.share({ title: "NG7", url: siteURL() }).catch(function () {});
     else document.getElementById("copyLinkBtn").click();
   });
@@ -2849,7 +2865,7 @@
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
     } catch (e) {   }
   }
-  document.getElementById("spaceHint").addEventListener("click", exitSpaceMode);
+  onTap(document.getElementById("spaceHint"), exitSpaceMode);
   document.addEventListener("pointerdown", function (e) {
     if (spaceActive) { spaceDrag = { x: e.clientX, y: e.clientY }; spaceDragged = false; }
   }, { passive: true });
@@ -3448,7 +3464,7 @@
     e.preventDefault(); deferredInstall = e;
     document.getElementById("installBtn").hidden = false;
   });
-  document.getElementById("installBtn").addEventListener("click", function () {
+  onTap(document.getElementById("installBtn"), function () {
     if (!deferredInstall) return;
     deferredInstall.prompt();
     deferredInstall.userChoice.then(function () {
@@ -3607,6 +3623,15 @@
     if (!introPlaying) return;
     introTargetSpeed = introTargetSpeed < 2.75 ? 2.75
       : Math.min(4, introTargetSpeed + 1.25);
+    if (isPhone()) {
+      /* tap fast-forwards smoothly: raise playbackRate once and
+         pull the finish timer in; never an instant skip */
+      introSpeed = introTargetSpeed;
+      applyIntroSpeed();
+      introTimers.forEach(clearTimeout); introTimers = [];
+      introTimers.push(setTimeout(finishIntro,
+        Math.max(180, introTotal / introTargetSpeed)));
+    }
   }
   function introClock(ts) {
     if (!introPlaying) return;
@@ -3629,6 +3654,13 @@
     introSpeed = 1;
     introTargetSpeed = 1;
     introLastTs = null;
+    if (isPhone()) {
+      /* v109 phone entry: compositor-only CSS timeline (transform/
+         opacity) + ONE finish timer. No rAF loop, no per-frame
+         getAnimations() scan competing with the entry frames. */
+      introTimers.push(setTimeout(finishIntro, totalMs + 250));
+      return;
+    }
     introRaf = introFrame(introClock);
     introTimers.push(setTimeout(finishIntro, totalMs + 900));
   }
@@ -4413,7 +4445,7 @@
       '<div class="space-caption"></div>'; /* v68: no progress dots */
     document.body.appendChild(ui);
     var caption = ui.querySelector(".space-caption");
-    ui.querySelector(".space-exit").addEventListener("click", function (e) {
+    onTap(ui.querySelector(".space-exit"), function (e) {
       e.stopPropagation(); exitSpaceMode();
     });
     var CAP = {
@@ -4923,7 +4955,7 @@
       orb.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){e.preventDefault();impulse(0,-6);} });
     });
     box.querySelectorAll(".world-enter").forEach(function(b){
-      b.addEventListener("click",function(){ var id=b.getAttribute("data-world");
+      onTap(b,function(){ var id=b.getAttribute("data-world");
         portalTo(function(){ var beh=prefs.reduceMotion?"auto":"smooth";
           function go(el,center){ if(!el)return;
             if(el.scrollIntoView)el.scrollIntoView({behavior:beh,block:center?"center":"start"}); /* v83 guard old webviews */
@@ -4943,7 +4975,7 @@
       var b=document.createElement("button"); b.type="button"; b.className="discovery"+(discoveries.indexOf(i)>-1?" found":"");
       b.setAttribute("data-disc",i); b.setAttribute("aria-label","NG7 discovery "+i); b.textContent="✦";
       b.style.left=s[1]; b.style.top=s[2];
-      b.addEventListener("click",function(){ var u=UNI[lang]||UNI.en;
+      onTap(b,function(){ var u=UNI[lang]||UNI.en;
         if(discoveries.indexOf(i)===-1){ discoveries.push(i); store.set("ng7-discoveries-v1",JSON.stringify(discoveries));
           b.classList.add("found"); uniProgress(); blip();
           uniToast(discoveries.length>=DISC_TOTAL?u.all:u.found+" · "+discoveries.length+"/"+DISC_TOTAL); } });
@@ -4955,7 +4987,7 @@
     document.querySelectorAll("[data-mode-val]").forEach(function(b){
       b.setAttribute("aria-pressed",b.getAttribute("data-mode-val")===m?"true":"false"); }); }
   document.querySelectorAll("[data-mode-val]").forEach(function(b){
-    b.addEventListener("click",function(){ prefs.mode=b.getAttribute("data-mode-val"); savePrefs(); applyMode(); blip(); }); });
+    onTap(b,function(){ prefs.mode=b.getAttribute("data-mode-val"); savePrefs(); applyMode(); blip(); }); });
   (function initAtmospheres(){ if(!("IntersectionObserver" in window))return;
     var io=new IntersectionObserver(function(en){ en.forEach(function(e){
       if(e.isIntersecting)document.body.setAttribute("data-atmo",e.target.id||"core"); }); },{threshold:0.35});
