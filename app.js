@@ -128,6 +128,33 @@
     if (document.body) document.body.classList.add("ng7-app"); }
   function isPhone() { return phoneLight.matches; }
   function isAppLight() { return IS_APP && phoneLight.matches; }
+  /* v106 top buttons act on pointerup, not only click: in the app
+     WebView Nabil's taps on the small logo / language produced the
+     tap star (pointerdown reached the page) but no click action.
+     A real tap (small move, short) fires once on pointerup and the
+     echo click is swallowed per element; keyboard/mouse click and
+     website behaviour stay exactly as before. */
+  function onTap(el, fn) {
+    if (!el) return;
+    var down = null, suppressUntil = 0;
+    el.addEventListener("pointerdown", function (e) {
+      down = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+    }, { passive: true });
+    el.addEventListener("pointerup", function (e) {
+      if (e.pointerType === "mouse" || !down || e.pointerId !== down.id) return;
+      var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      var held = Date.now() - down.t;
+      down = null;
+      if (moved > 14 || held > 700) return; /* scroll/drag, not a tap */
+      suppressUntil = Date.now() + 700;
+      fn(e);
+    }); /* not passive: brand handler preventDefaults the anchor */
+    el.addEventListener("pointercancel", function () { down = null; }, { passive: true });
+    el.addEventListener("click", function (e) {
+      if (Date.now() < suppressUntil) { e.preventDefault(); return; }
+      fn(e);
+    });
+  }
   function physLeft(el, bar) {
     return el.getBoundingClientRect().left - bar.getBoundingClientRect().left;
   }
@@ -606,9 +633,9 @@
     glassSaveTimer = setTimeout(function () { savePrefs(); applyPrefs(); }, 180);
   });
   langBtns.forEach(function (b) {
-    b.addEventListener("click", function () {
+    onTap(b, function () {
       var next = b.getAttribute("data-lang");
-      if (next === lang) return;
+      if (next === lang) { moveLangThumbs(); blip("click"); return; } /* v106 tap on active language still answers */
       var y = window.scrollY;
       lang = next;
       store.set("ng7-lang", lang);
@@ -922,12 +949,12 @@
       return e.target && e.target.closest ? e.target.closest(SEL) : null;
     }
     document.addEventListener("pointermove", function (e) {
-      if (reduced() || scrolling) return;
+      if (reduced() || scrolling || (IS_APP && e.pointerType === "touch")) return; /* v106 no touch tracking in app */
       var el = surfaceOf(e);
       if (el && !(el.classList.contains("card") && detailOpen())) track(el, e, e.buttons > 0);
     }, { passive: true });
     document.addEventListener("pointerdown", function (e) {
-      if (reduced() || scrolling) return;
+      if (reduced() || scrolling || (IS_APP && e.pointerType === "touch")) return; /* v106 no touch tracking in app */
       var el = surfaceOf(e);
       if (el && el.classList.contains("card") && detailOpen()) return;
       if (el) { track(el, e, true); ripple(el, e); }
@@ -1698,6 +1725,7 @@
          them gently (touch softer), scroll/tilt already move the layers */
       if (prefs.reduceMotion || !prefs.stars || !showStars) return;
       var isTouch = e.pointerType === "touch";
+      if (isTouch && IS_APP) return; /* v106 app: stars never track touch */
       if (!isTouch && !finePointer.matches) return;
       mousePos.touch = isTouch;
       mouseTarget.x = Math.max(-1, Math.min(1, (e.clientX / Math.max(W, 1)) * 2 - 1));
@@ -2668,7 +2696,7 @@
      after that only squashes it — no repeated clock, flight or sound.
      Covers rapid taps, wake-and-retap cycles and held Enter key. */
   var brandClockAt = 0, brandSquashTimer = null;
-  if (brandBtn) brandBtn.addEventListener("click", function (e) {
+  if (brandBtn) onTap(brandBtn, function (e) {
     e.preventDefault();
     brandBtn.classList.remove("droplet-press");
     void brandBtn.offsetWidth;
@@ -2686,7 +2714,8 @@
     flyBrandToClock(true); /* v80 one smooth path, clock at the same time */
   });
   var tapStars = 0;
-  document.addEventListener("pointerdown", function (e) {
+  /* v106 app: no tap star at all (Nabil); website keeps it */
+  if (!IS_APP) document.addEventListener("pointerdown", function (e) {
     if (tapStars > 6 || e.clientX == null) return;
     tapStars++;
     var st = document.createElement("span");
@@ -2779,7 +2808,7 @@
   }, { passive: true });
   var mainDrag = null;
   document.addEventListener("pointerdown", function (e) {
-    if (spaceActive || tiltSensorSeen || e.pointerType === "mouse") return;
+    if (spaceActive || tiltSensorSeen || e.pointerType === "mouse" || IS_APP) return; /* v106 app: no hero touch-drag star tracking */
     if (e.target && e.target.closest && e.target.closest(".hero") &&
         !e.target.closest("button,a")) mainDrag = { x: e.clientX, y: e.clientY };
   }, { passive: true });
@@ -3290,7 +3319,7 @@
          ring stars and never wakes; drag plays too, tap wakes */
       if (e.type === "pointermove" || e.type === "touchmove") {
         var t = e.touches && e.touches[0] ? e.touches[0] : e;
-        ssPointerPos(t);
+        if (!(IS_APP && (e.type === "touchmove" || e.pointerType === "touch"))) ssPointerPos(t); /* v106 app clock stars ignore touch */
         if (ssPointer.down &&
             Math.abs(t.clientX - ssPointer.dx) + Math.abs(t.clientY - ssPointer.dy) > 14)
           ssPointer.moved = true;
@@ -3306,7 +3335,17 @@
       if (e.type === "pointerup" || e.type === "touchend") {
         var wasTap = ssPointer.down && !ssPointer.moved;
         ssPointer.down = false; ssPointer.moved = false;
-        if (wasTap) { hideScreensaver(); scheduleIdle(); }
+        if (wasTap) {
+          /* v106 dismiss tap must not fall through as a click on the
+             big logo underneath (it opened the planet show) */
+          var swallow = function (ce) {
+            ce.preventDefault(); ce.stopPropagation();
+            removeEventListener("click", swallow, true);
+          };
+          addEventListener("click", swallow, true);
+          setTimeout(function () { removeEventListener("click", swallow, true); }, 700);
+          hideScreensaver(); scheduleIdle();
+        }
         return;
       }
       return; /* keydown / wheel / scroll never dismiss the clock */
@@ -3533,7 +3572,7 @@
       introSpeed = introTargetSpeed;
     var virtualDt = realDt * introSpeed;
     introElapsed += virtualDt;
-    applyIntroSpeed();
+    if (!IS_APP || introTargetSpeed > 1) applyIntroSpeed(); /* v106 app: no per-frame animation scan unless tap fast-forward */
     if (introElapsed >= introTotal) { finishIntro(); return; }
     introRaf = introFrame(introClock);
   }
@@ -3575,7 +3614,7 @@
          chained timeline, no opaque overlay/second logo/ghost; website
          entry richer/longer, app entry lighter/shorter (v105 split) */
       document.body.classList.add("intro-phone");
-      startIntroClock(IS_APP ? 1250 : 1500);
+      startIntroClock(IS_APP ? 1050 : 1500); /* v106 app entry one chained timeline, no tail wait */
       return;
     }
     startIntroClock(2200);
@@ -3907,6 +3946,7 @@
     var fineOrb = window.matchMedia("(hover: hover) and (pointer: fine)");
     window.addEventListener("pointermove", function (e) {
       var isTouch = e.pointerType === "touch";
+      if (isTouch && IS_APP) return; /* v106 app: orb never flees/follows touch */
       if (!isTouch && !fineOrb.matches) return;
       var nowMs = performance.now();
       if (orbMouse.active && orbMouse.lastT) {
@@ -4830,7 +4870,7 @@
       var orbRect=null;
       orb.addEventListener("pointerenter",function(){ orbRect=orb.getBoundingClientRect(); },{passive:true});
       orb.addEventListener("pointerleave",function(){ orbRect=null; },{passive:true});
-      orb.addEventListener("pointermove",function(e){ var r=orbRect||(orbRect=orb.getBoundingClientRect()); /* v83 cached rect */
+      orb.addEventListener("pointermove",function(e){ if(IS_APP&&e.pointerType==="touch")return; /* v106 */ var r=orbRect||(orbRect=orb.getBoundingClientRect()); /* v83 cached rect */
         impulse((e.clientX-r.left-r.width/2)*0.012,(e.clientY-r.top-r.height/2)*0.012); },{passive:true});
       orb.addEventListener("click",function(){ impulse((Math.random()-0.5)*7,-6); blip(); });
       orb.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){e.preventDefault();impulse(0,-6);} });

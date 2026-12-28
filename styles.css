@@ -963,3 +963,17 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
   .card::after{opacity:.32}
   .card:hover::after,.card:focus-within::after{opacity:.65}
 }
+
+/* v106 app: tap star removed entirely; top bar always above star
+   canvases and receives taps first (Nabil app video) */
+body.ng7-app .tap-star{display:none!important}
+.topbar{z-index:55} /* above dock/canvases, below modal 60 + clock 70 */
+.topbar-inner{pointer-events:auto}
+body.ng7-app.intro-phone .topbar{animation:introDrop .45s var(--ease20) .02s both}
+body.ng7-app.intro-phone .logo-btn{animation:introRise .6s var(--ease20) .05s both}
+body.ng7-app.intro-phone .hero-kicker{animation:introRise .45s var(--ease20) .12s both}
+body.ng7-app.intro-phone .hero-slogan .slogan-word{animation:wordIn .42s var(--ease20) calc(.18s + var(--i)*.04s) both}
+body.ng7-app.intro-phone .hero-sub{animation:introRise .45s var(--ease20) .34s both}
+body.ng7-app.intro-phone .cta{animation:introRise .45s var(--ease20) .4s both}
+body.ng7-app.intro-phone .hero-hint{animation:introRise .45s var(--ease20) .45s both}
+body.ng7-app.intro-phone .dock-wrap{animation:dockRise20 .5s var(--ease20) .38s both}

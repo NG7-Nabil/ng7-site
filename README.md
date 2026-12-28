@@ -1,4 +1,4 @@
-# NG7 — v105
+# NG7 — v106
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,20 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v106: app top buttons + no tap star / no touch tracking in app
+(Nabil app video: top taps spawned only the tap star). Top buttons
+(small logo, language) now act on pointerup with per-element echo
+click suppression, so a WebView tap answers first time even when no
+click is generated; drag/scroll is not a tap, keyboard/mouse click
+unchanged, active-language tap answers. App profile: tap-star
+handler not registered + CSS hidden, stars/orb/liquid/hero/clock
+never track or flee touch (space-mode drag navigation kept).
+Website keeps tap star + touch life. App entry one chained 1050ms
+timeline, no per-frame animation scan unless tap fast-forward.
+Fixed: clock dismiss tap fell through as click on big logo and
+opened planet show; onTap pointerup passive preventDefault error.
+SW ng7-v109. APK v106 same package/signing, installs over v105.
 
 v105: split website vs app (Nabil: do not cripple the website to
 match the laggier app). Website (Chrome/PWA) full richness restored:
@@ -35,7 +49,4 @@ PC unchanged except language static + click-suppress scope. APK v104
 same package com.ng7.site, same signing key, installs over v103.
 SW ng7-v108.
 
-v103: restore look v102 washed out; black glass identity back.
-
-v102: star lag fix — governor sheds fast, front stars behind content.
-v101: liquid dock menu (glide/stretch/settle, drag 1:1) + APK.
+v103 black identity back; v102 governor; v101 liquid dock + APK.
