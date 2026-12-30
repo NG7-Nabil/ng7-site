@@ -233,9 +233,17 @@
      Swell droplet, transparent glass, top light edge, specular
      gradients stay (CSS); containers keep plain blur of page
      content behind them only. Clean labels outrank the lens. */
-  function moveLangThumbs() {
+  function moveLangThumbs(force) {
     document.querySelectorAll(".lang-pill,.theme-pill").forEach(function (pill) {
-      if (pillSuppressed(pill)) return;
+      /* v115: exactly ONE indicator per menu, ever. Extras (stale
+         clones from mixed-version caches) are removed, and force
+         bypasses the drag-suppress window: after a language drag
+         commits, dir flips and segment positions swap sides, so a
+         suppressed correction stranded the thumb on the wrong
+         segment = Nabil's second circle (video 2026-12-30). */
+      var thumbs = pill.querySelectorAll(".menu-thumb");
+      for (var ti = 1; ti < thumbs.length; ti++) thumbs[ti].remove();
+      if (!force && pillSuppressed(pill)) return;
       var thumb = pill.querySelector(".menu-thumb");
       if (!thumb) {
         thumb = document.createElement("span");
@@ -677,11 +685,21 @@
       if (typeof scheduleIdle === "function") scheduleIdle();
     });
   });
+  var themeAnimTimer = null;
   function commitTheme(val) {
     if (val !== "dark" && val !== "light") return;
-    if (prefs.theme === val) { moveLangThumbs(); blip("click"); return; }
+    if (prefs.theme === val) { moveLangThumbs(true); blip("click"); return; }
+    /* v115 theme audit: colours cross-fade on one timeline with the
+       thumb glide instead of an instant washed flash */
+    if (!prefs.reduceMotion) {
+      document.documentElement.classList.add("theme-anim");
+      clearTimeout(themeAnimTimer);
+      themeAnimTimer = setTimeout(function () {
+        document.documentElement.classList.remove("theme-anim");
+      }, 420);
+    }
     prefs.theme = val; savePrefs(); applyPrefs(); blip();
-    requestAnimationFrame(moveLangThumbs);
+    requestAnimationFrame(function () { moveLangThumbs(true); });
   }
   themeBtns.forEach(function (b) {
     onTap(b, function () { commitTheme(b.getAttribute("data-theme-val")); });
@@ -697,13 +715,32 @@
   });
   function commitLang(next) {
     if (!UI[next]) return;
-    if (next === lang) { moveLangThumbs(); blip("click"); return; }
+    if (next === lang) { moveLangThumbs(true); blip("click"); return; }
+    /* v115 clean sequential switch (Nabil video: frames showed two
+       languages overlapping): hide instantly, swap text + dir +
+       thumb placement while invisible, then fade the new language
+       in. No frame ever holds both languages, and spam always
+       lands on the latest tap with no queue lag. */
+    blip("language");
+    if (prefs.reduceMotion) { swapLang(next); return; }
+    var root = document.documentElement;
+    root.classList.add("lang-switching");
+    swapLang(next);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        root.classList.remove("lang-switching");
+      });
+    });
+  }
+  function swapLang(next) {
     var y = window.scrollY;
     lang = next;
     store.set("ng7-lang", lang);
-    render(); animateLangSwitch(); blip("language");
+    render();
     window.scrollTo({ top: y, left: 0, behavior: "instant" });
-    requestAnimationFrame(function () { moveLangThumbs(); movePillToActive(); });
+    /* thumb placed in the NEW layout immediately (force past the
+       drag-suppress window that stranded it = second circle) */
+    moveLangThumbs(true); movePillToActive();
   }
   langBtns.forEach(function (b) {
     onTap(b, function () { commitLang(b.getAttribute("data-lang")); });

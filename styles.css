@@ -1296,3 +1296,26 @@ html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
   background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.28) 48%,rgba(255,255,255,.44))!important}
 /* language switch: no washed flash, no ghost frame */
 @keyframes langHarmony{0%{opacity:.82}100%{opacity:1}}
+
+/* v115 language menu two circles + transition overlap (Nabil video
+   2026-12-30): one indicator only — top-menu buttons paint NO
+   background/shadow/outline of their own, no tap highlight, thumb
+   specular is a soft sheen not a visible inner circle, thumb is a
+   segment oval not a circle. Sequential language fade: old fully
+   out, swap invisible, new in — no two-language frame. Theme
+   colours cross-fade with the thumb. */
+.lang-pill button,.theme-pill button{background:transparent!important;
+  box-shadow:none!important;outline:none!important;
+  -webkit-tap-highlight-color:transparent}
+.menu-thumb{top:6px;bottom:6px}
+.menu-thumb::after{background:linear-gradient(180deg,rgba(255,255,255,.20),transparent 55%)}
+html.lang-switching main,html.lang-switching footer,
+html.lang-switching .topbar,html.lang-switching .dock-wrap{
+  opacity:0!important;transition:none!important}
+main,footer,.topbar,.dock-wrap{transition:opacity .24s ease}
+html.theme-anim body,html.theme-anim .card,html.theme-anim .dock,
+html.theme-anim .lang-pill,html.theme-anim .theme-pill,
+html.theme-anim .brand-glass,html.theme-anim .dock-panel,
+html.theme-anim h1,html.theme-anim h2,html.theme-anim h3,
+html.theme-anim p,html.theme-anim button,html.theme-anim a{
+  transition:background-color .38s ease,color .38s ease,border-color .38s ease!important}
