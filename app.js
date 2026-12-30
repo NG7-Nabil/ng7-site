@@ -3341,22 +3341,36 @@
     var px = dy / dist, py = -dx / dist;
     var c1x = sx + dx / 3 + px * bow, c1y = sy + dy / 3 + py * bow;
     var c2x = sx + dx * 2 / 3 + px * bow, c2y = sy + dy * 2 / 3 + py * bow;
-    /* v97 the clock logo is the homepage pill slightly bigger, so
-       the travelling logo grows/shrinks smoothly along the one
-       path (scale eased by the same smootherstep) and lands
-       exactly on its centre — no jump, no second movement */
-    var frames = [], steps = 28, i, t, u, v, x, y, w, h, sc, endScale = to.width / from.width;
+    /* v117 gradual size (Nabil correction: clock logo size is
+       good, keep it — change size gradually while travelling to
+       its place, and shrink gradually coming back). Width AND
+       height AND padding morph independently with the same
+       smootherstep, so the clone is exactly the small pill at
+       takeoff and exactly the clock pill at landing: the old
+       uniform scale matched width only, height jumped at the
+       crossfade (75px clone vs 52px clock pill). No jump either
+       end, size changes continuously the whole path. */
+    var frames = [], steps = 28, i, t, u, v, x, y, w, h;
+    var pad = function (r) {
+      /* content inset so letters match both pills exactly */
+      return r.pad || { x: 11, y: 0 };
+    };
+    var fp = pad(from), tp = pad(to);
     for (i = 0; i <= steps; i++) {
       t = i / steps;
       u = t * t * t * (t * (t * 6 - 15) + 10); /* smootherstep: soft start/end, no stop in between */
       v = 1 - u;
       x = v * v * v * sx + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex;
       y = v * v * v * sy + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey;
-      sc = 1 + (endScale - 1) * u;
-      w = from.width * sc; h = from.height * sc;
+      w = from.width + (to.width - from.width) * u;
+      h = from.height + (to.height - from.height) * u;
       frames.push({
         transform: "translate(" + (x - w / 2 - from.left).toFixed(2) + "px," +
-          (y - h / 2 - from.top).toFixed(2) + "px) scale(" + sc.toFixed(4) + ")",
+          (y - h / 2 - from.top).toFixed(2) + "px)",
+        width: w.toFixed(2) + "px",
+        height: h.toFixed(2) + "px",
+        padding: (fp.y + (tp.y - fp.y) * u).toFixed(2) + "px " +
+          (fp.x + (tp.x - fp.x) * u).toFixed(2) + "px",
         opacity: fromOpacity + (toOpacity - fromOpacity) * u,
         offset: t
       });
@@ -3375,22 +3389,29 @@
     setTimeout(rm, 450);
   }
   function makeFlyClone(from, source) {
-    /* v97 travelling logo: the homepage glass pill going to the
-       clock (grows a little), the clock pill itself coming back
-       (shrinks to brand size) — one smooth path, exact landing */
-    var isEmblem = source && source.classList.contains("ss-mark-frame");
-    var clone = (source || brandBtn).cloneNode(true);
-    clone.className = "logo-fly " + (isEmblem ? "ss-mark-frame" : "brand-glass");
-    clone.removeAttribute("href");
+    /* v117 morph pill: letters fill the content box, so animating
+       width/height/padding morphs letters exactly pill -> clock
+       pill with no crossfade size jump */
+    var clone = document.createElement("span");
+    clone.className = "logo-fly logo-fly-pill";
     clone.setAttribute("aria-hidden", "true");
-    clone.setAttribute("tabindex", "-1");
+    var img = document.createElement("img");
+    img.src = "assets/ng7-letters.webp"; img.alt = "";
+    clone.appendChild(img);
     clone.style.left = from.left + "px";
     clone.style.top = from.top + "px";
     clone.style.width = from.width + "px";
-    if (isEmblem) { clone.style.height = from.height + "px"; clone.style.transform = "none"; }
+    clone.style.height = from.height + "px";
+    clone.style.padding = (from.pad ? from.pad.y : 0) + "px " +
+      (from.pad ? from.pad.x : 11) + "px";
     clone.style.margin = "0";
     document.body.appendChild(clone);
     return clone;
+  }
+  function pillRect(el, padX, padY) {
+    var r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height,
+      pad: { x: padX, y: padY } };
   }
   function flyBrandToClock(force) {
     if (brandFlying || ssActive || fxActive || spaceActive ||
@@ -3402,7 +3423,8 @@
     if (!brandBtn || !mark || prefs.reduceMotion || !brandBtn.animate) {
       showScreensaver(force); return;
     }
-    var from = brandBtn.getBoundingClientRect();
+    brandBtn.classList.remove("droplet-press"); /* v117 no squash scale on takeoff */
+    var from = pillRect(brandBtn, 11, 0);
     if (!from.width) { showScreensaver(force); return; }
     brandFlying = true;
     brandLockUntil = Date.now() + (isAppLight() ? 950 : 1600) + 1000;
@@ -3415,7 +3437,9 @@
       document.body.classList.remove("logo-flying", "logo-in-clock");
       return;
     }
-    var to = mark.getBoundingClientRect();
+    var mcs = getComputedStyle(mark);
+    var to = pillRect(mark, parseFloat(mcs.paddingLeft) || 16,
+      parseFloat(mcs.paddingTop) || 10);
     if (!to.width) {
       clone.remove(); brandFlying = false;
       document.body.classList.remove("logo-flying");
@@ -3451,8 +3475,10 @@
       document.body.classList.remove("logo-in-clock", "logo-flying");
       return;
     }
-    var from = mark.getBoundingClientRect();
-    var to = brandBtn.getBoundingClientRect();
+    var mcs = getComputedStyle(mark);
+    var from = pillRect(mark, parseFloat(mcs.paddingLeft) || 16,
+      parseFloat(mcs.paddingTop) || 10);
+    var to = pillRect(brandBtn, 11, 0);
     if (!from.width || !to.width) {
       document.body.classList.remove("logo-in-clock", "logo-flying");
       return;

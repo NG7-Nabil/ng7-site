@@ -1,4 +1,4 @@
-# NG7 — v116
+# NG7 — v117
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,11 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v117: logo grows gradually travelling to the clock, shrinks back
+(Nabil; clock logo size unchanged). Width+height+padding morph
+exact endpoints — old uniform scale jumped height at landing.
+SW ng7-v120. APK v117.
 
 v116: top menus slimmer + finer glass (Nabil). Pill height 46->40px
 (PC 42), lighter border/shadow, finer gradient/top light edge/inner
@@ -65,13 +70,3 @@ Errors found/fixed: theme thumb invisible on first entry
 (now per-bar), touchend/passive preventDefault console errors.
 SW ng7-v113. APK v110 same package/signing, installs over v109.
 
-
-v115: language menu two circles + transition overlap fixed. Root:
-after a language drag committed, dir flipped (segments swap sides)
-but the 800ms drag-suppress window blocked thumb correction, so
-the indicator stranded on the wrong segment = second circle.
-Force-place thumb in new layout, dedupe indicators, buttons paint
-no own background/shadow, thumb segment-oval. Clean sequential language
-switch (hide, swap invisible, fade in; spam lands latest) —
-no frame with two languages. Theme colours cross-fade. SW
-ng7-v118. APK v115.
