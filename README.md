@@ -1,4 +1,4 @@
-# NG7 — v115
+# NG7 — v116
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,12 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v116: top menus slimmer + finer glass (Nabil). Pill height 46->40px
+(PC 42), lighter border/shadow, finer gradient/top light edge/inner
+specular, clearer labels (600/700, Arabic letter-spacing 0), refined
+single oval thumb, logo capsule hugs letters. 44px hit area kept via
+transparent extension. No displacement near text. SW ng7-v119. APK v116.
 
 v114: doubling STILL on POCO fixed at root. Nested displacement
 backdrop-filter sampled labels, painting displaced copies; v113

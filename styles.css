@@ -1319,3 +1319,72 @@ html.theme-anim .brand-glass,html.theme-anim .dock-panel,
 html.theme-anim h1,html.theme-anim h2,html.theme-anim h3,
 html.theme-anim p,html.theme-anim button,html.theme-anim a{
   transition:background-color .38s ease,color .38s ease,border-color .38s ease!important}
+
+/* v116 top menus slimmer + finer glass (Nabil: أقل سمك، أجود في
+   الخشنة/الملمس، تحسين اللي فيها). Visual height 46->40px, lighter
+   border/shadow, finer gradient + top light edge + inner specular,
+   clearer labels, refined single oval thumb. 44px touch hit area
+   kept via transparent ::before extension. No displacement near
+   text (v114 lesson); swell/release-only/bounds unchanged. */
+.topbar{top:calc(10px + env(safe-area-inset-top))}
+.topbar-inner{min-height:0;padding:0;gap:7px}
+.brand-glass,.theme-pill,.lang-pill{height:40px;min-height:40px;
+  overflow:visible;
+  background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.028) 52%,rgba(255,255,255,.05))!important;
+  -webkit-backdrop-filter:blur(12px) saturate(1.35)!important;
+  backdrop-filter:blur(12px) saturate(1.35)!important;
+  border:1px solid rgba(255,255,255,.20)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.06),
+    inset 1px 0 0 rgba(255,255,255,.10),inset -1px 0 0 rgba(255,255,255,.05),
+    0 10px 26px rgba(0,0,0,.34)!important}
+.brand-glass::before,.theme-pill::before,.lang-pill::before{content:"";
+  position:absolute;inset:-2px 0;border-radius:inherit}
+.brand-glass{padding:0 11px;align-items:center}
+.brand-glass img{width:36px}
+.theme-pill,.lang-pill{padding:2px;gap:1px}
+.lang-pill button,.theme-pill button{min-height:36px;padding:0 2px;
+  font-size:12.5px;font-weight:600;letter-spacing:.01em;line-height:1;
+  color:rgba(235,238,245,.62);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.lang-pill button[aria-pressed="true"],.theme-pill button[aria-pressed="true"],
+.lang-pill button.menu-near,.theme-pill button.menu-near{
+  color:#fff;font-weight:700}
+html[dir="rtl"] .lang-pill button,html[dir="rtl"] .theme-pill button{
+  letter-spacing:0;font-size:13px}
+.menu-thumb{top:5px;bottom:5px;
+  background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.045) 50%,rgba(255,255,255,.085))!important;
+  border:1px solid rgba(255,255,255,.30)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.70),inset 0 -1px 0 rgba(255,255,255,.10),
+    0 4px 14px rgba(0,0,0,.30)!important}
+.menu-thumb::after{background:linear-gradient(180deg,rgba(255,255,255,.16),transparent 45%)}
+.menu-thumb.dragging{box-shadow:inset 0 1px 0 rgba(255,255,255,.75),
+  inset 0 -1px 0 rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.36)!important}
+html[data-theme="light"] .brand-glass,html[data-theme="light"] .theme-pill,
+html[data-theme="light"] .lang-pill{
+  background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.10) 52%,rgba(255,255,255,.16))!important;
+  border-color:rgba(27,34,48,.12)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.90),inset 0 -1px 0 rgba(255,255,255,.25),
+    0 10px 26px rgba(80,90,120,.16)!important}
+html[data-theme="light"] .lang-pill button,html[data-theme="light"] .theme-pill button{color:#55637a}
+html[data-theme="light"] .lang-pill button[aria-pressed="true"],
+html[data-theme="light"] .theme-pill button[aria-pressed="true"],
+html[data-theme="light"] .lang-pill button.menu-near,
+html[data-theme="light"] .theme-pill button.menu-near{color:#1b2230}
+html[data-theme="light"] .menu-thumb{
+  background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.22) 50%,rgba(255,255,255,.34))!important;
+  border-color:rgba(27,34,48,.16)!important;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.35),
+    0 4px 14px rgba(80,90,120,.18)!important}
+@media(min-width:761px){
+  .brand-glass,.theme-pill,.lang-pill{height:42px;min-height:42px}
+  .theme-pill,.lang-pill{width:168px}
+  .brand-glass{padding:0 13px}
+  .brand-glass img{width:40px}
+  .lang-pill button,.theme-pill button{min-height:38px;font-size:13px}
+}
+@media(max-width:360px){
+  .brand-glass{padding:0 9px}
+  .brand-glass img{width:32px}
+  .lang-pill button,.theme-pill button{font-size:12px}
+  html[dir="rtl"] .lang-pill button,html[dir="rtl"] .theme-pill button{font-size:12.5px}
+}
