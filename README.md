@@ -1,4 +1,4 @@
-# NG7 — v111
+# NG7 — v112
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,16 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v112: NG7 glass touch (Nabil reference video). Menu droplet swells
+under finger, real lens refraction (SVG feDisplacementMap backdrop,
+Chromium; blur+saturate fallback Safari/Firefox), indicator lens above
+icons/text magnifies/bends at rim, page switches only on release
+settling nearest no rebound, tap glides no jump, bounds clamped
+overflow 0 RTL/LTR. Floating separate transparent glass pills (brand,
+Night/Day, language, dock) with top light edge; content distorts under
+edges while scrolling. Governor sheds container refraction at lowest
+quality. SW ng7-v115. APK v112 over v111.
 
 v111: top bar layout (Nabil screenshots). Phone: brand fixed, Night/Day
 + language menus share remaining width with equal segments, breathing
@@ -36,14 +46,3 @@ Errors found/fixed: theme thumb invisible on first entry
 (now per-bar), touchend/passive preventDefault console errors.
 SW ng7-v113. APK v110 same package/signing, installs over v109.
 
-v109: phone code rebuilt clean (Nabil: many phone errors, redo it).
-Root cause of dead top buttons reproduced with real touchscreen taps:
-one finger emits BOTH touch and pointer streams; v108 stored one
-down-id, pointerdown overwrote the touch id, touchend mismatched and
-cleared the gesture, pointerup found nothing, and touchend
-preventDefault had killed the fallback click. New PhoneTap: one
-gesture object, streams join (ids collected, never overwrite), first
-end decides tap vs drag and fires once, echoes ignored, real clicks
-(mouse/keyboard/spam) always fire. Applied to every phone control:
-language, small logo, dock menu+items (panel+pill one gesture),
-cards/detail, switches, theme, modal close, copy/share, space exit,

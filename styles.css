@@ -1231,3 +1231,60 @@ html[data-theme="light"] ::selection{background:rgba(201,154,74,.35)}
 @media(max-width:760px){
   .theme-pill,.lang-pill{flex:1 1 0;min-width:0}
 }
+
+
+/* v112 NG7 glass touch (Nabil reference video): floating glass pills
+   are separate truly-transparent lenses, not one tinted bar. Content
+   slides and bends under their edges (SVG refraction in Chromium,
+   blur+saturate fallback elsewhere); subtle top light edge gives
+   glass thickness. Indicators sit ABOVE their icons/text as a lens
+   so what is under them magnifies/curves at the rim. */
+.topbar-inner{background:transparent!important;border:0!important;
+  box-shadow:none!important;-webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;pointer-events:none}
+.topbar-inner>*{pointer-events:auto}
+.brand-glass,.theme-pill,.lang-pill,.dock{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(255,255,255,.03))!important;
+  -webkit-backdrop-filter:blur(2px) saturate(1.55) brightness(1.04);
+  backdrop-filter:blur(2px) saturate(1.55) brightness(1.04);
+  border:1px solid rgba(255,255,255,.28)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.10),
+    inset 1px 0 0 rgba(255,255,255,.18),inset -1px 0 0 rgba(255,255,255,.08),
+    0 14px 34px rgba(0,0,0,.42)!important}
+.dock-pill,.menu-thumb{
+  background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.02) 52%,rgba(255,255,255,.06))!important;
+  -webkit-backdrop-filter:blur(1px) saturate(1.55) brightness(1.06);
+  backdrop-filter:blur(1px) saturate(1.55) brightness(1.06);
+  border:1px solid rgba(255,255,255,.42)!important;
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.16),
+    inset 1px 0 0 rgba(255,255,255,.28),inset -1px 0 0 rgba(255,255,255,.12),
+    0 8px 22px rgba(0,0,0,.38)!important}
+.dock-bar>a,.dock-bar>button{position:relative;z-index:1}
+.dock-pill{z-index:3;pointer-events:none}
+.lang-pill button,.theme-pill button{position:relative;z-index:1}
+.menu-thumb{z-index:2;pointer-events:none}
+.dock-bar>a.menu-near,.dock-bar>button.menu-near{color:var(--fg)}
+body.is-scrolling .dock,body.is-scrolling .brand-glass,
+body.is-scrolling .theme-pill,body.is-scrolling .lang-pill{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(255,255,255,.03))!important}
+/* day: pearl lenses, ink readable, still transparent */
+html[data-theme="light"] .brand-glass,html[data-theme="light"] .theme-pill,
+html[data-theme="light"] .lang-pill,html[data-theme="light"] .dock{
+  background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.12) 55%,rgba(255,255,255,.20))!important;
+  border-color:rgba(27,34,48,.16)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35),
+    0 14px 34px rgba(80,90,120,.22)!important}
+html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.14) 52%,rgba(255,255,255,.26))!important;
+  border-color:rgba(27,34,48,.20)!important;
+  box-shadow:inset 0 1.5px 0 #fff,inset 0 -1px 0 rgba(255,255,255,.4),
+    0 8px 22px rgba(80,90,120,.24)!important}
+@media(prefers-reduced-transparency:reduce){
+  .brand-glass,.theme-pill,.lang-pill,.dock,.dock-pill,.menu-thumb{
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+    background:rgba(10,11,14,.88)!important}
+  html[data-theme="light"] .brand-glass,html[data-theme="light"] .theme-pill,
+  html[data-theme="light"] .lang-pill,html[data-theme="light"] .dock,
+  html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
+    background:rgba(250,248,242,.94)!important}
+}

@@ -222,6 +222,123 @@
   if (matchMedia("(prefers-reduced-motion: reduce)").matches && !isObj(savedPrefs))
     prefs.reduceMotion = true;
   var langAnimTimer = null;
+
+  /* v112 NG7 glass touch (Nabil reference video): real lens refraction.
+     Research: SVG feDisplacementMap in backdrop-filter is the only web
+     route that bends backdrop pixels (blur only smears); Chromium-only
+     (POCO Chrome/WebView yes), Safari/Firefox get graceful blur+saturate
+     fallback via CSS. Map is baked once per element size (rounded-rect
+     SDF, neutral flat centre, strongest bend at rim, sampling toward
+     centre = magnification), regenerated only on resize — no per-frame
+     JS, no animated blur radius. Few chrome elements only (floating
+     pills + indicators), never content cards, to protect 120Hz. */
+  var NG7Glass = (function () {
+    var ua = navigator.userAgent || "";
+    var chromium = /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua);
+    var weak = (navigator.deviceMemory && navigator.deviceMemory <= 2);
+    var svg = null, seq = 0;
+    function defs() {
+      if (svg) return svg;
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+      svg.setAttribute("aria-hidden", "true");
+      svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
+      svg.innerHTML = "<defs></defs>";
+      document.body.appendChild(svg);
+      return svg;
+    }
+    function sdf(x, y, w, h, r) {
+      var qx = Math.abs(x - w / 2) - (w / 2 - r);
+      var qy = Math.abs(y - h / 2) - (h / 2 - r);
+      var ax = Math.max(qx, 0), ay = Math.max(qy, 0);
+      return Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - r;
+    }
+    function mapURL(w, h) {
+      var mw = Math.max(24, Math.min(256, Math.round(w)));
+      var mh = Math.max(16, Math.min(128, Math.round(h * mw / w)));
+      var c = document.createElement("canvas"); c.width = mw; c.height = mh;
+      var ctx = c.getContext("2d"); if (!ctx) return "";
+      var img = ctx.createImageData(mw, mh), d = img.data;
+      var r = Math.min(mh / 2, mw / 2);
+      var bezel = Math.max(3, Math.min(mh * 0.34, 18 * mh / Math.max(h, 1)));
+      for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
+        var dist = -sdf(x + .5, y + .5, mw, mh, r); /* inside depth */
+        var i = (y * mw + x) * 4, R = 128, G = 128;
+        if (dist < bezel) {
+          var t = 1 - Math.max(dist, 0) / bezel;
+          var f = t * t * t; /* rim-only falloff: flat clear centre */
+          var e = 1.5;
+          var gx = sdf(x + e, y, mw, mh, r) - sdf(x - e, y, mw, mh, r);
+          var gy = sdf(x, y + e, mw, mh, r) - sdf(x, y - e, mw, mh, r);
+          var gl = Math.sqrt(gx * gx + gy * gy) || 1;
+          /* sample toward centre along inward normal: magnification */
+          R = 128 - (gx / gl) * f * 118;
+          G = 128 - (gy / gl) * f * 118;
+        }
+        d[i] = R; d[i + 1] = G; d[i + 2] = 128; d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return c.toDataURL("image/png");
+    }
+    function apply(el, scale) {
+      if (!el || !chromium || weak) return false;
+      var w = el.offsetWidth, h = el.offsetHeight;
+      if (w < 24 || h < 16) return false;
+      var key = Math.round(w) + "x" + Math.round(h);
+      if (el.dataset.ng7Glass === key) return true;
+      var url = mapURL(w, h); if (!url) return false;
+      var id = el.dataset.ng7GlassId;
+      if (!id) { id = "ng7g" + (++seq); el.dataset.ng7GlassId = id; }
+      var old = document.getElementById(id); if (old) old.remove();
+      var f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+      f.setAttribute("id", id);
+      f.setAttribute("x", "-8%"); f.setAttribute("y", "-8%");
+      f.setAttribute("width", "116%"); f.setAttribute("height", "116%");
+      f.setAttribute("color-interpolation-filters", "sRGB");
+      f.innerHTML = '<feImage href="' + url + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + scale +
+        '" xChannelSelector="R" yChannelSelector="G"/>';
+      defs().querySelector("defs").appendChild(f);
+      var val = "url(#" + id + ") saturate(1.45)"; /* no blur pass: displacement alone, cheaper */
+      el.style.setProperty("backdrop-filter", val, "important");
+      el.style.setProperty("-webkit-backdrop-filter", val, "important");
+      el.classList.add("ng7-refract");
+      el.dataset.ng7Glass = key;
+      return true;
+    }
+    function refresh() {
+      var app = isAppLight();
+      apply(document.querySelector(".brand-glass"), app ? 12 : 16);
+      apply(document.querySelector(".theme-pill"), app ? 12 : 16);
+      apply(document.querySelector(".lang-pill"), app ? 12 : 16);
+      apply(document.getElementById("dock"), app ? 14 : 20);
+      apply(document.getElementById("dockPill"), app ? 16 : 20);
+      document.querySelectorAll(".menu-thumb").forEach(function (t) {
+        apply(t, app ? 14 : 18);
+      });
+    }
+    /* frame governor shed: at lowest quality keep refraction only on
+       the moving indicators, containers fall back to cheap blur */
+    var shed = false;
+    setInterval(function () {
+      var q = window.NG7Sky && NG7Sky.quality ? NG7Sky.quality() : 0;
+      if (q >= 3 && !shed) {
+        shed = true;
+        [".brand-glass", ".theme-pill", ".lang-pill", "#dock"].forEach(function (sel) {
+          var el = document.querySelector(sel); if (!el) return;
+          el.style.removeProperty("backdrop-filter");
+          el.style.removeProperty("-webkit-backdrop-filter");
+          delete el.dataset.ng7Glass;
+        });
+      } else if (q < 3 && shed) { shed = false; refresh(); }
+    }, 2000);
+    var rt = 0;
+    addEventListener("resize", function () {
+      clearTimeout(rt); rt = setTimeout(refresh, 180);
+    }, { passive: true });
+    return { apply: apply, refresh: refresh, supported: chromium && !weak };
+  })();
+  window.NG7Glass = NG7Glass;
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill,.theme-pill").forEach(function (pill) {
       if (pillSuppressed(pill)) return;
@@ -241,6 +358,7 @@
       thumb.style.width = w;
       thumb.style.left = "0";
       thumb.style.transform = tr;
+      NG7Glass.apply(thumb, isAppLight() ? 14 : 18);
     });
   }
   function animateLangSwitch() {
@@ -766,14 +884,20 @@
     var maxStretch = Math.max(0, room * 2 / width - 1);
     return { center: c, stretch: Math.min(stretch || 0, maxStretch) };
   }
-  function renderPillAt(center, width, stretch) {
-    var cl = clampPill(center, width, stretch);
+  function renderPillAt(center, width, stretch, swell) {
+    swell = swell || 0;
+    var cl = clampPill(center, width, stretch + swell * 0.06);
     center = cl.center; stretch = cl.stretch;
     pillState.center = center; pillState.width = width;
     dockPill.style.width = width + "px";
     dockPill.style.left = "0";
+    /* v112 droplet swells under finger; vertical swell capped inside
+       the bar so it never pokes outside its track */
+    var maxY = dockBar && dockPill.offsetHeight ?
+      Math.max(1, (dockBar.clientHeight - 4) / dockPill.offsetHeight) : 1.16;
+    var sy = Math.min(maxY, 1 + swell * 0.16 - stretch * 0.18);
     dockPill.style.transform = "translateX(" + (center - width / 2) + "px) scale(" +
-      (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
+      (1 + stretch) + "," + sy + ")";
   }
   function pillCurrent(el) {
     if (pillState.center !== null && pillState.width > 0) return pillState;
@@ -796,6 +920,7 @@
     var dur = duration || Math.max(340, Math.min(520, 300 + dist * 0.9));
     var fromC = cur.center, fromW = cur.width;
     var stretchMax = Math.min(dist / 1400, 0.15);
+    var swellFrom = pillState.swell || 0;
     var start = performance.now();
     pillState.anim = { fromC: fromC, toC: toC, dur: dur, start: start };
     document.body.classList.add("pill-gliding");
@@ -804,12 +929,14 @@
       var t = Math.min(1, (now - start) / dur);
       var e = pillEase(t);
       var stretch = Math.sin(Math.PI * t) * stretchMax;
-      renderPillAt(fromC + (toC - fromC) * e, fromW + (toW - fromW) * e, stretch);
+      renderPillAt(fromC + (toC - fromC) * e, fromW + (toW - fromW) * e, stretch,
+        swellFrom * (1 - e) + Math.sin(Math.PI * t) * 0.45);
       if (t < 1) { pillState.raf = requestAnimationFrame(step); }
       else {
         pillState.raf = 0; pillState.anim = null;
         document.body.classList.remove("pill-gliding");
-        renderPillAt(toC, toW, 0); /* exact centre, exact width */
+        pillState.swell = 0;
+        renderPillAt(toC, toW, 0, 0); /* exact centre, exact width */
       }
     })(start);
   }
@@ -865,7 +992,7 @@
       }
       var href = i.getAttribute("href");
       if (href && href.charAt(0) === "#") {
-        if (e.cancelable) e.preventDefault();
+        if (e.cancelable && e.type !== "pointerup") e.preventDefault(); /* passive pointerup: no console error */
         var dur = prefs.reduceMotion ? 0 : 560;
         movePill(i, true, dur || undefined);
         travelTo(i, dur || 1);
@@ -1054,7 +1181,7 @@
     function makeDraggable(bar, pillOf, items, getActive, setActive, onSnap, direct) {
       if (!bar || !items.length) return null;
       var st = { id: null, dragging: false, startX: 0, startY: 0, lastX: 0, lastT: 0,
-                 cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [],
+                 cur: 0, target: 0, width: 0, targetWidth: 0, vel: 0, raf: 0, centers: [], swell: 0,
                  startCenter: 0, lo: 0, hi: 0 };
       function nearest(x) {
         var best = 0, bd = Infinity;
@@ -1071,24 +1198,33 @@
       function renderPill() {
         var pill = pillOf(); if (!pill) return;
         var stretch = Math.min(Math.abs(st.vel) / 2200, 0.16);
-        var cl = clampPill(st.cur, st.width, stretch, bar); /* stretch inward only */
+        /* v112 swell grows under the finger; clamp includes swell so
+           position+stretch+swell never exit the track, inward only */
+        var cl = clampPill(st.cur, st.width, stretch + st.swell * 0.06, bar);
         st.cur = cl.center; stretch = cl.stretch;
         pill.style.width = st.width + "px";
+        var maxY = pill.offsetHeight ?
+          Math.max(1, (bar.clientHeight - 4) / pill.offsetHeight) : 1.16;
+        var sy = Math.min(maxY, 1 + st.swell * 0.16 - stretch * 0.18);
         pill.style.transform = "translateX(" + (st.cur - st.width / 2) + "px) scale(" +
-          (1 + stretch) + "," + (1 - stretch * 0.55) + ")";
-        if (bar === dockBar) { pillState.center = st.cur; pillState.width = st.width; }
+          (1 + stretch) + "," + sy + ")";
+        if (bar === dockBar) {
+          pillState.center = st.cur; pillState.width = st.width;
+          pillState.swell = st.swell;
+        }
       }
       function loop() {
         st.raf = 0;
         if (!st.dragging) return;
         st.cur += (st.target - st.cur) * 0.34;
         st.width += (st.targetWidth - st.width) * 0.34;
+        st.swell += ((st.dragging ? 1 : 0) - st.swell) * 0.22;
         st.vel *= 0.85;
         renderPill();
         if (Math.abs(st.target - st.cur) > 0.2 || Math.abs(st.targetWidth - st.width) > 0.2 ||
-            Math.abs(st.vel) > 4)
+            Math.abs(st.vel) > 4 || Math.abs((st.dragging ? 1 : 0) - st.swell) > 0.02)
           st.raf = requestAnimationFrame(loop);
-        else { st.cur = st.target; st.width = st.targetWidth; renderPill(); }
+        else { st.cur = st.target; st.width = st.targetWidth; st.swell = st.dragging ? 1 : 0; renderPill(); }
       }
       function kick() { if (!st.raf) st.raf = requestAnimationFrame(loop); }
       bar.addEventListener("pointerdown", function (e) {
@@ -1120,16 +1256,17 @@
         st.lastX = e.clientX; st.lastT = now;
         var x = st.startCenter + dx;
         x = Math.max(st.lo, Math.min(st.hi, x));
-        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.07);
+        x = clampCenter(x, items[nearest(x)].offsetWidth * 1.10);
         st.target = x;
         var idx = nearest(x);
-        st.targetWidth = items[idx].offsetWidth * 1.07;
+        st.targetWidth = items[idx].offsetWidth * 1.10;
         if (setActive) setActive(idx);
         var p = pillOf();
         if (p) p.style.setProperty("--mx",
           (((x - (st.cur - st.width / 2)) / Math.max(st.width, 1)) * 100) + "%");
-        if (direct) { /* v110 top menus: finger 1:1, no lerp lag */
-          st.cur = st.target; st.width = st.targetWidth; renderPill();
+        if (direct) { /* v110 top menus: finger 1:1, no lerp lag;
+           swell eases on its own rAF so position never lags */
+          st.cur = st.target; st.width = st.targetWidth; renderPill(); kick();
         } else kick();
       }, { passive: false });
       function finish(e) {
@@ -1144,8 +1281,10 @@
         if (pill) {
           pill.classList.remove("dragging");
           if (bar === dockBar) {
-            /* v101 settle from the exact drag position, droplet glide */
+            /* v101 settle from the exact drag position, droplet glide;
+               v112 page switches only now, on release */
             pillState.center = st.cur; pillState.width = st.width;
+            pillState.swell = st.swell;
             glidePill(item, 380);
           } else {
             pill.style.width = item.offsetWidth + "px";
@@ -1168,9 +1307,12 @@
         return i < 0 ? 0 : i;
       },
       function (idx) {
-        dockItems.forEach(function (x, i) { x.classList.toggle("active", i === idx); });
+        /* v112 page does NOT change during drag: only the indicator
+           moves (near highlight); active/page commit on release */
+        dockItems.forEach(function (x, i) { x.classList.toggle("menu-near", i === idx); });
       },
       function (item) {
+        dockItems.forEach(function (x) { x.classList.remove("menu-near"); });
         if (item === menuBtn) {
           var opening = !dock.classList.contains("open");
           setDock(opening); blip(opening ? "open" : "close");
@@ -1232,6 +1374,8 @@
     };
   })();
   window.NG7Liquid = Liquid;
+  requestAnimationFrame(function () { NG7Glass.refresh(); });
+  setTimeout(function () { NG7Glass.refresh(); }, 600);
   function siteURL() { return location.href.split("#")[0].split("?")[0]; }
   var qrDrawnFor = "";
   function drawQR() {
