@@ -215,14 +215,12 @@ footer{padding-inline:16px;justify-content:center;text-align:center}
 }
 html.reduce-motion .dock-pill{transition:none}
 .lang-pill,.lang-seg{position:relative}
-.lang-thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:999px;pointer-events:none}
 .lang-pill button{position:relative;z-index:1}
 .lang-seg button{position:relative;z-index:1;transition:color .3s ease}
 @keyframes langIn{from{opacity:.25}to{opacity:1}}
 .lang-in{animation:langIn .42s cubic-bezier(.22,1,.36,1) both;animation-delay:calc(var(--lang-i,0)*45ms)}
 @keyframes langFade{from{opacity:.35}to{opacity:1}}
 html.reduce-motion .lang-in{animation:langFade .18s ease both;animation-delay:0s}
-html.reduce-motion .lang-thumb{transition:none}
 *{-webkit-tap-highlight-color:transparent!important}
 a,button,input,select,textarea,label{-webkit-tap-highlight-color:transparent}
 a:active,button:active{outline:none}
@@ -314,9 +312,9 @@ button:active,.btn:active,.chip:active,.dock-bar>a:active,.dock-bar>button:activ
 .reveal.in{transition:opacity .9s ease,transform .9s var(--spring-soft)}
 .dock{transition:transform .6s var(--spring),opacity .35s}
 input[type="range"]{accent-color:#d7dbe2}
-html.reduce-motion button,html.reduce-motion a,html.reduce-motion .card,html.reduce-motion .dock,html.reduce-motion .dock-pill,html.reduce-motion .lang-thumb{transition-duration:.01s!important}
+html.reduce-motion button,html.reduce-motion a,html.reduce-motion .card,html.reduce-motion .dock,html.reduce-motion .dock-pill{transition-duration:.01s!important}
 @media(prefers-reduced-motion:reduce){
-button,a,.card,.dock,.dock-pill,.lang-thumb{transition-duration:.01s!important}
+button,a,.card,.dock,.dock-pill{transition-duration:.01s!important}
 }
 .ss-mark{border-radius:0;box-shadow:none}
 .logo-frame{padding:22px 26px}
@@ -330,9 +328,6 @@ html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
 .dock-pill::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
 .dock-pill.dragging{transition:none}
 .lang-pill,.lang-seg{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer} /* v98 pointer, not grab: language pill is a tap target on PC */
-.lang-thumb{transform-origin:50% 50%;overflow:hidden}
-.lang-thumb::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(34px circle at var(--mx,50%) 30%,rgba(255,255,255,.14),transparent 65%) /* v87 was .7 white blob hiding EN (Nabil PC photo) */}
-.lang-thumb.dragging{transition:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(0,0,0,.45)}
 .btn,.chip,.card-arrow,.eco-row,.topbar-inner{position:relative;overflow:hidden}
 .liquid-glow{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;opacity:0;transition:opacity .3s ease}
 .liquid-on>.liquid-glow{opacity:1}
@@ -368,16 +363,14 @@ a.eco-row:hover{background:rgba(255,255,255,.04)}
 .topbar nav a:hover{background:rgba(255,255,255,.05)}
 .btn-primary{background:linear-gradient(160deg, rgba(255,255,255,.16),rgba(255,255,255,.06) 55%,rgba(0,0,0,.20));-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid rgba(255,255,255,.38);color:var(--fg);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.8), inset 0 -1px 0 rgba(255,255,255,.14),0 10px 26px rgba(0,0,0,.4)}
 html[data-theme="light"] .btn-primary{color:#141519;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(0,0,0,.08));border-color:rgba(20,22,28,.3)}
-.lang-thumb{border:1px solid rgba(255,255,255,.36)}
 .lang-pill button[aria-pressed="true"],.seg button[aria-pressed="true"]{background:transparent;color:var(--fg)}
-.has-lang-thumb button[aria-pressed="true"]{background:transparent}
 .switch{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.20)}
 .switch[aria-checked="true"]{background:rgba(255,255,255,.22)}
 .switch::after{background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.16));box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 2px 8px rgba(0,0,0,.35)}
 .dock-bar .menu-btn{background:transparent;box-shadow:none}
 :root{--blur:12px;--hero-p:0;--lux:cubic-bezier(.22,1,.36,1)}
 #collection{content-visibility:visible}
-.card,.dock-pill,.lang-thumb{will-change:auto}
+.card,.dock-pill{will-change:auto}
 body.intro-playing .intro-mark{will-change:transform,opacity,clip-path}
 body::after{content:"";position:fixed;inset:-40px;z-index:3;pointer-events:none;opacity:.032;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
 .intro-line{position:absolute;top:50%;left:50%;width:min(72vw,560px);height:1px;transform-origin:50% 50%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);opacity:0}
@@ -405,7 +398,7 @@ html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
 .logo-btn{position:relative}
 .dock-bar,.lang-pill,.lang-seg{overflow:hidden}
 .card-arrow,.card:hover .card-arrow{transform:none!important}
-.card,.about,.eco,.chip,.btn,.eco-row,.lang-pill,.seg,.card-arrow,.switch,.dock-pill,.lang-thumb,.glass,.toast,.logo-frame{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.card,.about,.eco,.chip,.btn,.eco-row,.lang-pill,.seg,.card-arrow,.switch,.dock-pill,.glass,.toast,.logo-frame{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .topbar-inner,.dock{-webkit-backdrop-filter:blur(10px) saturate(1.3)!important;backdrop-filter:blur(10px) saturate(1.3)!important}
 .card,.logo-btn,.orbit i{animation:none!important}
 .card,.about,.eco{box-shadow:inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.10),0 10px 24px rgba(0,0,0,.45)}
@@ -435,7 +428,6 @@ html[data-theme="light"] .logo-btn img,html[data-theme="light"] .intro-mark img,
 .dock-pill.dragging{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.4)}
 .dock-bar>a,.dock-bar>button{position:relative;z-index:2;background:transparent}
 .dock-bar>a.active,.dock-bar>button.active{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7)}
-.lang-thumb{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 .modal-back{z-index:60}
 .modal{z-index:61;background:linear-gradient(160deg,rgba(16,17,21,.94),rgba(8,9,12,.96) 55%,rgba(0,0,0,.97));border:1px solid rgba(255,255,255,.20)}
 html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
@@ -446,7 +438,6 @@ html.detail-lock,html.detail-lock body{overflow:hidden;overscroll-behavior:none}
 :root{--spring:cubic-bezier(.22,1,.36,1);--spring-soft:cubic-bezier(.22,1,.36,1)}
 .dock-pill{transition:opacity .25s ease} /* v101 JS liquid engine drives transform/width: glide+stretch+exact settle, one timeline with content */
 body.pill-gliding .dock-bar .ic,body.pill-gliding .marquee-track,body.pill-gliding .hero-hint{animation-play-state:paused} /* v101 shed paint work while the indicator flies */
-.lang-thumb{transition:transform .22s cubic-bezier(.22,1,.36,1),width .22s cubic-bezier(.22,1,.36,1),opacity .2s ease} /* v98 language thumb answers faster */
 .toast{transition:opacity .3s ease,transform .3s cubic-bezier(.22,1,.36,1)}
 body.intro-playing .intro-slogan .slogan-word,body.intro-playing .hero-slogan .slogan-word{animation-timing-function:cubic-bezier(.22,1,.36,1)}
 .modal,.modal-back{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -918,7 +909,6 @@ body.fx-galaxy .bento-mark,body.fx-galaxy .tl-dot{animation-play-state:paused}
     backdrop-filter:blur(4px) saturate(1.15)!important}
   .brand-glass{padding:10px 16px;touch-action:manipulation}
   .lang-pill button{padding:9px 11px;min-height:38px;touch-action:manipulation}
-  .lang-thumb{transition:none} /* v104 static selected state, no slide */
   .lang-pill,.lang-seg{cursor:default}
   /* app-only lighter decor: static nebula/marquee/orbit, no grain */
   body.ng7-app #atmo .neb,body.ng7-app .galaxy-glow,
@@ -1032,7 +1022,6 @@ html.reduce-motion.lang-harmony main,html.reduce-motion.lang-harmony footer{anim
   .brand-glass{padding:8px 12px}
   .brand-glass img{width:44px}
   .lang-pill button,.theme-pill button{padding:9px 10px;min-height:44px;font-size:13px}
-  .lang-thumb{transition:transform .42s cubic-bezier(.22,.61,.21,1),width .42s cubic-bezier(.22,.61,.21,1)}
   /* decorative repaint stops; living/important motion stays */
   #atmo .neb,.galaxy-glow,.marquee-track,.hero-hint,.dock-bar .ic,
   .bento-mark,.tl-dot{animation:none}
@@ -1065,7 +1054,7 @@ html[data-theme="light"] .lang-pill,html[data-theme="light"] .theme-pill,
 html[data-theme="light"] .seg,html[data-theme="light"] .chip{
   background:rgba(20,22,28,.07);border-color:rgba(20,22,28,.16);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 6px 16px rgba(30,32,60,.12)}
-html[data-theme="light"] .menu-thumb,html[data-theme="light"] .lang-thumb{
+html[data-theme="light"] .menu-thumb{
   background:linear-gradient(160deg,#ffffff,#eef0f6);
   border-color:rgba(20,22,28,.18);
   box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(30,32,60,.22)}
@@ -1169,7 +1158,7 @@ html[data-theme="light"] .lang-pill button[aria-pressed="true"],
 html[data-theme="light"] .theme-pill button[aria-pressed="true"],
 html[data-theme="light"] .lang-pill button.menu-near,
 html[data-theme="light"] .theme-pill button.menu-near{color:#1b2230}
-html[data-theme="light"] .menu-thumb,html[data-theme="light"] .lang-thumb{
+html[data-theme="light"] .menu-thumb{
   background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,.62));
   border-color:rgba(27,34,48,.14);
   box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(80,90,120,.22)}
@@ -1233,18 +1222,19 @@ html[data-theme="light"] ::selection{background:rgba(201,154,74,.35)}
 }
 
 
-/* v112 NG7 glass touch (Nabil reference video): floating glass pills
-   are separate truly-transparent lenses, not one tinted bar. Content
-   slides and bends under their edges (SVG refraction in Chromium,
-   blur+saturate fallback elsewhere); subtle top light edge gives
-   glass thickness. Indicators sit ABOVE their icons/text as a lens
-   so what is under them magnifies/curves at the rim. */
+/* v113 glass fix (Nabil video 2026-12-30): v112 put the indicator
+   lens ABOVE icons/labels, so its backdrop held a displaced copy of
+   the label while the original showed through = doubled text/icons.
+   Proven FITNESS v20 fix applied: droplet BELOW icons/labels,
+   refraction only on content behind the glass, labels single+sharp
+   on top, gentler displacement. Floating separate transparent pills,
+   top light edge = glass thickness, content bends under edges. */
 .topbar-inner{background:transparent!important;border:0!important;
   box-shadow:none!important;-webkit-backdrop-filter:none!important;
   backdrop-filter:none!important;pointer-events:none}
 .topbar-inner>*{pointer-events:auto}
 .brand-glass,.theme-pill,.lang-pill,.dock{
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(255,255,255,.03))!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(255,255,255,.06))!important;
   -webkit-backdrop-filter:blur(2px) saturate(1.55) brightness(1.04);
   backdrop-filter:blur(2px) saturate(1.55) brightness(1.04);
   border:1px solid rgba(255,255,255,.28)!important;
@@ -1259,14 +1249,17 @@ html[data-theme="light"] ::selection{background:rgba(201,154,74,.35)}
   box-shadow:inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.16),
     inset 1px 0 0 rgba(255,255,255,.28),inset -1px 0 0 rgba(255,255,255,.12),
     0 8px 22px rgba(0,0,0,.38)!important}
-.dock-bar>a,.dock-bar>button{position:relative;z-index:1}
-.dock-pill{z-index:3;pointer-events:none}
-.lang-pill button,.theme-pill button{position:relative;z-index:1}
-.menu-thumb{z-index:2;pointer-events:none}
+.dock-bar>a,.dock-bar>button{position:relative;z-index:2}
+.dock-pill{z-index:0;pointer-events:none}
+.lang-pill button,.theme-pill button{position:relative;z-index:2}
+.menu-thumb{z-index:0;pointer-events:none}
+/* smoothness: promote only while actually dragging, never permanent layers */
+.dock-pill.dragging,.menu-thumb.dragging{will-change:transform}
+.theme-pill,.lang-pill{contain:layout style}
 .dock-bar>a.menu-near,.dock-bar>button.menu-near{color:var(--fg)}
 body.is-scrolling .dock,body.is-scrolling .brand-glass,
 body.is-scrolling .theme-pill,body.is-scrolling .lang-pill{
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 55%,rgba(255,255,255,.03))!important}
+  background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045) 55%,rgba(255,255,255,.06))!important}
 /* day: pearl lenses, ink readable, still transparent */
 html[data-theme="light"] .brand-glass,html[data-theme="light"] .theme-pill,
 html[data-theme="light"] .lang-pill,html[data-theme="light"] .dock{

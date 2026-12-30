@@ -223,7 +223,10 @@
     prefs.reduceMotion = true;
   var langAnimTimer = null;
 
-  /* v112 NG7 glass touch (Nabil reference video): real lens refraction.
+  /* v113 glass fix + smoothness: droplet below labels (no doubling),
+     gentler rim-only displacement, one filter pass (no saturate chain),
+     governor sheds every backdrop pass at lowest quality.
+     v112 NG7 glass touch (Nabil reference video): real lens refraction.
      Research: SVG feDisplacementMap in backdrop-filter is the only web
      route that bends backdrop pixels (blur only smears); Chromium-only
      (POCO Chrome/WebView yes), Safari/Firefox get graceful blur+saturate
@@ -260,7 +263,7 @@
       var ctx = c.getContext("2d"); if (!ctx) return "";
       var img = ctx.createImageData(mw, mh), d = img.data;
       var r = Math.min(mh / 2, mw / 2);
-      var bezel = Math.max(3, Math.min(mh * 0.34, 18 * mh / Math.max(h, 1)));
+      var bezel = Math.max(3, Math.min(mh * 0.24, 14 * mh / Math.max(h, 1)));
       for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
         var dist = -sdf(x + .5, y + .5, mw, mh, r); /* inside depth */
         var i = (y * mw + x) * 4, R = 128, G = 128;
@@ -272,8 +275,8 @@
           var gy = sdf(x, y + e, mw, mh, r) - sdf(x, y - e, mw, mh, r);
           var gl = Math.sqrt(gx * gx + gy * gy) || 1;
           /* sample toward centre along inward normal: magnification */
-          R = 128 - (gx / gl) * f * 118;
-          G = 128 - (gy / gl) * f * 118;
+          R = 128 - (gx / gl) * f * 68;
+          G = 128 - (gy / gl) * f * 68;
         }
         d[i] = R; d[i + 1] = G; d[i + 2] = 128; d[i + 3] = 255;
       }
@@ -299,7 +302,7 @@
         '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + scale +
         '" xChannelSelector="R" yChannelSelector="G"/>';
       defs().querySelector("defs").appendChild(f);
-      var val = "url(#" + id + ") saturate(1.45)"; /* no blur pass: displacement alone, cheaper */
+      var val = "url(#" + id + ")"; /* displacement alone: one pass, no saturate/blur chain */
       el.style.setProperty("backdrop-filter", val, "important");
       el.style.setProperty("-webkit-backdrop-filter", val, "important");
       el.classList.add("ng7-refract");
@@ -308,27 +311,29 @@
     }
     function refresh() {
       var app = isAppLight();
-      apply(document.querySelector(".brand-glass"), app ? 12 : 16);
-      apply(document.querySelector(".theme-pill"), app ? 12 : 16);
-      apply(document.querySelector(".lang-pill"), app ? 12 : 16);
-      apply(document.getElementById("dock"), app ? 14 : 20);
-      apply(document.getElementById("dockPill"), app ? 16 : 20);
+      apply(document.querySelector(".brand-glass"), app ? 5 : 7);
+      apply(document.querySelector(".theme-pill"), app ? 5 : 7);
+      apply(document.querySelector(".lang-pill"), app ? 5 : 7);
+      apply(document.getElementById("dock"), app ? 6 : 8);
+      apply(document.getElementById("dockPill"), app ? 8 : 10);
       document.querySelectorAll(".menu-thumb").forEach(function (t) {
-        apply(t, app ? 14 : 18);
+        apply(t, app ? 8 : 10);
       });
     }
-    /* frame governor shed: at lowest quality keep refraction only on
-       the moving indicators, containers fall back to cheap blur */
+    /* frame governor shed: at lowest quality drop EVERY backdrop
+       refraction pass (containers + indicators) to cheap CSS blur;
+       backdrop readback repeats per scroll frame, so fewer = smoother */
     var shed = false;
     setInterval(function () {
       var q = window.NG7Sky && NG7Sky.quality ? NG7Sky.quality() : 0;
       if (q >= 3 && !shed) {
         shed = true;
-        [".brand-glass", ".theme-pill", ".lang-pill", "#dock"].forEach(function (sel) {
-          var el = document.querySelector(sel); if (!el) return;
+        [".brand-glass", ".theme-pill", ".lang-pill", "#dock", "#dockPill", ".menu-thumb"].forEach(function (sel) {
+        document.querySelectorAll(sel).forEach(function (el) {
           el.style.removeProperty("backdrop-filter");
           el.style.removeProperty("-webkit-backdrop-filter");
           delete el.dataset.ng7Glass;
+        });
         });
       } else if (q < 3 && shed) { shed = false; refresh(); }
     }, 2000);

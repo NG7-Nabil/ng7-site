@@ -1,4 +1,4 @@
-# NG7 — v112
+# NG7 — v113
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,13 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v113: glass doubling fixed (Nabil video). Indicator droplet now BELOW
+icons/labels (FITNESS v20 proven fix), refraction only on content
+behind glass, gentler rim displacement (scale 7-10, was 16-20), one
+filter pass, governor sheds all backdrop passes at lowest quality,
+will-change only while dragging, dead .lang-thumb CSS removed.
+Swell/release-only switch/bounds unchanged. SW ng7-v116. APK v113.
 
 v112: NG7 glass touch (Nabil reference video). Menu droplet swells
 under finger, real lens refraction (SVG feDisplacementMap backdrop,
