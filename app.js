@@ -44,6 +44,30 @@
     p.tech = p.tech.filter(function (x) { return typeof x === "string"; }).slice(0, 24);
     if (typeof p.url !== "string") p.url = "";
   });
+  /* v118 Nabil: every site we made joins the main collection
+     (WIDGET excluded). Saved configs replace the defaults array
+     wholesale, so append missing default projects by id once —
+     existing Admin edits/order/ready/hidden stay untouched, and
+     once Admin saves the projectsVersion stamp, deletions stick. */
+  (function () {
+    var seen = {};
+    CONFIG.projects = CONFIG.projects.filter(function (p) {
+      if (seen[p.id]) return false; seen[p.id] = true; return true;
+    });
+    if (!(savedCfg.projectsVersion >= 118)) {
+      window.NG7_DEFAULTS.projects.forEach(function (dp) {
+        if (!seen[dp.id]) {
+          CONFIG.projects.push(JSON.parse(JSON.stringify(dp)));
+          seen[dp.id] = true;
+        }
+      });
+      /* keep GLASS (coming soon) last after the append */
+      CONFIG.projects.sort(function (a, b) {
+        return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
+      });
+    }
+    CONFIG.projectsVersion = 118;
+  })();
   /* v66 human copy wins over OLD saved configs; v78: once Admin saves
      (copyVersion 2 stamp) its text edits are respected — Admin really
      controls everything, including the hero hint */
@@ -55,6 +79,17 @@
     }
     CONFIG.appearance.starBrightness = Math.max(
       parseFloat(CONFIG.appearance.starBrightness) || 1, 1.35);
+    /* v118: the old "four projects" line is a fact, not an Admin
+       edit — refresh it only where it still matches the old default */
+    var oldSub = { en: "Four projects. Each one different.",
+      fr: "Quatre projets. Chacun différent.",
+      ar: "أربعة مشاريع. كل واحد مختلف." };
+    ["en", "fr", "ar"].forEach(function (l) {
+      if (CONFIG.texts.collectionSub &&
+          CONFIG.texts.collectionSub[l] === oldSub[l])
+        CONFIG.texts.collectionSub[l] =
+          window.NG7_DEFAULTS.texts.collectionSub[l];
+    });
   } catch (e) {}
   /* v78 last-resort recovery: an unexpected error must never leave the
      page locked behind a stuck overlay; canvas GPU resets rebuild */
@@ -350,7 +385,7 @@
     var visUrl = vis.map(function (p) { return safeUrl(p.url); });
     cardsEl.innerHTML = vis.map(function (p, i) {
       return '<article class="card glass proj-' + esc(String(p.id).replace(/[^a-z0-9-]/gi, '')) + '" data-card="' + esc(p.id) + '" style="--accent:' + esc(accent(p)) + '">' +
-        '<div class="card-top"><span class="card-num">NG7 / 0' + (i + 1) + '</span>' +
+        '<div class="card-top"><span class="card-num">NG7 / ' + (i + 1 < 10 ? "0" : "") + (i + 1) + '</span>' +
         '<span class="chip"><i></i>' + esc(projectChip(p)) + '</span></div>' +
         '<div class="card-mid"><h3>' + esc(p.name) + '</h3>' +
         '<p>' + esc(t(p.short)) + '</p>' +
@@ -1363,8 +1398,10 @@
     setTimeout(measure, 1200);
     addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
     upd();
-    document.querySelectorAll("[data-count]").forEach(function (el) {
-      var target = +el.getAttribute("data-count"), suffix = el.getAttribute("data-suffix") || "";
+    document.querySelectorAll("[data-count]").forEach(function (el, idx) {
+      /* v118 worlds stat follows the real visible project count */
+      var target = idx === 0 ? visibleProjects().length
+        : +el.getAttribute("data-count"), suffix = el.getAttribute("data-suffix") || "";
       function run() {
         if (prefs.reduceMotion) { el.textContent = target + suffix; return; }
         var t0 = performance.now();

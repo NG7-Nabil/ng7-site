@@ -1,4 +1,4 @@
-# NG7 — v117
+# NG7 — v118
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,12 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v118: all our sites join the main collection except WIDGET
+(Nabil): NOTES, FOCUS, KICKBOXING, BREAKPOINT, OPERATION,
+CALCULATOR, AOD added Live (11 cards, GLASS coming soon last,
+STUDIO beta). Saved configs migrate by id once, Admin edits kept,
+projectsVersion stamp makes deletions stick. SW ng7-v121. APK v118.
 
 v117: logo grows gradually travelling to the clock, shrinks back
 (Nabil; clock logo size unchanged). Width+height+padding morph

@@ -199,6 +199,28 @@
       cfg.texts[k] = Object.assign({}, window.NG7_DEFAULTS.texts[k]);
     });
   }
+  /* v118 same collection migration as the site: append missing
+     default projects once, keep every Admin edit; the stamp makes
+     later deletions stick */
+  (function () {
+    var seen = {};
+    cfg.projects = cfg.projects.filter(function (p) {
+      if (!p.id || seen[p.id]) return !!p.id && false;
+      seen[p.id] = true; return true;
+    });
+    if (!(savedCfg.projectsVersion >= 118)) {
+      window.NG7_DEFAULTS.projects.forEach(function (dp) {
+        if (!seen[dp.id]) {
+          cfg.projects.push(JSON.parse(JSON.stringify(dp)));
+          seen[dp.id] = true;
+        }
+      });
+      cfg.projects.sort(function (a, b) {
+        return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
+      });
+    }
+    cfg.projectsVersion = 118;
+  })();
   cfg.copyVersion = 2;
   cfg.projects.forEach(function (p) {
     if (typeof p.ready !== "boolean") p.ready = !!(p.url && p.url !== "https://");
@@ -409,6 +431,7 @@
   var previewTimer = null, lastSavedCfg = null;
   function persistCfg() {
     cfg.copyVersion = 2;
+    cfg.projectsVersion = 118;
     var text = JSON.stringify(cfg);
     var changed = text !== lastSavedCfg;
     lastSavedCfg = text;
@@ -608,6 +631,18 @@
         cfg = deepMerge(window.NG7_DEFAULTS, parsed);
         cfg.projects = cfg.projects.filter(isObj).slice(0, 50);
         if (!cfg.projects.length) throw new Error("bad");
+        if (!(parsed.projectsVersion >= 118)) {
+          var seenImp = {};
+          cfg.projects.forEach(function (p) { seenImp[p.id] = true; });
+          window.NG7_DEFAULTS.projects.forEach(function (dp) {
+            if (!seenImp[dp.id])
+              cfg.projects.push(JSON.parse(JSON.stringify(dp)));
+          });
+          cfg.projects.sort(function (a, b) {
+            return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
+          });
+        }
+        cfg.projectsVersion = 118;
         cfg.copyVersion = 2;
         lastSavedCfg = null;
         save(false); render(); toast(a("imported"));
@@ -620,7 +655,7 @@
     if (!confirm(a("confirmReset"))) return;
     store.remove("ng7-config-v1");
     cfg = deepMerge(window.NG7_DEFAULTS, {});
-    cfg.copyVersion = 2; lastSavedCfg = null;
+    cfg.copyVersion = 2; cfg.projectsVersion = 118; lastSavedCfg = null;
     render(); save(false);
   });
   function siteURL() { return new URL("index.html", location.href).href; }

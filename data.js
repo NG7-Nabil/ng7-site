@@ -17,7 +17,7 @@ window.NG7_DEFAULTS = {
     heroHint:     { en: "Tap the big NG7 logo for the planets · hold it for space mode", fr: "Touchez le grand logo NG7 pour les planètes · maintenez pour le mode espace", ar: "اضغط شعار NG7 الكبير للكواكب · واضغط مطولًا لوضع الفضاء" },
     collectionKicker: { en: "01 / Collection", fr: "01 / Collection", ar: "01 / المشاريع" },
     collectionTitle:  { en: "Selected work", fr: "La collection", ar: "مجموعة المشاريع" },
-    collectionSub:    { en: "Four projects. Each one different.", fr: "Quatre projets. Chacun différent.", ar: "أربعة مشاريع. كل واحد مختلف." },
+    collectionSub:    { en: "Eleven worlds. Each one different.", fr: "Onze mondes. Chacun différent.", ar: "أحد عشر عالمًا. كل واحد مختلف." },
     aboutKicker: { en: "02 / Studio", fr: "02 / Studio", ar: "02 / الاستوديو" },
     aboutTitle:  { en: "Behind NG7", fr: "Derrière NG7", ar: "خلف NG7" },
     aboutBody:   { en: "NG7 is where ideas become things you can open, play with and actually use. Some are finished. Some are still taking shape. Nothing goes out before it feels right.",
@@ -164,6 +164,202 @@ window.NG7_DEFAULTS = {
       tech: ["Web app"],
       url: "https://ng7-nabil.github.io/ng7-fitness/",
       accent: "#e3e6ec",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-notes",
+      name: "NG7 // NOTES",
+      status: "Live",
+      ready: true,
+      category: { en: "Notes · Writing", fr: "Notes · Écriture", ar: "ملاحظات · كتابة" },
+      short: {
+        en: "Write, draw and organise — folders, tags, tables and reminders in black glass.",
+        fr: "Écris, dessine et organise — dossiers, étiquettes, tableaux et rappels en verre noir.",
+        ar: "اكتب وارسم ونظّم — مجلدات ووسوم وجداول وتذكيرات في زجاج أسود."
+      },
+      full: {
+        en: "NG7 // NOTES is a quiet place for everything in your head: write or draw, sort it into folders and tags, link notes together, and lock the private ones with a PIN. Night and day, always yours.",
+        fr: "NG7 // NOTES est un endroit calme pour tout ce que tu as en tête : écris ou dessine, classe en dossiers et étiquettes, relie tes notes et verrouille les privées avec un code. Jour et nuit, toujours à toi.",
+        ar: "‏NG7 // NOTES مكان هادئ لكل اللي في راسك: اكتب أو ارسم، رتّب بمجلدات ووسوم، اربط الملاحظات ببعضها، واقفل الخاصة برمز. ليل ونهار، ودايمًا لك."
+      },
+      features: {
+        en: ["Write & draw", "Folders, tags & tables", "Reminders & archive", "PIN lock"],
+        fr: ["Écriture et dessin", "Dossiers, étiquettes et tableaux", "Rappels et archive", "Verrouillage par code"],
+        ar: ["كتابة ورسم", "مجلدات ووسوم وجداول", "تذكيرات وأرشيف", "قفل برمز"]
+      },
+      tech: ["Web app"],
+      url: "https://ng7-nabil.github.io/ng7-notes/",
+      accent: "#cfd4dd",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-focus",
+      name: "NG7 // FOCUS",
+      status: "Live",
+      ready: true,
+      category: { en: "Focus · Study", fr: "Concentration · Étude", ar: "تركيز · دراسة" },
+      short: {
+        en: "Twenty-five quiet minutes. A focus timer with stars, stats and no noise.",
+        fr: "Vingt-cinq minutes de calme. Un minuteur de concentration avec étoiles et statistiques, sans bruit.",
+        ar: "خمس وعشرون دقيقة هادئة. مؤقت تركيز مع نجوم وإحصائيات وبدون ضجيج."
+      },
+      full: {
+        en: "NG7 // FOCUS keeps study simple: 25 minutes of focus, a short break, and a long one when you earn it. You start each phase yourself — nothing runs without you.",
+        fr: "NG7 // FOCUS garde l’étude simple : 25 minutes de concentration, une courte pause, puis une longue quand tu l’as méritée. Tu démarres chaque phase toi-même — rien ne tourne sans toi.",
+        ar: "‏NG7 // FOCUS يخلي الدراسة بسيطة: 25 دقيقة تركيز، راحة قصيرة، وراحة طويلة لما تستاهلها. أنت تبدأ كل مرحلة بنفسك — ما شي يشتغل بدونك."
+      },
+      features: {
+        en: ["25 / 5 focus rhythm", "Manual start, always", "Stats on your device", "Calm finish chime"],
+        fr: ["Rythme 25 / 5", "Démarrage manuel, toujours", "Statistiques sur ton appareil", "Son de fin apaisant"],
+        ar: ["إيقاع 25 / 5", "بداية يدوية دايمًا", "إحصائيات على جهازك", "صوت نهاية هادئ"]
+      },
+      tech: ["Web app"],
+      url: "https://ng7-nabil.github.io/ng7-focus/",
+      accent: "#c3c9d4",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-kickboxing",
+      name: "NG7 // KICKBOXING",
+      status: "Live",
+      ready: true,
+      category: { en: "Game · Sport", fr: "Jeu · Sport", ar: "لعبة · رياضة" },
+      short: {
+        en: "Real 3D kickboxing in the browser — kicks, punches, checks and counters.",
+        fr: "Du kickboxing 3D dans le navigateur — coups de pied, poings, blocages et contres.",
+        ar: "كيك بوكسينغ ثلاثي الأبعاد في المتصفح — ركلات ولكمات وصدّات وردود."
+      },
+      full: {
+        en: "NG7 // KICKBOXING puts you in the ring: leg kicks that slow them down, checks, teeps, combos and counters against opponents who actually dodge. Seven fighters, then endless.",
+        fr: "NG7 // KICKBOXING te met sur le ring : coups aux jambes qui ralentissent, blocages, teeps, combos et contres contre des adversaires qui esquivent vraiment. Sept combattants, puis l’infini.",
+        ar: "‏NG7 // KICKBOXING يحطك في الحلبة: ركلات على الرجل تبطئهم، صدّات وتيب وكومبو وردود ضد خصوم يتفادون صدق. سبعة مقاتلين، وبعدها ما لا نهاية."
+      },
+      features: {
+        en: ["Real 3D ring", "Leg damage & checks", "Opponents who dodge", "7 fighters + endless"],
+        fr: ["Ring 3D réel", "Dégâts aux jambes et blocages", "Des adversaires qui esquivent", "7 combattants + infini"],
+        ar: ["حلبة ثلاثية الأبعاد", "ضرر رجل وصدّات", "خصوم يتفادون", "7 مقاتلين + ما لا نهاية"]
+      },
+      tech: ["Web game", "3D"],
+      url: "https://ng7-nabil.github.io/ng7-kickboxing/",
+      accent: "#dde1e8",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-breakpoint",
+      name: "NG7 // BREAKPOINT",
+      status: "Live",
+      ready: true,
+      category: { en: "Game · Fighting", fr: "Jeu · Combat", ar: "لعبة · قتال" },
+      short: {
+        en: "Style against style. A fighting game where reading your opponent wins.",
+        fr: "Style contre style. Un jeu de combat où lire ton adversaire fait gagner.",
+        ar: "أسلوب ضد أسلوب. لعبة قتال فيها قراءة خصمك هي اللي تكسبك."
+      },
+      full: {
+        en: "NG7 // BREAKPOINT is a fighting game built on timing: watch the wind-up, block, dodge, and punish. Play solo, or open a room and fight a friend with a code.",
+        fr: "NG7 // BREAKPOINT est un jeu de combat basé sur le timing : observe l’élan, bloque, esquive et punis. Joue en solo, ou ouvre une salle et affronte un ami avec un code.",
+        ar: "‏NG7 // BREAKPOINT لعبة قتال مبنية على التوقيت: راقب التحضير، اصدّ، تفادَ، وعاقب. العب وحدك، أو افتح غرفة وقاتل صديقك برمز."
+      },
+      features: {
+        en: ["Style-vs-style fights", "Block, dodge, punish", "Online room code", "Built-in tutorial"],
+        fr: ["Combats style contre style", "Bloquer, esquiver, punir", "Salle en ligne par code", "Tutoriel intégré"],
+        ar: ["قتال أسلوب ضد أسلوب", "صدّ وتفادٍ وعقاب", "غرفة أونلاين برمز", "شرح مدمج"]
+      },
+      tech: ["Web game"],
+      url: "https://ng7-nabil.github.io/ng7-breakpoint/",
+      accent: "#d2d7e0",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-operation",
+      name: "NG7 // OPERATION",
+      status: "Live",
+      ready: true,
+      category: { en: "Game · Tactical", fr: "Jeu · Tactique", ar: "لعبة · تكتيك" },
+      short: {
+        en: "You command. A tactical operation in 3D, built for the phone in your hand.",
+        fr: "Tu commandes. Une opération tactique en 3D, pensée pour le téléphone dans ta main.",
+        ar: "أنت القائد. عملية تكتيكية ثلاثية الأبعاد، مصممة للهاتف اللي في يدك."
+      },
+      full: {
+        en: "NG7 // OPERATION is a tactical command simulator: point where to go, watch your operator move with real weight, and keep your aim exactly where you put it. Cinematic, smooth, unforgiving.",
+        fr: "NG7 // OPERATION est un simulateur de commandement tactique : désigne la destination, regarde ton opérateur avancer avec un vrai poids, et garde ta visée exactement où tu la mets. Cinématique, fluide, sans pitié.",
+        ar: "‏NG7 // OPERATION محاكاة قيادة تكتيكية: حدّد وين يروح، شوف المشغّل يتحرك بوزن حقيقي، وخلي تصويبك بالضبط وين حطيته. سينمائي وسلس وما يرحم."
+      },
+      features: {
+        en: ["Tactical command", "Real 3D movement", "Aim that never drifts", "60 FPS target"],
+        fr: ["Commandement tactique", "Mouvement 3D réel", "Visée qui ne dérive jamais", "Objectif 60 FPS"],
+        ar: ["قيادة تكتيكية", "حركة ثلاثية حقيقية", "تصويب ما يتحرك وحده", "هدف 60 إطار"]
+      },
+      tech: ["Web game", "3D"],
+      url: "https://ng7-nabil.github.io/ng7-operation/",
+      accent: "#c9cfda",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-calculator",
+      name: "NG7 // CALCULATOR",
+      status: "Live",
+      ready: true,
+      category: { en: "Tools · Maths", fr: "Outils · Maths", ar: "أدوات · رياضيات" },
+      short: {
+        en: "A real calculator in liquid glass — exact maths, converter and history.",
+        fr: "Une vraie calculatrice en verre liquide — calculs exacts, convertisseur et historique.",
+        ar: "آلة حاسبة حقيقية بزجاج سائل — حسابات دقيقة ومحوّل وسجل."
+      },
+      full: {
+        en: "NG7 // CALCULATOR does the maths properly: exact big numbers, 0.1 + 0.2 = 0.3, scientific mode, unit and currency conversion, and a history that remembers your day.",
+        fr: "NG7 // CALCULATOR calcule juste : grands nombres exacts, 0,1 + 0,2 = 0,3, mode scientifique, conversion d’unités et de devises, et un historique qui se souvient de ta journée.",
+        ar: "‏NG7 // CALCULATOR تحسب صح: أرقام كبيرة دقيقة، 0.1 + 0.2 = 0.3، وضع علمي، تحويل وحدات وعملات، وسجل يتذكر يومك."
+      },
+      features: {
+        en: ["Exact decimal maths", "Scientific mode", "Unit & currency converter", "History by day"],
+        fr: ["Calcul décimal exact", "Mode scientifique", "Convertisseur d’unités et devises", "Historique par jour"],
+        ar: ["حساب عشري دقيق", "وضع علمي", "محوّل وحدات وعملات", "سجل حسب اليوم"]
+      },
+      tech: ["Web app"],
+      url: "https://ng7-nabil.github.io/ng7-calculator/",
+      accent: "#e6e9ef",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-aod",
+      name: "NG7 // AOD",
+      status: "Live",
+      ready: true,
+      category: { en: "Clock · Ambient", fr: "Horloge · Ambiance", ar: "ساعة · أجواء" },
+      short: {
+        en: "The NG7 clock, always on — pure black, living stars, nothing else.",
+        fr: "L’horloge NG7, toujours allumée — noir pur, étoiles vivantes, rien d’autre.",
+        ar: "ساعة NG7، شغالة دايمًا — أسود نقي ونجوم حية ولا شي ثاني."
+      },
+      full: {
+        en: "NG7 // AOD is the idle clock from this site, on its own: analog hands, the date, battery, and stars that orbit the frame. Pure black for AMOLED, calm above all.",
+        fr: "NG7 // AOD est l’horloge de repos de ce site, en solo : aiguilles, date, batterie et des étoiles qui orbitent le cadre. Noir pur pour AMOLED, le calme avant tout.",
+        ar: "‏NG7 // AOD هي ساعة الخمول من هذا الموقع، لوحدها: عقارب وتاريخ وبطارية ونجوم تلف حول الإطار. أسود نقي للأموليد، والهدوء فوق كل شي."
+      },
+      features: {
+        en: ["Analog glass clock", "Living star ring", "Pure-black AMOLED", "Battery at a glance"],
+        fr: ["Horloge analogique en verre", "Anneau d’étoiles vivantes", "AMOLED noir pur", "Batterie en un coup d’œil"],
+        ar: ["ساعة عقارب زجاجية", "حلقة نجوم حية", "أموليد أسود نقي", "البطارية بنظرة"]
+      },
+      tech: ["Web app"],
+      url: "https://ng7-nabil.github.io/ng7-aod/",
+      accent: "#bcc3cf",
       featured: false,
       hidden: false,
       note: { en: "", fr: "", ar: "" }
