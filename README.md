@@ -1,4 +1,4 @@
-# NG7 — v118
+# NG7 — v119
 
 Living liquid-glass universe: particle sphere around the logo, free
 companion stars (100 states, 13 shapes), worlds + 6 hidden stars,
@@ -7,6 +7,12 @@ planet show, idle analog clock with living star ring, full Admin
 (PIN/biometric, controls everything), AR/EN/FR, offline PWA.
 Vanilla HTML/CSS/JS. Live: https://ng7-nabil.github.io/ng7-site/
 Admin: https://ng7-nabil.github.io/ng7-site/admin.html
+
+v119: MIND 2 joins the collection right after the original MIND
+(Nabil): NG7 // MIND 2 Live https://ng7-nabil.github.io/ng7-mind/
+(our brain-training app, 27 games), 12 cards, GLASS last, no
+WIDGET. v118 configs gain only MIND 2 once (deletions stay
+deleted), Admin edits/order/hidden kept. SW ng7-v122. APK v119.
 
 v118: all our sites join the main collection except WIDGET
 (Nabil): NOTES, FOCUS, KICKBOXING, BREAKPOINT, OPERATION,
@@ -57,22 +63,6 @@ off by default. Day redesigned pearl-dawn like NG7 NOTES (adapted):
 warm pearl, dawn glows, ink logo clear, stars faint dust, white glass
 cards/bars; night untouched. SW ng7-v114. APK v111 over v110.
 
-v110: phone top menus + day mode (Nabil). Language menu on top now
-slides like NG7 menu (liquid indicator, finger 1:1 direct, grab
-offset, stretch inward clamped in track, settle nearest, no
-rebound, RTL/LTR, commit on release); new Night/Day sliding menu
-beside it wired to appearance theme, persisted (ليل/نهار, Nuit/Jour).
-Settings segmented controls stay static. No tap star on phone
-(website + app; PC mouse keeps it), no touch tracking/ripple on
-phone, decorative repaint animations off on phone (nebula drift,
-marquee, glow pulses) while important animation stays alive (living
-stars/orb, liquid menus, entry, card detail, clock, planet show).
-Day mode rebuilt readable premium light glass: opaque settings
-panel, white-glass cards/top/dock, dark text (muted #454a55),
-readable switches/indicators. Language switch harmony: indicator,
-RTL flip and content share one 420ms timeline, no stagger repaint.
-Errors found/fixed: theme thumb invisible on first entry
-(aria-pressed set after thumb render), clampPill was dock-only
-(now per-bar), touchend/passive preventDefault console errors.
-SW ng7-v113. APK v110 same package/signing, installs over v109.
-
+v110: sliding language + Night/Day top menus, readable day mode,
+no phone tap star/touch tracking, decorative repaint off on phone.
+SW ng7-v113. APK v110.

@@ -54,10 +54,24 @@
     CONFIG.projects = CONFIG.projects.filter(function (p) {
       if (seen[p.id]) return false; seen[p.id] = true; return true;
     });
-    if (!(savedCfg.projectsVersion >= 118)) {
-      window.NG7_DEFAULTS.projects.forEach(function (dp) {
+    if (!(savedCfg.projectsVersion >= 119)) {
+      /* pre-v118 configs gain every default; v118 configs gain
+         only MIND 2, so a project deleted in v118 stays deleted */
+      var fresh = savedCfg.projectsVersion >= 118
+        ? window.NG7_DEFAULTS.projects.filter(function (dp) {
+            return dp.id === "ng7-mind-2"; })
+        : window.NG7_DEFAULTS.projects;
+      fresh.forEach(function (dp) {
         if (!seen[dp.id]) {
-          CONFIG.projects.push(JSON.parse(JSON.stringify(dp)));
+          var copy = JSON.parse(JSON.stringify(dp));
+          var at = -1;
+          if (dp.id === "ng7-mind-2") {
+            CONFIG.projects.forEach(function (p, i) {
+              if (p.id === "ng7-mind") at = i + 1;
+            });
+          }
+          if (at >= 0) CONFIG.projects.splice(at, 0, copy);
+          else CONFIG.projects.push(copy);
           seen[dp.id] = true;
         }
       });
@@ -66,7 +80,7 @@
         return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
       });
     }
-    CONFIG.projectsVersion = 118;
+    CONFIG.projectsVersion = 119;
   })();
   /* v66 human copy wins over OLD saved configs; v78: once Admin saves
      (copyVersion 2 stamp) its text edits are respected — Admin really
@@ -79,14 +93,19 @@
     }
     CONFIG.appearance.starBrightness = Math.max(
       parseFloat(CONFIG.appearance.starBrightness) || 1, 1.35);
-    /* v118: the old "four projects" line is a fact, not an Admin
+    /* v119: the old worlds-count line is a fact, not an Admin
        edit — refresh it only where it still matches the old default */
-    var oldSub = { en: "Four projects. Each one different.",
-      fr: "Quatre projets. Chacun différent.",
-      ar: "أربعة مشاريع. كل واحد مختلف." };
+    var oldSubs = [
+      { en: "Four projects. Each one different.",
+        fr: "Quatre projets. Chacun différent.",
+        ar: "أربعة مشاريع. كل واحد مختلف." },
+      { en: "Eleven worlds. Each one different.",
+        fr: "Onze mondes. Chacun différent.",
+        ar: "أحد عشر عالمًا. كل واحد مختلف." }];
     ["en", "fr", "ar"].forEach(function (l) {
       if (CONFIG.texts.collectionSub &&
-          CONFIG.texts.collectionSub[l] === oldSub[l])
+          oldSubs.some(function (o) {
+            return CONFIG.texts.collectionSub[l] === o[l]; }))
         CONFIG.texts.collectionSub[l] =
           window.NG7_DEFAULTS.texts.collectionSub[l];
     });

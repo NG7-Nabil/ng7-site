@@ -17,7 +17,7 @@ window.NG7_DEFAULTS = {
     heroHint:     { en: "Tap the big NG7 logo for the planets · hold it for space mode", fr: "Touchez le grand logo NG7 pour les planètes · maintenez pour le mode espace", ar: "اضغط شعار NG7 الكبير للكواكب · واضغط مطولًا لوضع الفضاء" },
     collectionKicker: { en: "01 / Collection", fr: "01 / Collection", ar: "01 / المشاريع" },
     collectionTitle:  { en: "Selected work", fr: "La collection", ar: "مجموعة المشاريع" },
-    collectionSub:    { en: "Eleven worlds. Each one different.", fr: "Onze mondes. Chacun différent.", ar: "أحد عشر عالمًا. كل واحد مختلف." },
+    collectionSub:    { en: "Twelve worlds. Each one different.", fr: "Douze mondes. Chacun différent.", ar: "اثنا عشر عالمًا. كل واحد مختلف." },
     aboutKicker: { en: "02 / Studio", fr: "02 / Studio", ar: "02 / الاستوديو" },
     aboutTitle:  { en: "Behind NG7", fr: "Derrière NG7", ar: "خلف NG7" },
     aboutBody:   { en: "NG7 is where ideas become things you can open, play with and actually use. Some are finished. Some are still taking shape. Nothing goes out before it feels right.",
@@ -136,6 +136,34 @@ window.NG7_DEFAULTS = {
       tech: ["Web", "C++ roots"],
       url: "https://ng7-mind.nabilgrissi35.chatgpt.site/",
       accent: "#b9bec8",
+      featured: false,
+      hidden: false,
+      note: { en: "", fr: "", ar: "" }
+    },
+    {
+      id: "ng7-mind-2",
+      name: "NG7 // MIND 2",
+      status: "Live",
+      ready: true,
+      category: { en: "Brain training · Games", fr: "Entraînement cérébral · Jeux", ar: "تدريب عقل · ألعاب" },
+      short: {
+        en: "Train the whole mind — 27 games for memory, focus, speed and logic, with honest stats.",
+        fr: "Entraîne tout l’esprit — 27 jeux pour la mémoire, la concentration, la vitesse et la logique, avec des statistiques honnêtes.",
+        ar: "درّب عقلك كله — 27 لعبة للذاكرة والتركيز والسرعة والمنطق، مع إحصائيات صادقة."
+      },
+      full: {
+        en: "NG7 // MIND 2 is our brain-training app: 27 games across memory, attention, speed, logic and language, six difficulty levels, and progress you can actually trust — no fake IQ score, just your real results over time.",
+        fr: "NG7 // MIND 2 est notre application d’entraînement cérébral : 27 jeux de mémoire, d’attention, de vitesse, de logique et de langage, six niveaux de difficulté, et des progrès auxquels tu peux vraiment croire — pas de faux score de QI, juste tes vrais résultats dans le temps.",
+        ar: "‏NG7 // MIND 2 هو تطبيقنا لتدريب العقل: 27 لعبة في الذاكرة والانتباه والسرعة والمنطق واللغة، وستة مستويات صعوبة، وتقدم تقدر تثق فيه صدق — بدون رقم ذكاء مزيف، بس نتائجك الحقيقية مع الوقت."
+      },
+      features: {
+        en: ["27 brain games", "6 difficulty levels", "Honest progress stats", "No fake IQ"],
+        fr: ["27 jeux cérébraux", "6 niveaux de difficulté", "Statistiques honnêtes", "Pas de faux QI"],
+        ar: ["27 لعبة عقل", "6 مستويات صعوبة", "إحصائيات تقدم صادقة", "بدون ذكاء مزيف"]
+      },
+      tech: ["Web app"],
+      url: "https://ng7-nabil.github.io/ng7-mind/",
+      accent: "#c8cedb",
       featured: false,
       hidden: false,
       note: { en: "", fr: "", ar: "" }

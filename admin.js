@@ -208,10 +208,19 @@
       if (!p.id || seen[p.id]) return !!p.id && false;
       seen[p.id] = true; return true;
     });
-    if (!(savedCfg.projectsVersion >= 118)) {
-      window.NG7_DEFAULTS.projects.forEach(function (dp) {
+    if (!(savedCfg.projectsVersion >= 119)) {
+      var fresh = savedCfg.projectsVersion >= 118
+        ? window.NG7_DEFAULTS.projects.filter(function (dp) {
+            return dp.id === "ng7-mind-2"; })
+        : window.NG7_DEFAULTS.projects;
+      fresh.forEach(function (dp) {
         if (!seen[dp.id]) {
-          cfg.projects.push(JSON.parse(JSON.stringify(dp)));
+          var copy = JSON.parse(JSON.stringify(dp)), at = -1;
+          if (dp.id === "ng7-mind-2") cfg.projects.forEach(function (p, i) {
+            if (p.id === "ng7-mind") at = i + 1;
+          });
+          if (at >= 0) cfg.projects.splice(at, 0, copy);
+          else cfg.projects.push(copy);
           seen[dp.id] = true;
         }
       });
@@ -219,7 +228,7 @@
         return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
       });
     }
-    cfg.projectsVersion = 118;
+    cfg.projectsVersion = 119;
   })();
   cfg.copyVersion = 2;
   cfg.projects.forEach(function (p) {
@@ -431,7 +440,7 @@
   var previewTimer = null, lastSavedCfg = null;
   function persistCfg() {
     cfg.copyVersion = 2;
-    cfg.projectsVersion = 118;
+    cfg.projectsVersion = 119;
     var text = JSON.stringify(cfg);
     var changed = text !== lastSavedCfg;
     lastSavedCfg = text;
@@ -631,18 +640,29 @@
         cfg = deepMerge(window.NG7_DEFAULTS, parsed);
         cfg.projects = cfg.projects.filter(isObj).slice(0, 50);
         if (!cfg.projects.length) throw new Error("bad");
-        if (!(parsed.projectsVersion >= 118)) {
+        if (!(parsed.projectsVersion >= 119)) {
           var seenImp = {};
           cfg.projects.forEach(function (p) { seenImp[p.id] = true; });
-          window.NG7_DEFAULTS.projects.forEach(function (dp) {
-            if (!seenImp[dp.id])
-              cfg.projects.push(JSON.parse(JSON.stringify(dp)));
+          var freshImp = parsed.projectsVersion >= 118
+            ? window.NG7_DEFAULTS.projects.filter(function (dp) {
+                return dp.id === "ng7-mind-2"; })
+            : window.NG7_DEFAULTS.projects;
+          freshImp.forEach(function (dp) {
+            if (!seenImp[dp.id]) {
+              var copy = JSON.parse(JSON.stringify(dp)), at = -1;
+              if (dp.id === "ng7-mind-2")
+                cfg.projects.forEach(function (p, i) {
+                  if (p.id === "ng7-mind") at = i + 1;
+                });
+              if (at >= 0) cfg.projects.splice(at, 0, copy);
+              else cfg.projects.push(copy);
+            }
           });
           cfg.projects.sort(function (a, b) {
             return (a.id === "ng7-glass" ? 1 : 0) - (b.id === "ng7-glass" ? 1 : 0);
           });
         }
-        cfg.projectsVersion = 118;
+        cfg.projectsVersion = 119;
         cfg.copyVersion = 2;
         lastSavedCfg = null;
         save(false); render(); toast(a("imported"));
@@ -655,7 +675,7 @@
     if (!confirm(a("confirmReset"))) return;
     store.remove("ng7-config-v1");
     cfg = deepMerge(window.NG7_DEFAULTS, {});
-    cfg.copyVersion = 2; cfg.projectsVersion = 118; lastSavedCfg = null;
+    cfg.copyVersion = 2; cfg.projectsVersion = 119; lastSavedCfg = null;
     render(); save(false);
   });
   function siteURL() { return new URL("index.html", location.href).href; }
