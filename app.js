@@ -223,127 +223,16 @@
     prefs.reduceMotion = true;
   var langAnimTimer = null;
 
-  /* v113 glass fix + smoothness: droplet below labels (no doubling),
-     gentler rim-only displacement, one filter pass (no saturate chain),
-     governor sheds every backdrop pass at lowest quality.
-     v112 NG7 glass touch (Nabil reference video): real lens refraction.
-     Research: SVG feDisplacementMap in backdrop-filter is the only web
-     route that bends backdrop pixels (blur only smears); Chromium-only
-     (POCO Chrome/WebView yes), Safari/Firefox get graceful blur+saturate
-     fallback via CSS. Map is baked once per element size (rounded-rect
-     SDF, neutral flat centre, strongest bend at rim, sampling toward
-     centre = magnification), regenerated only on resize — no per-frame
-     JS, no animated blur radius. Few chrome elements only (floating
-     pills + indicators), never content cards, to protect 120Hz. */
-  var NG7Glass = (function () {
-    var ua = navigator.userAgent || "";
-    var chromium = /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua);
-    var weak = (navigator.deviceMemory && navigator.deviceMemory <= 2);
-    var svg = null, seq = 0;
-    function defs() {
-      if (svg) return svg;
-      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
-      svg.setAttribute("aria-hidden", "true");
-      svg.style.cssText = "position:absolute;width:0;height:0;overflow:hidden";
-      svg.innerHTML = "<defs></defs>";
-      document.body.appendChild(svg);
-      return svg;
-    }
-    function sdf(x, y, w, h, r) {
-      var qx = Math.abs(x - w / 2) - (w / 2 - r);
-      var qy = Math.abs(y - h / 2) - (h / 2 - r);
-      var ax = Math.max(qx, 0), ay = Math.max(qy, 0);
-      return Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - r;
-    }
-    function mapURL(w, h) {
-      var mw = Math.max(24, Math.min(256, Math.round(w)));
-      var mh = Math.max(16, Math.min(128, Math.round(h * mw / w)));
-      var c = document.createElement("canvas"); c.width = mw; c.height = mh;
-      var ctx = c.getContext("2d"); if (!ctx) return "";
-      var img = ctx.createImageData(mw, mh), d = img.data;
-      var r = Math.min(mh / 2, mw / 2);
-      var bezel = Math.max(3, Math.min(mh * 0.24, 14 * mh / Math.max(h, 1)));
-      for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
-        var dist = -sdf(x + .5, y + .5, mw, mh, r); /* inside depth */
-        var i = (y * mw + x) * 4, R = 128, G = 128;
-        if (dist < bezel) {
-          var t = 1 - Math.max(dist, 0) / bezel;
-          var f = t * t * t; /* rim-only falloff: flat clear centre */
-          var e = 1.5;
-          var gx = sdf(x + e, y, mw, mh, r) - sdf(x - e, y, mw, mh, r);
-          var gy = sdf(x, y + e, mw, mh, r) - sdf(x, y - e, mw, mh, r);
-          var gl = Math.sqrt(gx * gx + gy * gy) || 1;
-          /* sample toward centre along inward normal: magnification */
-          R = 128 - (gx / gl) * f * 68;
-          G = 128 - (gy / gl) * f * 68;
-        }
-        d[i] = R; d[i + 1] = G; d[i + 2] = 128; d[i + 3] = 255;
-      }
-      ctx.putImageData(img, 0, 0);
-      return c.toDataURL("image/png");
-    }
-    function apply(el, scale) {
-      if (!el || !chromium || weak) return false;
-      var w = el.offsetWidth, h = el.offsetHeight;
-      if (w < 24 || h < 16) return false;
-      var key = Math.round(w) + "x" + Math.round(h);
-      if (el.dataset.ng7Glass === key) return true;
-      var url = mapURL(w, h); if (!url) return false;
-      var id = el.dataset.ng7GlassId;
-      if (!id) { id = "ng7g" + (++seq); el.dataset.ng7GlassId = id; }
-      var old = document.getElementById(id); if (old) old.remove();
-      var f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
-      f.setAttribute("id", id);
-      f.setAttribute("x", "-8%"); f.setAttribute("y", "-8%");
-      f.setAttribute("width", "116%"); f.setAttribute("height", "116%");
-      f.setAttribute("color-interpolation-filters", "sRGB");
-      f.innerHTML = '<feImage href="' + url + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="map" scale="' + scale +
-        '" xChannelSelector="R" yChannelSelector="G"/>';
-      defs().querySelector("defs").appendChild(f);
-      var val = "url(#" + id + ")"; /* displacement alone: one pass, no saturate/blur chain */
-      el.style.setProperty("backdrop-filter", val, "important");
-      el.style.setProperty("-webkit-backdrop-filter", val, "important");
-      el.classList.add("ng7-refract");
-      el.dataset.ng7Glass = key;
-      return true;
-    }
-    function refresh() {
-      var app = isAppLight();
-      apply(document.querySelector(".brand-glass"), app ? 5 : 7);
-      apply(document.querySelector(".theme-pill"), app ? 5 : 7);
-      apply(document.querySelector(".lang-pill"), app ? 5 : 7);
-      apply(document.getElementById("dock"), app ? 6 : 8);
-      apply(document.getElementById("dockPill"), app ? 8 : 10);
-      document.querySelectorAll(".menu-thumb").forEach(function (t) {
-        apply(t, app ? 8 : 10);
-      });
-    }
-    /* frame governor shed: at lowest quality drop EVERY backdrop
-       refraction pass (containers + indicators) to cheap CSS blur;
-       backdrop readback repeats per scroll frame, so fewer = smoother */
-    var shed = false;
-    setInterval(function () {
-      var q = window.NG7Sky && NG7Sky.quality ? NG7Sky.quality() : 0;
-      if (q >= 3 && !shed) {
-        shed = true;
-        [".brand-glass", ".theme-pill", ".lang-pill", "#dock", "#dockPill", ".menu-thumb"].forEach(function (sel) {
-        document.querySelectorAll(sel).forEach(function (el) {
-          el.style.removeProperty("backdrop-filter");
-          el.style.removeProperty("-webkit-backdrop-filter");
-          delete el.dataset.ng7Glass;
-        });
-        });
-      } else if (q < 3 && shed) { shed = false; refresh(); }
-    }, 2000);
-    var rt = 0;
-    addEventListener("resize", function () {
-      clearTimeout(rt); rt = setTimeout(refresh, 180);
-    }, { passive: true });
-    return { apply: apply, refresh: refresh, supported: chromium && !weak };
-  })();
-  window.NG7Glass = NG7Glass;
+  /* v114 glass fix (Nabil POCO video 2026-12-30, doubling STILL):
+     root cause: nested displacement backdrop-filter (container +
+     indicator) makes Chromium sample a layer including the labels,
+     painting a displaced copy beside the original (Home/Night/EN
+     offset diagonally in his frame). v113 headless governor shed
+     refraction, so screenshots were clean while POCO Chrome ran it
+     ON. Falcon fix: displacement REMOVED entirely near text/icons.
+     Swell droplet, transparent glass, top light edge, specular
+     gradients stay (CSS); containers keep plain blur of page
+     content behind them only. Clean labels outrank the lens. */
   function moveLangThumbs() {
     document.querySelectorAll(".lang-pill,.theme-pill").forEach(function (pill) {
       if (pillSuppressed(pill)) return;
@@ -363,7 +252,6 @@
       thumb.style.width = w;
       thumb.style.left = "0";
       thumb.style.transform = tr;
-      NG7Glass.apply(thumb, isAppLight() ? 14 : 18);
     });
   }
   function animateLangSwitch() {
@@ -1379,8 +1267,6 @@
     };
   })();
   window.NG7Liquid = Liquid;
-  requestAnimationFrame(function () { NG7Glass.refresh(); });
-  setTimeout(function () { NG7Glass.refresh(); }, 600);
   function siteURL() { return location.href.split("#")[0].split("?")[0]; }
   var qrDrawnFor = "";
   function drawQR() {
@@ -5189,3 +5075,4 @@
   scheduleIdle();
   playIntro();
 })();
+

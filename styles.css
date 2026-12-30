@@ -1281,3 +1281,18 @@ html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
   html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
     background:rgba(250,248,242,.94)!important}
 }
+
+/* v114: displacement refraction removed entirely (POCO doubling).
+   Indicators: NO backdrop-filter at all — gradient + specular +
+   top light edge only, labels single/sharp above. Containers keep
+   plain blur of page content behind them (no nested backdrop). */
+.dock-pill,.menu-thumb{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 48%,rgba(255,255,255,.10))!important}
+.brand-glass,.theme-pill,.lang-pill,.dock{
+  -webkit-backdrop-filter:blur(10px) saturate(1.4)!important;
+  backdrop-filter:blur(10px) saturate(1.4)!important}
+html[data-theme="light"] .dock-pill,html[data-theme="light"] .menu-thumb{
+  background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.28) 48%,rgba(255,255,255,.44))!important}
+/* language switch: no washed flash, no ghost frame */
+@keyframes langHarmony{0%{opacity:.82}100%{opacity:1}}
